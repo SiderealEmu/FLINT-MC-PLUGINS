@@ -903,6 +903,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "seamless"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.156.0",
+ "impact",
+ "serde_json",
+]
+
+[[package]]
 name = "seas"
 version = "0.1.0"
 

@@ -147,6 +147,41 @@ func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.
 		}
 		return names
 	}
+	// Which faces a neighbour hides: each rule has to name a face that the block's shape has.
+	culling, shapes := map[string][]any{}, map[string]any{}
+	for _, p := range packs {
+		for name, v := range p.parsed {
+			if id, ok := get(v, "minecraft:block_culling_rules", "description", "identifier").(string); ok && strings.HasPrefix(name, "block_culling/") {
+				culling[id], _ = get(v, "minecraft:block_culling_rules", "rules").([]any)
+			}
+			list, _ := v["minecraft:geometry"].([]any)
+			for _, g := range list {
+				if id, ok := get(g, "description", "identifier").(string); ok {
+					shapes[id] = g
+				}
+			}
+		}
+	}
+	hides := func(who, shape, id string) {
+		rules, ok := culling[id]
+		if !ok {
+			fail("block looks", "%s: what hides its faces (%s) is not in the pack", who, id)
+		}
+		bones, _ := get(shapes[shape], "bones").([]any)
+		for _, r := range rules {
+			found := false
+			for _, b := range bones {
+				cubes, _ := get(b, "cubes").([]any)
+				n, _ := get(r, "geometry_part", "cube").(float64)
+				face, _ := get(r, "geometry_part", "face").(string)
+				found = found || get(b, "name") == get(r, "geometry_part", "bone") && int(n) < len(cubes) && get(cubes[int(n)], "uv", face) != nil
+			}
+			if !found {
+				fail("block looks", "%s: %s hides a face that %s has not: %v", who, id, shape, r)
+			}
+		}
+	}
+	hidden := 0
 	terrain, icons := atlas("textures/terrain_texture.json"), atlas("textures/item_texture.json")
 	for _, b := range blocks {
 		if !own(b.Name) {
@@ -160,6 +195,11 @@ func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.
 		for _, s := range sets {
 			if id, ok := get(s, "minecraft:geometry", "identifier").(string); ok && !strings.HasPrefix(id, "minecraft:") && !geometry[id] {
 				fail("block looks", "%s: shape %s is not in the pack", b.Name, id)
+			}
+			if id, _ := get(s, "minecraft:geometry", "culling").(string); id != "" {
+				shape, _ := get(s, "minecraft:geometry", "identifier").(string)
+				hides(b.Name, shape, id)
+				hidden++
 			}
 			mats, _ := get(s, "minecraft:material_instances", "materials").(map[string]any)
 			for face, m := range mats {
@@ -217,5 +257,5 @@ func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.
 			fail("creative", "no pack has a name for the category %s", key)
 		}
 	}
-	fmt.Printf("ok   read %d packs: %d files, %d shapes\n", len(packs), len(files), len(geometry))
+	fmt.Printf("ok   read %d packs: %d files, %d shapes, %d blocks with faces that neighbours hide\n", len(packs), len(files), len(geometry), hidden)
 }

@@ -1,0 +1,28 @@
+id = "seamless"
+name = "Seamless: connected blocks"
+about = "Glass, bookshelves and sandstone that look like one piece"
+look = "Walk round the walls. Glass is one pane, shelves go on from block to block, and sandstone has its rim only at the top."
+start = [
+    "fill ~-7 ~ ~5 ~-3 ~3 ~5 glass",
+    "fill ~-1 ~ ~5 ~2 ~3 ~5 light_blue_stained_glass",
+    "fill ~4 ~ ~5 ~8 ~2 ~5 bookshelf",
+    "fill ~10 ~ ~5 ~13 ~2 ~5 sandstone",
+]
+stop = [
+    "fill ~-7 ~ ~5 ~-3 ~3 ~5 air replace glass",
+    "fill ~-1 ~ ~5 ~2 ~3 ~5 air replace light_blue_stained_glass",
+    "fill ~4 ~ ~5 ~8 ~2 ~5 air replace bookshelf",
+    "fill ~10 ~ ~5 ~13 ~2 ~5 air replace sandstone",
+]
+[[ask]]
+name = "The glass"
+about = "Is each wall one pane, without lines between its blocks?"
+answers = ["Yes", "There are lines", "It is missing", "It looks broken"]
+[[ask]]
+name = "The bookshelves"
+about = "Do the books go on from block to block, with boards only at the two ends?"
+answers = ["Yes", "Boards between them", "No boards at all", "They flicker"]
+[[ask]]
+name = "The sandstone"
+about = "Is its rim only along the top of the wall?"
+answers = ["Yes", "On every block", "No rim at all", "It flickers"]
