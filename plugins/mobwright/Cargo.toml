@@ -1,6 +1,6 @@
 [package]
 name = "mobwright"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Mobs and bosses of a server's own: strengths, gear, looks, abilities, phases, drops and where they turn up, from small files or on a screen in the game"
 authors = ["Flint MC plugins"]
