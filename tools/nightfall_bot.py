@@ -79,6 +79,18 @@ def main():
     expect(got >= 9, f"and it leaves twice the experience ({got})")
     run("nightfall auto", "gamerule spawn_mobs true", "gamemode creative", "time set 1000", wait=1.5)
     expect("usual" not in run("nightfall bright") and "bright" in run("nightfall"), "a bright night can be asked for")
+
+    # A bed, on a usual night and on a red one.
+    run("gamerule spawn_mobs false", "gamerule players_sleeping_percentage 101", "kill @e[type=!player]", "gamemode survival", "time set 18000", "tp @s 0.5 ~ 0.5", "setblock 1 ~ 0 red_bed[part=foot,facing=east]", "setblock 2 ~ 0 red_bed[part=head,facing=east]")
+    y = int(float(re.findall(r"-?[\d.]+", run("data get entity @s Pos[1]").rsplit(":", 1)[-1])[0]))
+    slept = []
+    for kind in ("plain", "red"):
+        run(f"nightfall {kind}", wait=2.5)
+        op.use_on(1, y, 0)
+        op.pump(1.5)
+        slept.append("red_bed" in run("execute if data entity @s sleeping_pos run data get block 1 ~ 0") or "passed" in run("execute if data entity @s sleeping_pos").lower())
+        run("tp @s 0.5 ~ 0.5", "damage @s 1", wait=1)
+    expect(slept == [True, False], f"nobody sleeps under a red moon ({slept})")
     run("nightfall auto", "gamerule advance_time true")
     print(f"{RESULTS.count(False)} failed" if not all(RESULTS) else "all passed")
     sys.exit(0 if all(RESULTS) else 1)
