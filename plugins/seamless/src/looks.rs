@@ -48,8 +48,21 @@ fn part(face: &str, at: Cut, shows: Cut, picture: &str, free: &str, off: f32) ->
     json!({ "from": from, "to": to, "faces": { face: { "uv": shows, "texture": picture, "cullface": free } } })
 }
 
-/// Clear glass: its glints, and no frame. (Java's game can leave a line out for one neighbour only: a
-/// frame round a whole pane would leave lines standing inside it, between its blocks.)
+/// The frame round a whole pane: a line along each side of each face. Two neighbours matter to a line, the
+/// one before its face and the one beside it, and Java's game can look at one only. So these go into
+/// `flint:edges`, which Flint reads for Bedrock and the companion mod for Java; without the mod, Java's
+/// game reads over them. `shows` says what of the picture a line shows, by where it is.
+fn frame(shows: impl Fn(Cut) -> Cut, off: f32) -> Vec<Value> {
+    const LINES: [Cut; 4] = [[0.0, 0.0, 1.0, 16.0], [15.0, 0.0, 16.0, 16.0], [0.0, 0.0, 16.0, 1.0], [0.0, 15.0, 16.0, 16.0]];
+    let line = |face, at, side| {
+        let mut e = part(face, at, shows(at), "#all", face, off);
+        e["beside"] = json!(side);
+        e
+    };
+    FACES.iter().flat_map(|(face, sides)| std::array::from_fn::<_, 4, _>(|i| line(face, LINES[i], sides[i]))).collect()
+}
+
+/// Clear glass: its glints.
 fn clear_glass() -> Vec<Value> {
     // (What is left out round it is clear, and too near to the frame in a picture drawn small.)
     const GLINTS: Cut = [2.0, 2.0, 14.0, 14.0];
@@ -99,6 +112,18 @@ fn sandstone() -> Vec<Value> {
     out
 }
 
+/// The frame of a block, if it is glass. A colour lies over the pane's own a second time, which is as strong
+/// as the game's own frame; what is clear or dark shows that frame itself.
+fn frame_of(name: &str) -> Vec<Value> {
+    let inside = |[l, t, r, b]: Cut| if r - l < b - t { [7.0, 2.0, 8.0, 14.0] } else { [2.0, 7.0, 14.0, 8.0] };
+    match name {
+        "glass" => frame(|at| at, 0.0),
+        "tinted_glass" => frame(|at| at, OFF),
+        _ if name.ends_with("_stained_glass") => frame(inside, OFF),
+        _ => Vec::new(),
+    }
+}
+
 /// Every block that is changed: its name, its model's pictures, and what it is made of.
 fn blocks() -> Vec<(String, Value, Vec<Value>)> {
     let own = |name: &str| format!("minecraft:block/{name}");
@@ -118,7 +143,11 @@ fn blocks() -> Vec<(String, Value, Vec<Value>)> {
 /// The files, by their paths in a resource pack for Java. (Items keep the game's own models.)
 pub fn files() -> Vec<(String, String)> {
     let file = |(name, pictures, parts): (String, Value, Vec<Value>)| {
-        let model = json!({ "parent": "minecraft:block/block", "textures": pictures, "elements": parts });
+        let mut model = json!({ "parent": "minecraft:block/block", "textures": pictures, "elements": parts });
+        let frame = frame_of(&name);
+        if !frame.is_empty() {
+            model["flint:edges"] = json!(frame);
+        }
         let state = json!({ "variants": { "": { "model": format!("seamless:block/{name}") } } });
         [(format!("seamless/models/block/{name}.json"), model.to_string()), (format!("minecraft/blockstates/{name}.json"), state.to_string())]
     };
@@ -166,6 +195,27 @@ mod tests {
                 };
                 let at = if end == 0.0 { &e["from"][axis] } else { &e["to"][axis] };
                 assert_eq!(at.as_f64(), Some(end), "{name}: {e}");
+            }
+        }
+    }
+
+    /// Only glass has a frame, and each of its lines lies on the side it goes with.
+    #[test]
+    fn a_frame_lies_round_each_face() {
+        for (name, ..) in blocks() {
+            let frame = frame_of(&name);
+            assert_eq!(frame.len(), if name.ends_with("glass") { 24 } else { 0 }, "{name}");
+            for e in &frame {
+                let (axis, end) = match e["beside"].as_str().unwrap() {
+                    "west" => (0, 0.0),
+                    "east" => (0, 16.0),
+                    "down" => (1, 0.0),
+                    "up" => (1, 16.0),
+                    "north" => (2, 0.0),
+                    _ => (2, 16.0),
+                };
+                assert_eq!(area(e), 16.0);
+                assert_eq!(e[if end == 0.0 { "from" } else { "to" }][axis].as_f64(), Some(end), "{name}: {e}");
             }
         }
     }
