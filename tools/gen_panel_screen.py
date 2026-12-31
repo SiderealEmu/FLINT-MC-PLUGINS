@@ -153,6 +153,8 @@ def style(name, w, h, inside=False):
     """How a place looks, in its own width and height. `inside`: see `pointed_at`."""
     if name == "Card":
         return button([w, h], [face(), *icon(2, 2, 16), {"label": label((21, -1, w - 22, h), 0.6, half=True)}, bar(21, 15)])
+    if name == "Tile":
+        return button([w, h], [face(), *icon(2, (h - 32) // 2, 32), {"label": label((37, 0, w - 38, h), 0.9, half=True)}])
     if name in ("Row", "Foot"):
         return button([w, h], [face(), *icon(2, (h - 16) // 2, 16), {"label": label((21, 0, w - 23, h), 0.7 if name == "Row" else 0.65, half=True)}], inside=inside)
     if name == "Listed":
@@ -199,7 +201,7 @@ def kind(name):
             *TITLE, view("(#head - #kind)", "#look"), view(f"(('textures/flint_panels/' + #look) + '/{back}')", "#texture"),
         ]}},
         {"title": {
-            "type": "label", "layer": 4, "size": [W - 40 if back == "back" else 128, 10], **at(x - (64 if way == "Middle" else 0), y), "text": "#words", "color": WHITE_INK,
+            "type": "label", "layer": 4, "size": [70 if name == "home__" else W - 40 if back == "back" else 128, 10], **at(x - (64 if way == "Middle" else 0), y), "text": "#words", "color": WHITE_INK,
             "text_alignment": "center" if way == "Middle" else "left", "bindings": [*TITLE, view("(#title_text - #head)", "#words")],
         }},
     ]
@@ -222,7 +224,7 @@ def kind(name):
     for n, (s, px, py, w, h, *_) in enumerate(places):
         if s == "Listed" or name == "ask___":
             continue
-        used = f"flint_{s.lower()}_{w}"
+        used = f"flint_{s.lower()}_{w}" + ("" if h != 19 else "_19")
         STYLES[used] = style(s, w, h)
         common = "" if s in ("Name", "Small", "Middle") else "@server_form." + used
         controls.append(placed(n, px, py, w, h, {"button" + common: {**at(0, 0), **({} if common else STYLES.pop(used))}}))

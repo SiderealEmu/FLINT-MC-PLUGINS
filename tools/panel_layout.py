@@ -20,7 +20,7 @@ GRID = CARDS + TABS + FOOT
 
 def item_at(style, x, y, w, h):
     """Where the item or the picture of a place is, and how large. None: it has none."""
-    size = {"Card": 16, "Row": 16, "Tab": 16, "Foot": 16, "Slot": 16, "Entry": 16, "Large": 32, "Icon": 16}.get(style)
+    size = {"Card": 16, "Row": 16, "Tab": 16, "Foot": 16, "Slot": 16, "Entry": 16, "Large": 32, "Icon": 16, "Tile": 32}.get(style)
     if not size:
         return None
     if style in ("Slot", "Large", "Tab", "Icon"):
@@ -47,12 +47,22 @@ BOOK_TABS = [("Tab", 0, 14 + 21 * i, 23, 20) for i in range(3)]
 # The buttons that turn the pages of the book, and what stands between them.
 TURN = [("Link", 60, 142, 22, 13), ("Link", 112, 142, 22, 13), ("Middle", 82, 145, 30, 9)]
 SEARCH = [("Field", 28, 21, 136, 13)]
+# The main menu, all of it at once: three large ones, a column of places to go at the left, what one reads
+# at the right, and three small ones beside the title. (`HOME` in shared/panels/src/lib.rs has the numbers.)
+HOME = (
+    [("Tile", 103 + 75 * i, 26, 73, 36, -1) for i in range(3)]
+    + [("Card", 28, 34 + 20 * i, 73, 19, -1) for i in range(6)]
+    + [("Card", 103 + 75 * (i % 3), 74 + 20 * (i // 3), 73, 19, -1) for i in range(12)]
+    + [("Foot", 103 + 75 * i, 6, 73, 16, -1) for i in range(3)]
+    + [("Small", 30, 27, 71, 7, -1), ("Small", 105, 66, 200, 7, -1)]
+)
 
 # name: (picture behind it, the title (left, top, how it is aligned), the words at its right (right end, top),
 # a line of small words (left, top), the places)
 KINDS = {
     "cards_": ("back", (30, 9, "Left"), (322, 9), (30, 23), grid(CARDS + TABS + FOOT) + [("Small", 104 + 75 * i, 23, 73, 7, -1) for i in range(3)]),
     "rows__": ("back", (30, 9, "Left"), (322, 9), (30, 23), grid(ROWS + TABS + FOOT)),
+    "home__": ("back", (30, 9, "Left"), None, None, HOME),
     # The same on Bedrock, which has a list that can be moved.
     "list__": ("back", (30, 9, "Left"), (322, 9), (30, 23), [("Listed", 0, 0, 0, 0, -1)] * 20 + grid(TABS + FOOT)),
     "text__": ("back", (30, 9, "Left"), (322, 9), None, grid(TABS + FOOT) + [("Link", 262, 5, 16, 13, -1), ("Middle", 278, 9, 30, 9, -1), ("Link", 308, 5, 16, 13, -1)]),
@@ -89,7 +99,7 @@ RINGS = (10, 28, 46)
 # And the moving picture of a lesson.
 FILM = (126, 11, 192, 96)
 
-STYLES = ["Card", "Row", "Tab", "Foot", "Listed", "Slot", "Large", "Entry", "Chip", "Link", "Field", "Line", "Plate", "Icon", "Name", "Small", "Middle"]
+STYLES = ["Card", "Tile", "Row", "Tab", "Foot", "Listed", "Slot", "Large", "Entry", "Chip", "Link", "Field", "Line", "Plate", "Icon", "Name", "Small", "Middle"]
 
 
 def main():
