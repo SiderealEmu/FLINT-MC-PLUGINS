@@ -99,7 +99,7 @@ impl Plugin for Landmarks {
         server::schedule(BEAT, BEAT);
         let mut rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let own = Rng::new(rng.next());
-        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), hears_falls: false, ways: HashMap::new(), panels: Panels::default(), shows: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own, lodestones: HashSet::new() };
+        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), hears_falls: false, ways: HashMap::new(), panels: Panels::default(), shows: HashMap::new(), works: Works::new(), mender: Mender::default(), rng: own, lodestones: HashSet::new() };
         server::follow_blocks(&["minecraft:lodestone"], false)?;
         hear_clicks(false)?;
         // Falls matter only to those in the whole set (`look_at_players`).
