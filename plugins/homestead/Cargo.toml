@@ -1,6 +1,6 @@
 [package]
 name = "homestead"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Land of your own: mark it with a golden shovel, and nobody changes anything there unless you let them"
 authors = ["Flint MC plugins"]

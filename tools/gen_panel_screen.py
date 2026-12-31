@@ -88,16 +88,26 @@ def label(place, scale, middle=False, right=False, half=False):
     }
 
 
-def button(size, controls, pressable=True):
+def pointed_at(inside=False):
+    """What shows that the pointer is on a button, or a controller's choice: a bright frame between two
+    dark lines, seen on any look and across a room, that goes a little over the button's edges.
+    `inside`: not over them, for a list, which cuts off what is beside it."""
+    size = ["100%", "100%"] if inside else ["100% + 4px", "100% + 4px"]
+    return [
+        {"default": {"type": "panel", "size": ["100%", "100%"]}},
+        {"hover": picture("pointed", layer=5, size=size)},
+        {"pressed": picture("pointed", layer=5, size=size, alpha=0.6)},
+    ]
+
+
+def button(size, controls, pressable=True, inside=False):
     """A button of the collection, with what shows that the pointer is on it."""
+    # (A controller begins on one of these and not on the cross, which has 0.)
+    first_choice = {"$button_focus_precedence": 1} if pressable else {}
     if pressable:
-        controls = controls + [
-            {"default": {"type": "panel", "size": ["100%", "100%"]}},
-            {"hover": picture("white", layer=3, size=["100%", "100%"], alpha=0.25)},
-            {"pressed": picture("white", layer=3, size=["100%", "100%"], alpha=0.1)},
-        ]
+        controls = controls + pointed_at(inside)
     return {
-        "$pressed_button_name": "button.form_button_click", "size": size,
+        "$pressed_button_name": "button.form_button_click", **first_choice, "size": size,
         "bindings": [
             {"binding_type": "collection_details", "binding_collection_name": "form_buttons"},
             TEXT_OF, view("(not (#form_button_text = ''))", "#visible"),
@@ -139,14 +149,14 @@ def bare(place, scale, way):
             "text_alignment": way, "bindings": [TEXT_OF]}
 
 
-def style(name, w, h):
-    """How a place looks, in its own width and height."""
+def style(name, w, h, inside=False):
+    """How a place looks, in its own width and height. `inside`: see `pointed_at`."""
     if name == "Card":
         return button([w, h], [face(), *icon(2, 2, 16), {"label": label((21, -1, w - 22, h), 0.6, half=True)}, bar(21, 15)])
     if name in ("Row", "Foot"):
-        return button([w, h], [face(), *icon(2, (h - 16) // 2, 16), {"label": label((21, 0, w - 23, h), 0.7 if name == "Row" else 0.65, half=True)}])
+        return button([w, h], [face(), *icon(2, (h - 16) // 2, 16), {"label": label((21, 0, w - 23, h), 0.7 if name == "Row" else 0.65, half=True)}], inside=inside)
     if name == "Listed":
-        return button(["100%", 30], [face(), *icon(4, 7, 16), {"label": label((24, 4, w - 40, 24), 0.75)}])
+        return button(["100%", 30], [face(), *icon(4, 7, 16), {"label": label((24, 4, w - 40, 24), 0.75)}], inside=True)
     if name in ("Tab", "Icon"):
         return button([w, h], [*([face()] if name == "Tab" else []), *icon((w - 15) // 2, (h - 16) // 2, 16)])
     if name in ("Slot", "Large"):
@@ -258,7 +268,7 @@ def screen():
         **kinds,
         **{f"{name}@common.button": made for name, made in sorted(STYLES.items())},
         "flint_listed@common.button": style("Listed", 292, 30),
-        "flint_asked_button@common.button": style("Row", 144, 20),
+        "flint_asked_button@common.button": style("Row", 144, 20, inside=True),
         "flint_scene_steps": {"anim_type": "aseprite_flip_book", "initial_uv": [0, 0]},
         "flint_words": {
             "type": "panel", "size": ["100%", "100%c + 8px"], **at(0, 0),
@@ -280,9 +290,7 @@ def screen():
             "controls": [
                 {"face": picture("box_grey____", layer=1, size=["100%", "100%"])},
                 {"icon": picture("close", layer=3, size=[12, 12])},
-                {"default": {"type": "panel", "size": ["100%", "100%"]}},
-                {"hover": picture("white", layer=2, size=["100%", "100%"], alpha=0.25)},
-                {"pressed": picture("white", layer=2, size=["100%", "100%"], alpha=0.1)},
+                *pointed_at(),
             ],
         },
         **plain_forms(),
