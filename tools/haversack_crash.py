@@ -119,11 +119,21 @@ class Server:
         self.run.wait()
 
     def files(self, what):
-        """(how many in the player's file, how many in stashes)"""
+        """How many there are in the player's file, in stashes, and on the ground."""
+        def ground(path):
+            raw, n = open(path, "rb").read(), 0
+            for i in range(0, min(len(raw), 4096), 4):
+                at = int.from_bytes(raw[i:i + 3], "big") * 4096
+                if at:
+                    size, kind = struct.unpack_from(">IB", raw, at)
+                    body = raw[at + 5:at + 4 + size]
+                    n += count(nbt({1: gzip.decompress, 2: zlib.decompress, 3: bytes}[kind](body)), what)
+            return n
+
         def read(path):
             raw = open(path, "rb").read()
             return count(nbt(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else zlib.decompress(raw) if raw[:1] == b"\x78" else raw), what)
-        theirs = stashes = 0
+        theirs = stashes = lies = 0
         for folder, _, names in os.walk(self.dir):
             for n in names:
                 path = os.path.join(folder, n)
@@ -131,7 +141,9 @@ class Server:
                     theirs += read(path)
                 elif n.endswith(".dat") and "/stashes/" in path:
                     stashes += read(path)
-        return theirs, stashes
+                elif n.endswith(".mca") and folder.endswith("/entities"):
+                    lies += ground(path)
+        return theirs, stashes, lies
 
 
 def way(name, before, move, item, many, used=0):
@@ -159,7 +171,7 @@ def way(name, before, move, item, many, used=0):
         ok = sum(at_first) == many == sum(now) + used and now != at_first
         failed += not ok
         says = "" if ok else ", nothing was moved" if now == at_first else ", DOUBLED" if sum(now) + used > many else ", LOST"
-        print(f"{'PASS' if ok else 'FAIL'} {name}: (carried, in stashes) was {at_first}, is {now} after the crash{says}", flush=True)
+        print(f"{'PASS' if ok else 'FAIL'} {name}: (carried, in stashes, on the ground) was {at_first}, is {now} after the crash{says}", flush=True)
     finally:
         if s.run.poll() is None:
             s.kill()
@@ -208,6 +220,12 @@ def strapped(s, a):
     filled(s, a, "execute as Packer run backpack fit strap", "item replace entity Packer hotbar.0 with minecraft:dirt 1")
 
 
+def near(s, a):
+    """Something lies out of reach, and they come closer: the magnet puts it into the pack."""
+    filled(s, a, "execute as Packer run backpack fit magnet", "execute as Packer run backpack fit collector",
+           'execute at Packer run summon minecraft:item ~14 ~ ~ {Item:{id:"minecraft:dirt",count:7}}')
+
+
 PACK, DIRT = "haversack:iron_backpack", "minecraft:dirt"
 WAYS = {
     "put in by hand": (lambda s, a: worn(s, a, "give Packer minecraft:dirt 10"), lambda s, a: shift(s, a, HOTBAR), DIRT, 10),
@@ -215,6 +233,8 @@ WAYS = {
     "put on": (lambda s, a: (s.say("give Packer haversack:iron_backpack"), a.pump(0.5)), lambda s, a: s.say("execute as Packer run backpack on"), PACK, 1),
     "taken off": (worn, lambda s, a: s.say("execute as Packer run backpack off"), PACK, 1),
     "handed over by the strap": (strapped, place, DIRT, 11, 1),
+    "pulled in by the magnet": (near, lambda s, a: (s.say("execute at Packer run tp Packer ~12 ~ ~"), a.pump(2)), DIRT, 17),
+    "dropped at death": (lambda s, a: worn(s, a, "gamerule keep_inventory false"), lambda s, a: s.say("kill Packer"), PACK, 1),
 }
 
 if __name__ == "__main__":
