@@ -661,6 +661,8 @@ SHAPES = {
     # Seamless: one pane over four blocks.
     "seamless": [("re", "s", 1, 1, 14, 14), ("re", "u", 2, 2, 13, 13), ("li", "w", 4, 6, 6, 4), ("li", "w", 9, 12, 12, 9), ("pt", "w", 11, 4, 4, 11)],
     "nightfall": [("el", "R", 2, 1, 13, 12), ("el", "r", 3, 2, 10, 9), ("el", "R", 5, 4, 7, 6), ("pt", "o", 9, 3, 5, 8), ("po", "k", 0, 15, 5, 10, 8, 13, 11, 11, 15, 15)],
+    # Joinery: a sofa below a lamp.
+    "joinery": [("re", "r", 2, 6, 13, 11), ("re", "R", 1, 8, 3, 12), ("re", "R", 12, 8, 14, 12), ("li", "R", 4, 10, 11, 10), ("re", "b", 2, 13, 3, 14), ("re", "b", 12, 13, 13, 14), ("po", "y", 6, 0, 9, 0, 11, 4, 4, 4)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
     # The item that opens the main menu.
     "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
@@ -701,7 +703,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create creel daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create creel daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons joinery landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

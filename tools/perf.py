@@ -663,6 +663,31 @@ def handiwork(s):
     s.go_on(b, play)
 
 
+def joinery(s):
+    """Two hundred tables and shelves with things on them, eighty sofas and lamps, and somebody who lays a table."""
+    everyday(s)
+    s.con("forceload add -32 -32 31 47")  # (nobody is here yet, and a block goes only where land is loaded)
+    s.settled()
+    kinds = ["oak_table", "spruce_display_shelf[facing=north]", "birch_table", "red_sofa[facing=east]", "cherry_display_shelf[facing=west]", "floor_lamp", "oak_chair"]
+    for i, (x, z) in enumerate(spots(350, 60)):
+        at = f"{int(x)} {G} {int(z)}"
+        s.con(f"setblock {at} joinery:{kinds[i % 7]}")
+        if i % 7 in (0, 1, 2, 4):
+            s.con(*(f"item replace block {at} container.{n} with {item}" for n, item in enumerate(("bread", "book", "clock", "stone")[: 1 if i % 7 in (0, 2) else 4])))
+    b = s.player()
+    b.run("tp @s 0.5 ~ 30.5", 0.3)
+    s.con(f"setblock 0 {G} 33 joinery:oak_table", f"setblock 1 {G} 33 joinery:table_lamp")
+    b.run("item replace entity @s hotbar.0 with bread", 0.3)
+
+    def play(b):
+        b.use_on(0, G, 33)
+        b.pump(0.5)
+        b.use_on(1, G, 33)
+        b.pump(0.5)
+
+    s.go_on(b, play)
+
+
 def heft(s):
     everyday(s)
     kinds = ["stone", "iron_sword", "feather", "diamond", "oak_log", "bread", "iron_block", "stick"]
@@ -1247,6 +1272,7 @@ SCENES = {
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
+    "joinery": (joinery, FLAT, []),
     "heft": (heft, FLAT, []),
     "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
