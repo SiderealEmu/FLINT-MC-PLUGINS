@@ -17,7 +17,7 @@ const STEP: u32 = 5;
 /// How near a player has to be for a hunt to begin.
 const SEEN: f64 = 48.0;
 /// Plants that are eaten off, by words in their names, so those of other plugins count too. What is left of each.
-const GREENS: &[(&str, &str)] = &[("tall_grass", "minecraft:short_grass"), ("large_fern", "minecraft:fern"), ("short_grass", "minecraft:air"), ("fern", "minecraft:air"), ("dry_grass", "minecraft:air"), ("clover", "minecraft:air"), ("tuft", "minecraft:air")];
+const GREENS: &[(&str, &str)] = &[("tall_grass", "minecraft:short_grass"), ("large_fern", "minecraft:fern"), ("short_grass", "minecraft:air"), ("fern", "minecraft:air"), ("dry_grass", "minecraft:air"), ("clover", "minecraft:air"), ("tuft", "minecraft:air"), ("sungrass", "minecraft:air"), ("duskgrass", "minecraft:air"), ("silvergrass", "minecraft:air"), ("endgrass", "minecraft:air")];
 /// How long a plant takes to grow back, in ticks.
 const GROWS: (u32, u32) = (3_600, 7_200);
 /// So many eaten plants are remembered at most.

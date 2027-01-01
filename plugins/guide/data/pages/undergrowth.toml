@@ -1,0 +1,16 @@
+name = "Undergrowth"
+summary = "Fuller grass, flowers, moss, coral and other small plants"
+about = """
+Small plants grow fuller: several blades, flowers or corals stand on one block, and grass moves in the wind. New land has more of them, and a few biomes are deep in grass.
+"""
+adds = [
+  "Fuller grass, tall grass, ferns, flowers, mushrooms, moss and coral, also in land you already know",
+  "Thicker roots and sprouts in the Nether's forests",
+  "More plants in new land, in caves, in the sea, in the Nether and in the End",
+  "Savannas, prairies and the grass sea stand deep in grass",
+  "Golden, reddish and silver grass, and purple endgrass",
+]
+start = """
+Walk to new land, and look for a savanna. With Wildlands there is a grass sea too.
+"""
+owner = "config.toml sets how full each kind of plant looks, how much more grows in new land, and which biomes are very thick. A change needs a restart. Before you take the plugin out: its golden, reddish, silver and purple grasses go with it, all other plants stay."
