@@ -1,12 +1,15 @@
 //! Brings animals to the land around players, and what they do there: graze, doze, call, run from
-//! those who hurry, warn those who come too close, hunt.
+//! those who hurry, warn those who come too close. What takes longer is in [`crate::life`].
 //!
 //! What comes this way goes again when nobody is near (`set_saved`), so the land never fills up.
 //! Those that somebody befriended or named stay.
 
 use crate::bonds::Bond;
 use crate::config::Config;
+use crate::habits::{self, Beast};
+use crate::homes::Homes;
 use crate::land;
+use crate::life::{Jobs, Life};
 use crate::sky::{Season, Sky};
 use crate::species::*;
 use crate::species::Rarity;
@@ -117,12 +120,21 @@ pub struct Wild {
     /// Whether the rules of the world were read once.
     looked: bool,
     calm: bool,
-    night: bool,
+    pub night: bool,
+    /// What they are at, what they remember, and the timer that takes them on.
+    pub jobs: Jobs,
+    pub life: HashMap<i32, Life>,
+    pub timer: Option<u32>,
+    pub homes: Homes,
+    /// Who is being bitten to death at this moment.
+    pub bites: Option<i32>,
+    /// Plants that were eaten off: when they come back, where, and what was there and is left.
+    pub eaten: Vec<(u64, BlockPos, String, &'static str)>,
 }
 
 impl Wild {
-    pub fn new(cfg: Config, seed: u64) -> Wild {
-        Wild { cfg, rng: Rng::new(seed), peril: Peril::default(), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false }
+    pub fn new(cfg: Config, seed: u64, homes: Homes) -> Wild {
+        Wild { cfg, rng: Rng::new(seed), peril: Peril::default(), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false, jobs: Jobs::new(), life: HashMap::new(), timer: None, homes, bites: None, eaten: Vec::new() }
     }
 
     /// The wits of an animal, new ones if it was not met before.
@@ -137,6 +149,8 @@ impl Wild {
         if now % 600 < BEAT || !std::mem::replace(&mut self.looked, true) {
             self.calm = peaceful();
             self.sweep(players, now);
+            self.homes_sweep();
+            self.life_sweep(now);
         }
         self.night = is_night();
         let here: Vec<&Player> = players.iter().filter(|p| p.game_mode != GameMode::Spectator && p.health > 0.0).collect();
@@ -146,21 +160,30 @@ impl Wild {
         let mut crowds = Vec::new();
         let mut seen = HashSet::new();
         for ball in crowd::balls(&places, if comes { COUNTS } else { MINDS }) {
-            let mut ours: Vec<(Entity, &'static Species)> = server::entities_near(ball.middle, ball.radius).into_iter().filter_map(|e| of(&e.kind).map(|s| (e, s))).collect();
+            let mut all: Vec<(Entity, Beast)> = server::entities_near(ball.middle, ball.radius).into_iter().filter_map(|e| habits::of(&e.kind).map(|s| (e, s))).collect();
             if comes {
-                crowds.push(Crowd { ball, ours: ours.iter().map(|(e, s)| (e.location, *s)).collect() });
+                crowds.push(Crowd { ball, ours: all.iter().filter_map(|(e, b)| if let Beast::Ours(s) = b { Some((e.location, *s)) } else { None }).collect() });
             }
-            ours.retain(|(e, _)| e.health > 0.0 && seen.insert(e.id));
-            if ours.is_empty() {
+            all.retain(|(e, _)| e.health > 0.0 && seen.insert(e.id));
+            if all.is_empty() {
                 continue;
             }
             let near: Vec<&Player> = here.iter().filter(|p| p.location.distance(&ball.middle) <= ball.radius + MINDS).copied().collect();
-            for (e, sp) in &ours {
+            for (e, b) in &all {
                 let closest = near.iter().map(|p| (p.location.distance(&e.location), *p)).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((far, p)) = closest.filter(|c| c.0 <= MINDS) {
-                    self.mind(e, sp, p, far, now, &ours);
+                    match b {
+                        Beast::Ours(sp) => self.mind(e, sp, p, far, now, &all),
+                        Beast::Native(_) => self.mind_native(e, *b, far, p.sneaking, now, &all),
+                    }
                 }
             }
+        }
+        if now % (2 * BEAT) >= BEAT {
+            self.homes_beat(now, &here, sky);
+        }
+        if now % 200 < BEAT {
+            self.grow(now, false);
         }
         if comes {
             for p in &here {
@@ -224,6 +247,8 @@ impl Wild {
             _ if s.is(BANK) && !wet && !bank => 0,
             // Whoever needs the water comes first where there is some.
             _ if s.is(BANK) => s.rarity.weight() * 2,
+            // And what the hunters here live on, so that the land does not run out of it.
+            _ if near.iter().any(|h| Beast::Ours(h).prey().contains(&s.id)) => s.rarity.weight() * 2,
             _ => s.rarity.weight(),
         };
         let share = |s: &Species| (often(s) as f64 * 100.0 * s.nature.share(peril)) as u32;
@@ -284,13 +309,16 @@ impl Wild {
         let wits = &mut self.wits;
         self.guests.retain(|id| {
             let Some(e) = server::get_entity(*id) else { return false };
-            if e.name.is_some() {
-                let _ = server::set_saved(*id, true);
+            let mob = e.mob();
+            // (A wolf that somebody tamed.)
+            if e.name.is_some() || mob.as_ref().is_some_and(|m| m.tame) {
+                let _ = server::set_saved(*id, e.data("brought").is_none());
+                let _ = e.end_task();
                 return false;
             }
             let near = players.iter().any(|p| p.location.distance(&e.location) < GONE);
             // (One on a lead goes where it is led.)
-            if !near && e.mob().is_none_or(|m| m.lead.is_none()) {
+            if !near && mob.is_none_or(|m| m.lead.is_none()) {
                 server::remove_entity(*id);
                 return false;
             }
@@ -308,6 +336,8 @@ impl Wild {
     /// It stays, whoever is near or not.
     pub fn keep(&mut self, id: i32) {
         self.guests.remove(&id);
+        self.jobs.remove(&id);
+        self.homes.leaves(id, false);
         let of_test = server::get_entity(id).and_then(|e| e.data("brought")).is_some_and(|b| b == crate::plugin::TEST);
         let _ = server::set_saved(id, !of_test);
         let _ = server::set_stays(id, true);
@@ -315,7 +345,8 @@ impl Wild {
 
     // ---- what they do
 
-    fn mind(&mut self, e: &Entity, sp: &'static Species, p: &Player, far: f64, now: u64, ours: &[(Entity, &'static Species)]) {
+    fn mind(&mut self, e: &Entity, sp: &'static Species, p: &Player, far: f64, now: u64, all: &[(Entity, Beast)]) {
+        let b = Beast::Ours(sp);
         let w = self.wits.entry(e.id).or_insert_with(|| Wits::meet(e, sp, now));
         w.seen = now;
         if w.act.is_some_and(|t| now >= t) {
@@ -336,7 +367,19 @@ impl Wild {
             Nature::Proud(d) => prey && far < d,
             _ => false,
         };
-        if startled && w.act.is_some() {
+        if startled {
+            if Wild::small_and_shy(b) && self.bolt(e, b, now) {
+                return;
+            }
+            if self.jobs.contains_key(&e.id) && !self.absorbed(e.id) {
+                self.stop(e);
+            }
+        }
+        if self.absorbed(e.id) {
+            return;
+        }
+        let Some(w) = self.wits.get_mut(&e.id) else { return };
+        if startled {
             w.wake(e);
         }
         match sp.nature {
@@ -345,6 +388,9 @@ impl Wild {
                 if runs != w.shies {
                     w.shies = runs;
                     let _ = if runs { e.set_task(AvoidTask::from(["minecraft:player"], d).at_speed(1.5)) } else { e.end_task() };
+                    if let Some(l) = self.homes.home_of(e.id).filter(|_| !runs) {
+                        let _ = e.set_task(StayTask::near(l.home.door(), 13.0));
+                    }
                 }
                 if startled && sp.is(FLIES) && server::on_ground(e.id) {
                     // Up and away.
@@ -404,12 +450,17 @@ impl Wild {
             }
             _ => {}
         }
-        if w.fierce || w.angry != 0 || now < w.busy {
+        if w.fierce || w.angry != 0 {
+            self.jobs.remove(&e.id);
+            return;
+        }
+        if now < w.busy {
             return;
         }
         // Something good is held out: curiosity wins, a few steps at a time.
         if liked && far > 2.6 && far < 11.0 {
             w.wake(e);
+            self.jobs.remove(&e.id);
             let _ = e.walk_to(p.location, 0.9);
             return;
         }
@@ -417,11 +468,13 @@ impl Wild {
             w.busy = now + 300;
             return;
         }
-        let friendly = w.act.is_none();
-        if friendly && matches!(sp.diet, Diet::Meat) && sp.damage >= 3.0 && self.rng.chance(1.0 / 90.0) && self.chase(e, now, ours) {
+        if w.act.is_some() || self.jobs.contains_key(&e.id) {
             return;
         }
-        if friendly && self.rng.chance(0.07) {
+        if self.rng.chance(0.07) && self.live(e, b, far, now, all) {
+            return;
+        }
+        if self.rng.chance(0.05) {
             self.act(e, sp, now);
         }
     }
@@ -450,22 +503,6 @@ impl Wild {
         }
     }
 
-    /// Those who hunt run after those who run, and are not fast enough.
-    fn chase(&mut self, e: &Entity, now: u64, ours: &[(Entity, &'static Species)]) -> bool {
-        let tame = |o: &Entity| self.wits.get(&o.id).is_some_and(|w| w.bond.is_some());
-        let Some((prey, _)) = ours.iter().find(|(o, s)| matches!(s.diet, Diet::Grass | Diet::Seeds | Diet::Nuts) && s.health <= 18.0 && !s.is(FLIES) && o.location.distance(&e.location) < 18.0 && !tame(o)) else { return false };
-        let (dx, dz) = (prey.location.x - e.location.x, prey.location.z - e.location.z);
-        let k = 16.0 / dx.hypot(dz).max(0.5);
-        for (who, far, fast) in [(prey, 1.0, 1.9), (e, 0.6, 1.5)] {
-            if let Some(w) = self.wits.get_mut(&who.id) {
-                w.wake(who);
-                w.busy = now + 120;
-            }
-            let _ = who.walk_to(prey.location.offset(dx * k * far, 0.0, dz * k * far), fast);
-        }
-        true
-    }
-
     // ---- when somebody is hurt
 
     /// A player hit one, or tried to: how much of it gets through.
@@ -474,6 +511,10 @@ impl Wild {
         let sp = w.sp;
         let curled = w.act.is_some() && matches!(sp.trick, "hide" | "curl");
         w.wake(e);
+        if by.is_some() {
+            self.stop(e);
+        }
+        let Some(w) = self.wits.get_mut(&e.id) else { return DamageOutcome::Allow };
         let Some(p) = by else { return DamageOutcome::Allow };
         if w.bond.as_ref().is_some_and(|b| b.owner == p.uuid) && !p.sneaking {
             // Nobody means to hit their own in the heat of a fight.

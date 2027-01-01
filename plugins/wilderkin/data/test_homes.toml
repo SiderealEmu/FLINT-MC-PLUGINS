@@ -1,0 +1,23 @@
+id = "wilderkin3"
+name = "Wilderkin: Animal Homes"
+about = "A bear's cave, a rabbit burrow, and a nest in a tree"
+look = "Stand on open, flat ground. A cave with a bear family appears in front of you. Look inside, but keep your distance. Turn around for a burrow with rabbits, and to your right for a robin's nest in a tree. Everything disappears when you finish the test."
+start = [
+  "forceload add ~-24 ~-24 ~24 ~24",
+  "/animals scene cave",
+  "/animals scene burrow back",
+  "/animals scene nest right",
+]
+stop = ["animals away test", "forceload remove ~-24 ~-24 ~24 ~24"]
+[[ask]]
+name = "Cave"
+about = "Does the cave look natural, with bears inside?"
+answers = ["Yes", "Looks odd", "No bears"]
+[[ask]]
+name = "Nest"
+about = "Can you see the nest on its branch, with eggs or chicks in it?"
+answers = ["Yes", "Hard to see", "Looks odd", "No nest"]
+[[ask]]
+name = "Burrow"
+about = "Do the rabbits come out when you back away, and run in when you walk up?"
+answers = ["Yes", "Only one of the two", "No"]
