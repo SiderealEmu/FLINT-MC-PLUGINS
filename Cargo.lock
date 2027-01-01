@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "compendium"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -678,6 +678,18 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "joinery"
+version = "0.1.0"
+dependencies = [
+ "claims",
+ "feats-now",
+ "flint-plugin 0.156.0",
+ "impact",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "landmarks"

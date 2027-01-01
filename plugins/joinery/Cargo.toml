@@ -1,0 +1,18 @@
+[package]
+name = "joinery"
+version = "0.1.0"
+edition = "2024"
+description = "Furniture to craft: chairs, tables and sofas that join up, shelves that show what is on them, cabinets and lamps"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+claims = { path = "../../shared/claims" }
+feats = { package = "feats-now", path = "../../shared/now/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+impact = { path = "../../shared/impact" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
