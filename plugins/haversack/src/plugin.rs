@@ -130,12 +130,11 @@ impl Haversack {
     fn show(&self, p: &Player, chest: Option<&ItemStack>) {
         let winged = chest.is_some_and(|c| c.id.contains("elytra") || c.id.contains("wings"));
         let Some(pack) = self.worn.get(&p.id).filter(|_| !winged) else {
-            p.take_off_model("cloth");
-            p.take_off_model("frame");
+            ["cloth", "frame", "straps"].iter().for_each(|m| p.take_off_model(m));
             return;
         };
         let cloth = format!("cloth_{}", pack.color.unwrap_or("plain"));
-        for (name, model) in [("cloth", cloth), ("frame", format!("frame_{}", pack.tier.id()))] {
+        for (name, model) in [("cloth", cloth), ("frame", format!("frame_{}", pack.tier.id())), ("straps", format!("straps_{}", pack.tier.id()))] {
             if let Err(e) = p.wear_model(name, &WornModel::new(&model)) {
                 warn!("the backpack of {} is not seen: {e}", p.name);
             }
@@ -224,6 +223,11 @@ impl Haversack {
                     .item(1, button("minecraft:book", "Upgrades", &UPGRADES.map(|u| format!("{}: {}", u.name(), u.about())).each_ref().map(String::as_str)))
                     .item(7, button("minecraft:painting", "Color", &["A dye placed below colors the backpack.", "You get it back when you take it out."]))
                     .item(18, button("minecraft:arrow", "Back", &[]));
+                // (What is left of the screen takes nothing.)
+                let used = |s: u32| [1, 7, 18, DYE].contains(&s) || (FITTED..FITTED + 4).contains(&s);
+                for slot in (0..27).filter(|s| !used(*s)) {
+                    m = m.item(slot, button("minecraft:black_stained_glass_pane", " ", &[]));
+                }
                 for (slot, pane) in shut {
                     m = m.item(slot, pane);
                 }

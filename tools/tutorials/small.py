@@ -283,7 +283,7 @@ def packed(s, x, z, skin, facing, tier="iron", colour="plain", **more):
     hand = s.person((x, 0, z), skin, facing, **more)
     spin = turn("y", 180 + facing)
     mine = {k: f"haversack:{k}_{tier}" for k in ("strap", "metal", "roll")} | {"cloth": f"haversack:cloth_{colour}", "glow": "haversack:glow"}
-    for part in ("cloth", f"frame_{tier}"):
+    for part in ("cloth", f"frame_{tier}", "straps"):
         s.mesh((x - 0.5, 0.64, z - 0.5), "haversack", part, mine, spin, (0.5, 0.0, 0.5))
     return hand
 

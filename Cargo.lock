@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "compendium"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -544,7 +544,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.162.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=8e31f9bca21ed29d2fb65b3828d204a6a6b91e98#8e31f9bca21ed29d2fb65b3828d204a6a6b91e98"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=84f806fbf72951ed68c68d065765c3c1f1df1c43#84f806fbf72951ed68c68d065765c3c1f1df1c43"
 dependencies = [
  "wit-bindgen",
 ]

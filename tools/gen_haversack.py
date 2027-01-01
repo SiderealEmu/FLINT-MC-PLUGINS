@@ -124,12 +124,18 @@ CLOTH = [
 ]
 
 
+# What is ahead of the pack. It is a model of its own, since wearers have it before their eyes as soon as they
+# look down a little, and Flint hides from them each model that is.
+STRAPS = [b for x in (4.75, 9.75) for b in (
+    box((x, 2.5, 5.3), (x + 1.5, 12.25, 5.9), "strap", (x - 4, 0)),  # down the chest
+    box((x, 11.9, 5.3), (x + 1.5, 12.5, 11), "strap", (x - 4, 0)),  # over the shoulder
+    box((x, 2.25, 5.9), (x + 1.5, 2.85, 11), "strap", (x - 4, 8)),  # and under the arm
+)]
+
+
 def frame(tier):
     parts = []
     for x in (4.75, 9.75):
-        parts.append(box((x, 2.5, 5.3), (x + 1.5, 12.25, 5.9), "strap", (x - 4, 0)))  # down the chest
-        parts.append(box((x, 11.9, 5.3), (x + 1.5, 12.5, 11), "strap", (x - 4, 0)))  # over the shoulder
-        parts.append(box((x, 2.25, 5.9), (x + 1.5, 2.85, 11), "strap", (x - 4, 8)))  # and under the arm
         parts.append(box((x, 4.5, 14.4), (x + 1.5, 11.35, 15.15), "strap", (x - 4, 4)))  # holds the flap
         parts.append(box((x + 0.1, 6.75, 15), (x + 1.4, 8, 15.5), "metal"))
     parts.append(box((7.25, 4.4, 15.9), (8.75, 5.6, 16.3), "metal", (4, 4)))
@@ -315,12 +321,13 @@ def main():
         save(name, icon(rows, {k: rgb(v) for k, v in col.items()}))
 
     write_model("cloth", "A backpack's cloth, for the back of a player.", CLOTH)
+    write_model("straps", "A backpack's straps, round the shoulders of a player.", STRAPS)
     frames = {tier: write_model(f"frame_{tier}", f"What holds the {tier} backpack together.", frame(tier)) for tier in TIERS}
 
     out = ["//! The pictures and models, made by `tools/gen_haversack.py`, which writes this list too.\n"]
     out.append("/// The cloth of each colour: by the dye that makes it.\npub static CLOTH: &[(&str, &[u8])] = &[")
     out += [f'    ("{n}", include_bytes!("../assets/cloth_{n}.png")),' for n in COLOURS]
-    out.append("];\n\npub const CLOTH_MODEL: &str = include_str!(\"../assets/cloth.json\");\n")
+    out.append("];\n\npub const CLOTH_MODEL: &str = include_str!(\"../assets/cloth.json\");\n/// The straps round the shoulders, in the picture of the tier.\npub const STRAPS_MODEL: &str = include_str!(\"../assets/straps.json\");\n")
     out.append("/// A model and its pictures, by the names its faces have for them.\npub type Frame = (&'static str, &'static [(&'static str, &'static [u8])]);\n")
     out.append("/// What holds the pack of each tier together.\npub static FRAMES: &[Frame] = &[")
     for tier, used in frames.items():

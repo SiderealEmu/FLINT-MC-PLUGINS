@@ -39,7 +39,7 @@ colors it.
 
 ## Working on it
 
-`tools/gen_haversack.py` draws everything. A worn pack is two models, the cloth in one of 17 colors and the frame of its tier
+`tools/gen_haversack.py` draws everything. A worn pack is three models: the cloth in one of 17 colors, the frame of its tier, and the straps
 (`Player::wear_model`, plugin API 0.162). The tests are in `tests`:
 
     flint --test-plugin target/wasm32-wasip2/release/haversack.wasm plugins/haversack/tests

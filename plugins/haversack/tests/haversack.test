@@ -282,6 +282,18 @@ test Sorting keeps all there is
   Alex has 10 minecraft:stone
   Alex has 3 minecraft:diamond
 
+test It stays on while the server is updated
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  the server is updated
+  Alex runs /backpack
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
 test A lost one comes back
   console runs /give Alex haversack:leather_backpack
   console runs /give Alex minecraft:diamond 5

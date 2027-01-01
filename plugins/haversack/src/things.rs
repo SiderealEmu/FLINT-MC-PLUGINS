@@ -25,7 +25,11 @@ pub fn models() -> Vec<CustomModel> {
     let frames = TIERS.iter().zip(art::FRAMES).map(|(t, (model, pictures))| {
         pictures.iter().fold(CustomModel::new(&format!("frame_{}", t.id()), model), |m, (key, png)| m.texture(key, png))
     });
-    cloth.chain(frames).collect()
+    let straps = TIERS.iter().zip(art::FRAMES).map(|(t, (_, pictures))| {
+        let strap = pictures.iter().find(|p| p.0 == "strap").map_or(&[][..], |p| p.1);
+        CustomModel::new(&format!("straps_{}", t.id()), art::STRAPS_MODEL).texture("strap", strap)
+    });
+    cloth.chain(frames).chain(straps).collect()
 }
 
 pub fn recipes() -> Vec<CustomRecipe> {

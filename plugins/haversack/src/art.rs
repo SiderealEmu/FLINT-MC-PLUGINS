@@ -22,6 +22,8 @@ pub static CLOTH: &[(&str, &[u8])] = &[
 ];
 
 pub const CLOTH_MODEL: &str = include_str!("../assets/cloth.json");
+/// The straps round the shoulders, in the picture of the tier.
+pub const STRAPS_MODEL: &str = include_str!("../assets/straps.json");
 
 /// A model and its pictures, by the names its faces have for them.
 pub type Frame = (&'static str, &'static [(&'static str, &'static [u8])]);
