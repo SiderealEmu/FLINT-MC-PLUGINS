@@ -48,7 +48,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`regalia`](plugins/regalia) | Armor sets, talismans, a runestaff with six spells and a satchel, unlocked in four circles with experience and essences | 2 |
 | [`relish`](plugins/relish) | Shows what food does for you: your hidden saturation as a golden edge on the hunger bar, what the food in your hand would fill and heal, both under the name of every food (other plugins' too), and new pictures for 40 foods | 1 |
 | [`saga`](plugins/saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
-| [`seamless`](plugins/seamless) | Glass, bookshelves and sandstone without the lines between blocks: a wall of them looks like one piece | 1 |
+| [`seamless`](plugins/seamless) | Glass, panes, bookshelves, sandstone, metal and polished stone without the lines between blocks: a wall of them looks like one piece | 1 |
 | [`seasons`](plugins/seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 4 |
 | [`skills`](plugins/skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
 | [`skywright`](plugins/skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
@@ -89,7 +89,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `groundswell` for 0.134, `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `heft` for 0.119, `torchlight` and `cumulus` for 0.113,
-`caldera` and `emberdeep` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `daybreak` for 0.147, `gravestones`, `pastimes` and `powderkeg` for 0.148, `threshold` for 0.152, `relish` for 0.155, `horizons` for 0.157, `nightfall` for 0.158, and all with menus (those that use `panels`) for 0.156. `seamless` needs a Flint with FLINT-MC PR 311 for Bedrock players, which no version number shows.
+`caldera` and `emberdeep` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `daybreak` for 0.147, `gravestones`, `pastimes` and `powderkeg` for 0.148, `threshold` for 0.152, `relish` for 0.155, `horizons` for 0.157, `nightfall` for 0.158, and all with menus (those that use `panels`) for 0.156. `seamless` needs a Flint with FLINT-MC PR 311 and 313 for Bedrock players, which no version number shows.
 
 `dims`, in `shared/`, is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
