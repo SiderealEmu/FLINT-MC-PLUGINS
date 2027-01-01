@@ -49,7 +49,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`powderkeg`](plugins/powderkeg) | Muskets, pistols and blunderbusses, cannons, mortars and rocket racks you aim by looking, grenades, powder kegs and fuses, with smoke made of blocks; the guns work aboard ships too | 4 |
 | [`regalia`](plugins/regalia) | Armor sets, talismans, a runestaff with six spells and a satchel, unlocked in four circles with experience and essences | 2 |
 | [`relish`](plugins/relish) | Shows what food does for you: your hidden saturation as a golden edge on the hunger bar, what the food in your hand would fill and heal, both under the name of every food (other plugins' too), and new pictures for 40 foods | 1 |
-| [`saga`](plugins/saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
+| [`saga`](plugins/saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 4 |
 | [`seamless`](plugins/seamless) | Glass, panes, bookshelves, sandstone, metal and polished stone without the lines between blocks: a wall of them looks like one piece | 1 |
 | [`seasons`](plugins/seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 4 |
 | [`skills`](plugins/skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
