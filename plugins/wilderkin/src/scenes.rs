@@ -88,7 +88,7 @@ impl Wild {
                 _ => match kind {
                     Kind::Cave => "bear",
                     Kind::Den => "minecraft:wolf",
-                    Kind::Burrow => "minecraft:fox",
+                    Kind::Burrow => "minecraft:rabbit",
                     Kind::Nest => "robin",
                     Kind::Reeds => "duck",
                     Kind::Lodge => "beaver",
@@ -141,9 +141,10 @@ impl Wild {
                 });
                 for side in [-3.0, 0.0, 3.5] {
                     let Some((e, b)) = self.actor(who, spot(10.0 + side * 0.4, side), false) else { continue };
-                    let b0 = e.location.block();
                     let food = b.foods().first().copied().unwrap_or(Food::Graze);
-                    self.begin(&e, b, What::Eat { food, at: b0.offset(2, 0, 1), bites: 0 }, now, 400);
+                    if let Some(at) = self.food(&e.location, b, food) {
+                        self.begin(&e, b, What::Eat { food, at, bites: 0 }, now, 400);
+                    }
                 }
                 "§aGrazing.".into()
             }

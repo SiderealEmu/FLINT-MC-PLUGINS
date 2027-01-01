@@ -338,6 +338,9 @@ impl Plugin for Wilderkin {
     }
 
     fn on_entity_damage(&mut self, entity: Entity, amount: f32, _cause: String, attacker: Option<i32>) -> DamageOutcome {
+        if attacker.is_some_and(|by| self.wild.spares(entity.id, by)) {
+            return DamageOutcome::Cancel;
+        }
         if !entity.kind.starts_with("wilderkin:") {
             return DamageOutcome::Allow;
         }
@@ -352,13 +355,16 @@ impl Plugin for Wilderkin {
         DamageOutcome::Allow
     }
 
-    fn on_entity_death(&mut self, entity: Entity, _killer: Option<i32>) -> Outcome {
+    fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) -> Outcome {
         if habits::of(&entity.kind).is_none() {
             return Outcome::Allow;
         }
         self.wild.jobs.remove(&entity.id);
         self.wild.life.remove(&entity.id);
         self.wild.homes.leaves(entity.id, true);
+        if let Some(by) = killer {
+            self.wild.caught(&entity, by, server::current_tick());
+        }
         self.wild.wits.remove(&entity.id);
         self.wild.guests.remove(&entity.id);
         let friend = entity.data("friend").map(|f| (f, entity.data("friend_name").unwrap_or_default()));

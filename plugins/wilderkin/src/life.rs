@@ -225,7 +225,7 @@ impl Wild {
     }
 
     /// A plant, a trunk or good ground nearby: where it puts its nose.
-    fn food(&mut self, l: &Location, b: Beast, food: Food) -> Option<BlockPos> {
+    pub fn food(&mut self, l: &Location, b: Beast, food: Food) -> Option<BlockPos> {
         let at = l.block();
         let (r, up) = match food {
             Food::Browse => (5, 6),
@@ -315,11 +315,10 @@ impl Wild {
 
     /// One step of all that are at something.
     pub fn step(&mut self, now: u64) {
-        for (id, mut job) in std::mem::take(&mut self.jobs) {
-            // (Somebody may have begun something with it just now.)
-            if self.jobs.contains_key(&id) {
-                continue;
-            }
+        let all: Vec<i32> = self.jobs.keys().copied().collect();
+        for id in all {
+            // (Another one's step may have ended it, or begun something new with it.)
+            let Some(mut job) = self.jobs.remove(&id) else { continue };
             let Some(e) = there(id) else { continue };
             let goes = now < job.until && self.on(&e, &mut job, now);
             if goes {
@@ -481,6 +480,10 @@ impl Wild {
                 let (prey, wins, speed) = (*prey, *wins, *speed);
                 let Some(o) = there(prey).filter(|o| o.location.dimension == e.location.dimension) else { return false };
                 let Some(k) = habits::of(&o.kind) else { return false };
+                // (Wolves and foxes have a mind of their own about rabbits.)
+                if self.wits.get(&e.id).is_none() && e.attack_target().is_some() {
+                    let _ = e.set_attack_target(None);
+                }
                 let far = e.location.distance(&o.location);
                 if far > 40.0 {
                     return false;
@@ -573,6 +576,13 @@ impl Wild {
                     }
                     *after = None;
                 }
+                if meat.is_empty() && n == 0 {
+                    // (What it dropped is there a moment later.)
+                    if now < job.since + 4 {
+                        return true;
+                    }
+                    *meat = items(&at).into_iter().filter(|i| fresh(*i)).collect();
+                }
                 meat.retain(|id| server::get_entity(*id).is_some_and(|i| i.item.is_some()));
                 let first = meat.first().and_then(|id| server::get_entity(*id));
                 let Some(item) = first else { return false };
@@ -630,7 +640,7 @@ impl Wild {
                 let apart = b.width() * 2.2 + 1.1;
                 let far = e.location.distance(&o.location);
                 if n == 0 {
-                    if far > apart + 0.6 {
+                    if far > apart + 1.4 {
                         for (x, y) in [(e, &o), (&o, e)] {
                             if let Some(w) = self.wits.get_mut(&x.id).filter(|w| w.act.is_some()) {
                                 w.wake(x);
@@ -804,6 +814,23 @@ impl Wild {
         }
     }
 
+    /// Whether a blow of one animal at another one is not to be: while we have it hunt, the chase decides and not
+    /// what the game would have it do.
+    pub fn spares(&mut self, prey: i32, by: i32) -> bool {
+        self.bites != Some(prey) && self.jobs.get(&by).is_some_and(|j| matches!(j.what, What::Hunt { .. }))
+    }
+
+    /// One of the game's own hunters caught something without us: it eats it too.
+    pub fn caught(&mut self, prey: &Entity, by: i32, now: u64) {
+        if self.bites.take() == Some(prey.id) || self.jobs.contains_key(&by) || habits::of(&prey.kind).is_none() {
+            return;
+        }
+        let Some(e) = there(by) else { return };
+        if let Some(b) = habits::of(&e.kind).filter(|b| b.prey().iter().any(|p| *p == prey.kind) && e.mob().is_some_and(|m| !m.tame)) {
+            self.begin(&e, b, What::Feast { at: prey.location, meat: Vec::new(), after: None, bites: 0 }, now, 400);
+        }
+    }
+
     /// The herd runs when one of them is hunted.
     fn scatter(&mut self, prey: &Entity, k: Beast, from: &Location, now: u64) {
         for o in server::entities_near(prey.location, 14.0).iter().filter(|o| o.kind == prey.kind && o.id != prey.id).take(6) {
@@ -834,6 +861,7 @@ impl Wild {
         }
         let lying: Vec<i32> = items(&o.location);
         self.jobs.remove(&o.id);
+        self.bites = Some(o.id);
         if !server::damage(o.id, o.max_health * 4.0 + 20.0, Some(e.id)) || there(o.id).is_some() {
             return false;
         }
@@ -967,6 +995,13 @@ fn green(block: &str) -> Option<&'static str> {
 /// Dropped things here.
 fn items(at: &Location) -> Vec<i32> {
     server::entities_near(*at, 2.5).into_iter().filter(|e| e.kind == "minecraft:item").map(|e| e.id).collect()
+}
+
+/// Whether a dropped thing has just come into the world.
+fn fresh(id: i32) -> bool {
+    let data = server::entity_data(id).unwrap_or_default();
+    let age = data.split("Age:").nth(1).map(|a| a.chars().take_while(|c| c.is_ascii_digit()).collect::<String>());
+    age.and_then(|a| a.parse::<u32>().ok()).is_some_and(|a| a < 20)
 }
 
 fn dust(at: &Location) {

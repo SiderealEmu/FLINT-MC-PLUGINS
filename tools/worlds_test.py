@@ -59,6 +59,7 @@ TABLES = {
     "skills": ([("placed", ("minecraft:overworld", 562, 562, b"abc"))], [("levels", (WHO, "mining", 50, 1.0))]),
     "seasons": ([("land", (562, 562, 3, None))], []),
     "skywright": ([("charges", (0, 9000, 70, 9000, 1.0)), ("marks", (0, 9000, 70, 9000, "Test"))], []),
+    "wilderkin": ([("homes", (1, 80, 80, "cave", "bear", 9000, 70, 9000, 9000, 70, 9008, 0))], []),
     "waystones": ([("points", (900, "waystones:stone_waystone", 0, 9000, 70, 9000, 0, "Test", None, "", 1, 0, 0, "", "", 0, 0)), ("known", (WHO, 900, 0, 0, 1))], []),
 }
 bad = 0

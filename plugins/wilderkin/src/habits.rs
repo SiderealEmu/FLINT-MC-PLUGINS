@@ -94,7 +94,7 @@ const RIVALS: &[(&str, &str)] = &[
     ("moonstag", "attack"),
 ];
 /// Awake by night although they may come by day too.
-const NIGHT: &[&str] = &["badger", "hedgehog", "porcupine", "skunk", "fennec", "jerboa", "beaver", "coyote", "redpanda"];
+const NIGHT: &[&str] = &["badger", "hedgehog", "porcupine", "skunk", "fennec", "jerboa", "coyote", "redpanda"];
 
 fn find<T: Copy>(list: &[(&str, T)], id: &str) -> Option<T> {
     list.iter().find(|p| p.0 == id).map(|p| p.1)

@@ -126,13 +126,15 @@ pub struct Wild {
     pub life: HashMap<i32, Life>,
     pub timer: Option<u32>,
     pub homes: Homes,
+    /// Who is being bitten to death at this moment.
+    pub bites: Option<i32>,
     /// Plants that were eaten off: when they come back, where, and what was there and is left.
     pub eaten: Vec<(u64, BlockPos, String, &'static str)>,
 }
 
 impl Wild {
     pub fn new(cfg: Config, seed: u64, homes: Homes) -> Wild {
-        Wild { cfg, rng: Rng::new(seed), peril: Peril::default(), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false, jobs: Jobs::new(), life: HashMap::new(), timer: None, homes, eaten: Vec::new() }
+        Wild { cfg, rng: Rng::new(seed), peril: Peril::default(), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false, jobs: Jobs::new(), life: HashMap::new(), timer: None, homes, bites: None, eaten: Vec::new() }
     }
 
     /// The wits of an animal, new ones if it was not met before.
