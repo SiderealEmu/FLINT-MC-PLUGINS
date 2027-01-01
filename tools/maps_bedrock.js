@@ -80,17 +80,28 @@ async function main() {
     fs.writeFileSync(`${out}/map.txt`, map)
   }
 
-  // A real title has the screen to itself: the map waits, and goes on after it.
+  // A short title stands beside the map, which goes on: its words go as the subtitle, below the map's title.
+  await run('/title BedMap times 5 40 5')
+  await run('/title BedMap subtitle "New biome"')
+  titles.length = 0
+  await run('/title BedMap title "Plains"', 100)
+  for (let i = 0; i < 12; i++) await run('/tp BedMap ~8 ~ ~', 300)
+  const words = titles.findIndex(t => t[2] === 'flint_pic_t_Plains\n§rNew biome'), over = titles.findIndex((t, i) => i > words && t[1] === 'set_subtitle' && t[2] === '')
+  const beside = titles.slice(words, over).filter(t => t[1] === 'set_title' && t[2].startsWith('flint_pic_r_') && rows(t[2]).length >= 50)
+  check('a short title stands beside the map, which goes on', words >= 0 && over > words && new Set(beside.map(t => t[2])).size >= 4 && !titles.some(t => t[2] === 'Plains'), [words, over, beside.length])
+  check('its words go when their time is over', over >= 0 && Math.abs(titles[over][0] - titles[words][0] - 2500) < 400, over >= 0 && titles[over][0] - titles[words][0])
+
+  // A long one has the screen to itself: the map waits, and goes on after it.
   await run('/title BedMap times 5 40 5')
   titles.length = 0
-  await run('/title BedMap title "Hello"', 100)
+  await run('/title BedMap title "Hello, this has no room beside a map"', 100)
   for (let i = 0; i < 12; i++) await run('/tp BedMap ~8 ~ ~', 300)
   const hello = titles.find(t => t[2].includes('Hello')), after = maps().find(t => hello && t[0] >= hello[0])
-  check('a real title is not cut short by the map', hello && after && after[0] - hello[0] >= 2600, hello && after && after[0] - hello[0])
+  check('a long title is not cut short by the map', hello && after && after[0] - hello[0] >= 2600, hello && after && after[0] - hello[0])
 
   // The client has one set of times for titles: the map's and the real ones each get theirs.
   await until(() => rows(last()).length >= 50)
-  await run('/title BedMap title "Again"', 3500)
+  await run('/title BedMap title "Again, this has no room beside a map"', 3500)
   const timesOf = ok => { const i = titles.findIndex(ok); return i < 0 ? [] : (titles.slice(0, i).filter(t => t[1] === 'set_durations').pop() || [])[3] }
   const own = timesOf(t => t[2].includes('Again')), drawn = timesOf(t => t[0] > after[0] - 1 && t[2].startsWith('flint_pic_'))
   check('titles and the map keep their own times', short([own, drawn]) === '[[5,40,5],[0,100,0]]', [own, drawn])
