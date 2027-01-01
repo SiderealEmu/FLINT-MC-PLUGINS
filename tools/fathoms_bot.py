@@ -269,7 +269,7 @@ def bells(op):
     op.seen.clear()
     op.use_on(X, Y + 1, Z + 3)
     op.pump(0.5)
-    expect(raw(op, "awake here already"), "one at a time")
+    expect(raw(op, "already active here"), "one at a time")
     op.run("gamemode spectator @s", 0.1)
     op.pump(23)
     expect(not there(op, "fathoms:empress"), "a boss nobody fights goes back to sleep")
@@ -279,7 +279,7 @@ def bells(op):
     op.seen.clear()
     op.use_on(X, Y + 1, Z + 3)
     op.pump(0.5)
-    expect(raw(op, "too peaceful"), "nothing answers on peaceful")
+    expect(raw(op, "Bosses cannot be summoned on Peaceful difficulty."), "nothing answers on peaceful")
     op.run("difficulty normal", 0.2)
     # So quick with the hands that one blow is enough.
     for what, much in (("block_break_speed", 1024), ("submerged_mining_speed", 20)):
