@@ -83,6 +83,13 @@ on a real console, phone or PC.
 `tools/perf.py` measures what a plugin costs the server, or compares two versions of it, in a scene where it has work to
 do. [PERFORMANCE.md](PERFORMANCE.md) says how to use it and how the plugins are made faster.
 
+## Old branches
+
+`.github/workflows/branches.yml` deletes finished branches once a day: those whose work is all on `main` or whose pull request was
+merged as it stands, once nobody has pushed to them for 24 hours. Branches with other work or an open pull request stay. Pushing
+to a deleted branch simply makes it anew. The job's log names each one with its last commit, to bring it back. Work that reached
+`main` in another form is listed by hand in `.github/finished-branches.txt`.
+
 ## Testing on a real server
 
 The scripts in `tools/` play the plugins on a running Flint server and check what they do. `tools/<plugin>_bot.py` plays as
