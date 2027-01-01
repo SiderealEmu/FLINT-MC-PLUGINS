@@ -236,6 +236,11 @@ pub fn fish(item: &str) -> f64 {
     }
 }
 
+/// Experience for a fish that was fought, by its strength from 1 to 10: a minute's work at most.
+pub fn fought(strength: f64) -> f64 {
+    60.0 * strength.clamp(1.0, 10.0).powi(2)
+}
+
 /// Experience for one potion, by how far along it is.
 pub fn brewing(potion: &str, splash: bool) -> f64 {
     let p = base(potion);
@@ -294,5 +299,11 @@ mod tests {
     fn columns() {
         assert_eq!(column("kelp_plant"), Some(1));
         assert!(same_column("kelp", "kelp_plant") && !same_column("kelp", "bamboo"));
+    }
+
+    #[test]
+    fn a_fight_is_worth_more_the_stronger_the_fish() {
+        assert!(fought(5.0) > fish("minecraft:cod") && fought(5.0) < fought(8.0));
+        assert_eq!((fought(10.0), fought(999.0)), (6000.0, 6000.0));
     }
 }

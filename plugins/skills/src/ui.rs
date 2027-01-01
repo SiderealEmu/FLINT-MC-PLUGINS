@@ -111,8 +111,12 @@ impl Skills {
         server::publish("skills:level_up", &format!("{} {} {after}", p.uuid, s.key()));
     }
 
-    /// Messages from other plugins: `skills:add_xp` with `<uuid> <skill> <amount>`.
+    /// Messages from other plugins: `skills:add_xp` with `<uuid> <skill> <amount>`, and Creel's
+    /// `creel:caught`.
     pub fn told(&mut self, topic: &str, payload: &str) {
+        if topic == "creel:caught" {
+            return self.fought(payload);
+        }
         if topic != "skills:add_xp" {
             return;
         }
