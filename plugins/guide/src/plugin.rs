@@ -20,8 +20,8 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 53] = icons![
-    "armsmaster" "biometitles" "broadside" "bulwark" "byways" "caldera" "compendium" "create" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "gravestones" "groundswell" "guide" "handiwork" "heft" "homegrown" "homestead" "horizons" "joinery" "landmarks" "lastlight" "maps" "mobwright" "nightfall" "pangaea" "pastimes" "powderkeg" "regalia" "relish" "saga" "seamless" "seasons" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 54] = icons![
+    "armsmaster" "biometitles" "broadside" "bulwark" "byways" "caldera" "compendium" "create" "creel" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "gravestones" "groundswell" "guide" "handiwork" "heft" "homegrown" "homestead" "horizons" "joinery" "landmarks" "lastlight" "maps" "mobwright" "nightfall" "pangaea" "pastimes" "powderkeg" "regalia" "relish" "saga" "seamless" "seasons" "skills" "skywright"
     "tempest" "testbench" "threshold" "tidewright" "tidy" "torchlight" "townsfolk" "uniquemobs" "waystones" "whatsit" "wilderkin" "wildlands" "other"
 ];
 
@@ -173,9 +173,9 @@ impl Guide {
     fn plugins(p: &Player, line: &str) {
         let line = format!("plugins {line}");
         if p.op_level >= OWNER {
-            server::run_command_as(p.id, &line);
+            let _ = server::run_command_as(p.id, &line);
         } else {
-            server::run_command(&line);
+            let _ = server::run_command(&line);
         }
     }
 
@@ -191,7 +191,7 @@ impl Guide {
             Act::Go(at) => self.show(p, &at),
             // What it shows takes the menu's place, or it answers in the chat.
             Act::Run(command) => {
-                server::run_command_as(p.id, &command);
+                let _ = server::run_command_as(p.id, &command);
             }
             Act::Item => {
                 hub::hand_out(p);
@@ -390,30 +390,27 @@ impl Plugin for Guide {
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
     }
 
-    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) {
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.pressed(&player, press);
         }
-        Outcome::Allow
     }
 
-    fn on_join(&mut self, player: Player) -> Outcome {
+    fn on_join(&mut self, player: Player) {
         if self.config.welcome || self.config.item {
             self.welcomes.insert(server::schedule(WELCOME_AFTER, 0), player.id);
         }
-        Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.panels.forget(player.id);
         self.acts.remove(&player.id);
         self.last_use.remove(&player.id);
-        Outcome::Allow
     }
 
-    fn on_timer(&mut self, task: u32) -> Outcome {
+    fn on_timer(&mut self, task: u32) {
         if task == self.settled {
-            server::publish("guide:pages?", "");
+            let _ = server::publish("guide:pages?", "");
             self.go_on();
             // (The other plugins' pages come a moment later.)
             self.noted = server::schedule(20, 0);
@@ -427,11 +424,10 @@ impl Plugin for Guide {
         } else if let Some(id) = self.welcomes.remove(&task) {
             self.welcome(id);
         }
-        Outcome::Allow
     }
 
     fn on_interact(&mut self, player: Player, _hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
-        if item.is_none_or(|i| i.id != hub::ITEM) || (!player.sneaking && block.is_some_and(|b| panels::answers_clicks(&server::get_block(b)))) {
+        if item.is_none_or(|i| i.id != hub::ITEM) || (!player.sneaking && block.is_some_and(|b| panels::answers_clicks(&server::block(b)))) {
             return Outcome::Allow;
         }
         let now = server::current_tick();
@@ -460,29 +456,25 @@ impl Plugin for Guide {
     }
 
     /// Whoever had it when they died has it again.
-    fn on_respawn(&mut self, player: Player) -> Outcome {
+    fn on_respawn(&mut self, player: Player) {
         if hub::keeps(&player) {
             hub::give(&player);
         }
-        Outcome::Allow
     }
 
-    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) {
         if topic == EMOTE {
             if let Some(p) = server::player_by_uuid(&payload) {
                 self.on_emote(&p);
             }
-            return Outcome::Allow;
+            return;
         }
         if topic == "guide:page" {
             match pages::read(&payload) {
                 Ok(page) => self.pages.tell(&from, page),
                 Err(e) => warn!("failed to load guide page from {from}: {e}"),
             }
-            return Outcome::Allow;
         }
-        // (Never `Unhandled`: Flint would send this plugin no more messages.)
-        Outcome::Allow
     }
 }
 

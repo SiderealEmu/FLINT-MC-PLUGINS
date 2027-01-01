@@ -1,0 +1,19 @@
+[package]
+name = "creel"
+version = "0.1.0"
+edition = "2024"
+description = "Fishing with more to it: 80 kinds of fish that each have their waters and hours, a fight to bring them in, bait and tackle, and a log to fill"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+feats = { package = "feats-now", path = "../../shared/now/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+impact = { workspace = true }
+panels = { path = "../../shared/panels" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

@@ -54,7 +54,7 @@ macro_rules! bundled {
         pub const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/pages/", $id, ".toml")))),*];
     };
 }
-bundled!["armsmaster", "biometitles", "broadside", "bulwark", "byways", "caldera", "compendium", "create", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "gravestones", "groundswell", "guide", "handiwork", "heft", "homegrown", "homestead", "horizons", "joinery", "landmarks", "lastlight", "maps", "mobwright", "nightfall", "pangaea", "pastimes", "powderkeg", "regalia", "relish", "saga", "seamless", "seasons", "skills", "skywright", "tempest", "testbench", "threshold", "tidewright", "tidy", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
+bundled!["armsmaster", "biometitles", "broadside", "bulwark", "byways", "caldera", "compendium", "create", "creel", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "gravestones", "groundswell", "guide", "handiwork", "heft", "homegrown", "homestead", "horizons", "joinery", "landmarks", "lastlight", "maps", "mobwright", "nightfall", "pangaea", "pastimes", "powderkeg", "regalia", "relish", "saga", "seamless", "seasons", "skills", "skywright", "tempest", "testbench", "threshold", "tidewright", "tidy", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
 
 macro_rules! measured {
     ($($id:literal),* $(,)?) => {
@@ -63,7 +63,7 @@ macro_rules! measured {
     };
 }
 // (Not the Test Bench, which is only for trying things out.)
-measured!["armsmaster", "biometitles", "broadside", "bulwark", "byways", "caldera", "compendium", "create", "cumulus", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "gravestones", "groundswell", "guide", "handiwork", "heft", "homegrown", "homestead", "horizons", "joinery", "landmarks", "lastlight", "maps", "mobwright", "nightfall", "pangaea", "pastimes", "powderkeg", "regalia", "relish", "saga", "seamless", "seasons", "skills", "skywright", "tempest", "threshold", "tidewright", "tidy", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
+measured!["armsmaster", "biometitles", "broadside", "bulwark", "byways", "caldera", "compendium", "create", "creel", "cumulus", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "gravestones", "groundswell", "guide", "handiwork", "heft", "homegrown", "homestead", "horizons", "joinery", "landmarks", "lastlight", "maps", "mobwright", "nightfall", "pangaea", "pastimes", "powderkeg", "regalia", "relish", "saga", "seamless", "seasons", "skills", "skywright", "tempest", "threshold", "tidewright", "tidy", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
 
 /// How heavy a plugin is, from 1 to 10.
 pub fn impact(id: &str) -> Option<u8> {

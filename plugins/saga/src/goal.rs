@@ -75,6 +75,10 @@ pub enum Goal {
     Run(Vec<String>),
     /// See a part of one of the Hearth's houses go up: which house, and which part, from 1.
     Build(String, u32),
+    /// Have a plot of one's own near the Hearth.
+    Plot,
+    /// Stand in one's own house, and it has this: one of `homes::ASKS`.
+    Home(String),
     /// Hold the village, or a place, against what comes.
     Stand(String),
     /// Echoes heard at landmarks, over the whole story.
@@ -257,6 +261,11 @@ impl Task {
             "sunrise" => Goal::Sunrise(height(1)?),
             "run" => Goal::Run(list(&word(1)?)),
             "build" => Goal::Build(word(1)?, number(2)?),
+            "plot" => Goal::Plot,
+            "home" => match word(1)? {
+                w if crate::homes::ASKS.contains(&w.as_str()) => Goal::Home(w),
+                _ => return Err(bad("no house is asked for that")),
+            },
             "stand" => Goal::Stand(word(1)?),
             "echoes" => Goal::Echoes(number(1)?),
             "favours" => Goal::Favours(number(1)?),

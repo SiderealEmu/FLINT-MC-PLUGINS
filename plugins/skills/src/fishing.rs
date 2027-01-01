@@ -45,6 +45,27 @@ impl Skills {
 
     /// A player reels something in: experience for it, and maybe treasure in its place.
     pub fn caught(&mut self, p: &Player, at: Location, item: &ItemStack) -> Option<ItemStack> {
+        self.lands(p, at, xp::fish(&item.id))
+    }
+
+    /// The same for a fish of Creel's that had to be fought: it never was on the game's own hook.
+    /// `<uuid> <fish> <cm> <strength from 1 to 10> <fought|plain> <x> <y> <z> <dimension>`. A plain
+    /// one comes through the game as well, and counts there.
+    pub fn fought(&mut self, payload: &str) {
+        let w: Vec<&str> = payload.split(' ').collect();
+        let [uuid, fish, _, strength, "fought", x, y, z, dimension] = w[..] else { return };
+        let Some(p) = server::player_by_uuid(uuid) else { return };
+        let (Ok(strength), Ok(x), Ok(y), Ok(z)) = (strength.parse::<f64>(), x.parse(), y.parse(), z.parse()) else { return };
+        if p.location.dimension.info().is_none_or(|d| d.id != dimension) {
+            return;
+        }
+        let at = BlockPos { x, y, z, dimension: p.location.dimension }.center();
+        if let Some(found) = self.lands(&p, at, xp::fish(fish).max(xp::fought(strength))) {
+            let _ = server::drop_item(&found, p.location);
+        }
+    }
+
+    fn lands(&mut self, p: &Player, at: Location, xp: f64) -> Option<ItemStack> {
         if !self.plays(p) || !self.may(p.id, Skill::Fishing) {
             return None;
         }
@@ -59,7 +80,7 @@ impl Skills {
             p.send_action_bar("§7This spot is overfished. Try another location.");
             return None;
         }
-        let mut xp = xp::fish(&item.id);
+        let mut xp = xp;
         let mut treasure = None;
         let rank = self.rank(p.id, Perk::TreasureHunter) as u8;
         if rank > 0 {

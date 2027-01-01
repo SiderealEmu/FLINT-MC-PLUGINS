@@ -31,6 +31,7 @@ WHO = "00000000-0000-0000-0000-00000000000a"
 STORAGE = {
     "caldera": ({"mountain/900": "great minecraft:overworld 9000 70 9000 0", "spare/minecraft:overworld 9000 9000": "minecraft:overworld 9000 9000 30"}, {}),
     "create": ({"cargo/test": "x", "cargofluid/test": "x", "cargobelt/test": "x", "guest/test": "x"}, {}),
+    "creel": ({}, {f"log-{WHO}": "fish=pike:1:80;fitted=-,-,-;bait=first;trophies=0;fights=1;gifts=0", "records": "pike:80:Test"}),
     "emberdeep": ({f"boss/{WHO}": "cinder_king 1 9000 44 9000"}, {f"found/{WHO}": "ember_foundry"}),
     "fathoms": ({"bell/0 9000 40 9000": "1", "blessed/0 9000 40 9000": "1"}, {f"beaten/{WHO}/test": "2"}),
     "homestead": ({"claim/900": '{"dimension":"minecraft:overworld","area":[9000,9000,9009,9009],"owner":"' + WHO + '","owner_name":"Test"}'}, {f"player/{WHO}": "60 0"}),

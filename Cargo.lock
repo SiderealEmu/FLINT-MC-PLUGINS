@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "compendium"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -148,6 +148,19 @@ dependencies = [
  "panels",
  "winds",
  "worlds-now",
+]
+
+[[package]]
+name = "creel"
+version = "0.1.0"
+dependencies = [
+ "feats-now",
+ "flint-plugin 0.156.0",
+ "impact",
+ "panels",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -565,11 +578,11 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.61"
+version = "0.1.63"
 dependencies = [
- "flint-plugin 0.156.0",
+ "flint-plugin 0.157.0",
  "impact",
- "panels",
+ "panels-157",
  "serde",
  "serde_json",
  "toml",
@@ -962,7 +975,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.30"
+version = "0.1.33"
 dependencies = [
  "claims",
  "crowd-now",
@@ -1092,7 +1105,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skills"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "claims",
  "dims-now",
@@ -1367,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "whatsit"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",

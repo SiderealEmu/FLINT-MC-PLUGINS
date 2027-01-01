@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm), snow. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, own, late, calm (also with uniquemobs.wasm), snow. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -60,6 +60,7 @@ def expect(cond, what):
 
 class Player:
     def __init__(self, out):
+        self.out = out
         self.op = join("SagaOp", out)
         self.page = Page(self.op)
         self.op.run("gamerule keep_inventory true", 0.2)
@@ -146,7 +147,7 @@ class Player:
                 self.run(f"give SagaOp {item} {n}", 0.12)
         return who
 
-    def finish(self, id, stop=30):
+    def finish(self, id, stop=90):  # (A house that goes up by itself meanwhile is a change each time.)
         """Plays an active quest to its end."""
         q = QUESTS[id]
         for _ in range(stop):
@@ -993,6 +994,186 @@ def late(p):
     p.run("gamerule spawn_mobs true")
 
 
+def own(p):
+    """What players may put down at the Hearth, and the house of their own (best in a world where nobody has played)."""
+    x, y, z = p.hearth()
+    op = p.op
+
+    def block(at, what):
+        return "passed" in p.run(f"execute if block {at[0]} {at[1]} {at[2]} {what}", 0.15).lower()
+
+    def put(item, at, on=(0, -1, 0), face=1):
+        """Puts a block at a place, by using the one beside it."""
+        p.run(f"item replace entity SagaOp weapon.mainhand with {item}", 0.15)
+        op.use_on(at[0] + on[0], at[1] + on[1], at[2] + on[2], face)
+        op.pump(0.4)
+
+    def dig(at):
+        op.move(*op.pos)  # (In the air one digs slowly.)
+        for kind in (0, 3):
+            op.dig_seq += 1
+            op.send(41, vi(kind) + javabot.pos_long(*at) + bytes([1]) + vi(op.dig_seq))
+            op.pump(0.6)
+
+    def stage():
+        a = p.status()["active"].get("own_house")
+        return a and (a["stage"], a["have"])
+
+    for line in ("saga reset", "clear SagaOp", "gamerule spawn_mobs false", "time set 1000", "gamemode creative"):
+        p.run(line, 0.3)
+    p.tp(x + 0.5, y + 1, z + 6.5, 1.0)
+    p.finish("wake")
+    p.run("gamemode survival")
+    p.run("effect give SagaOp minecraft:haste infinite 100 true")
+    # On the plaza, before any house stands.
+    holes = [(i, k) for i in range(-8, 9) for k in range(-8, 9) if i * i + k * k <= 64 and "passed" in p.run(f"execute if block {x + i} {y} {z + k} #minecraft:air", 0.04).lower()]
+    expect(not holes, f"its floor has no holes ({len(holes)}: {holes[:5]})")
+    at = (x + 3, y + 1, z + 7)
+    p.tp(x + 1.5, y + 1, z + 7.5, 0.6)
+    put("minecraft:chest", at)
+    expect(block(at, "minecraft:chest"), "a chest can stand on the plaza")
+    p.run(f"item replace block {at[0]} {at[1]} {at[2]} container.0 with minecraft:diamond", 0.2)
+    bench = (x - 2, at[1], at[2])
+    put("minecraft:crafting_table", bench)
+    expect(block(bench, "minecraft:crafting_table"), "and a crafting table")
+    lava = (at[0] - 1, at[1], at[2])
+    put("minecraft:lava_bucket", lava)
+    put("minecraft:tnt", lava)
+    expect(block(lava, "minecraft:air"), "but neither lava nor TNT")
+    floor = (at[0], y, at[2] - 1)
+    was = [block(floor, "minecraft:air"), block((floor[0], y - 1, floor[2]), "minecraft:air")]
+    dig(floor)
+    expect(not block(floor, "minecraft:air"), f"the plaza itself stays whole (air there and below before: {was})")
+    op.chat.clear()
+    dig(bench)
+    expect(block(bench, "minecraft:air"), "what one has put down one can take away")
+    p.run(f"setblock {bench[0]} {bench[1]} {bench[2]} minecraft:air")
+    p.tp(x - 2.5, y + 1, z + 0.5, 0.6)
+    fire = (x, y + 1, z - 1)
+    put("minecraft:chest", (x, y + 1, z - 3))
+    expect(not block((x, y + 1, z - 3), "minecraft:chest"), "nothing goes where Maren stands")
+
+    # The quest.
+    p.run("gamemode creative")
+    p.take("first_night")
+    p.finish("first_night")
+    p.run("clear SagaOp", 0.3)
+    expect(p.take("own_house"), "Maren offers a plot")
+    expect("passed" in p.run("execute if items entity SagaOp container.* saga:stakes").lower(), "and hands over stakes")
+    expect(stage() == (0, [0]), f"first one has to pick a spot ({stage()})")
+    aim = None
+    for _ in range(50):
+        aim = p.status()["aim"]
+        if aim and aim[0] and "good spot" in aim[1]:
+            break
+        op.pump(1.0)
+    if not expect(aim and aim[0] and "good spot" in aim[1], f"the lantern shows a good one ({aim})"):
+        return
+    op.pump(15.0)
+    hx, hy, hz = p.status()["aim"][0][1:]
+    p.run("gamemode survival")
+    p.tp(x + 0.5, y + 1, z + 12.5, 0.6)
+    p.run("item replace entity SagaOp weapon.mainhand with saga:stakes", 0.3)
+    op.use_on(x, y, z + 14, 1)
+    op.pump(1.0)
+    expect(stage()[0] == 0, "not right beside the fire")
+    # (The height is that of most of the plot; its middle can lie a little higher or lower.)
+    p.tp(hx + 0.5, hy + 4, hz + 0.5, 1.0)
+    hy = next((h for h in range(hy + 4, hy - 8, -1) if not block((hx, h - 1, hz), "#minecraft:air") and not block((hx, h - 1, hz), "#minecraft:replaceable")), hy)
+    p.tp(hx + 0.5, hy, hz + 0.5, 1.0)
+    op.chat.clear()
+    op.use_on(hx, hy - 1, hz, 1)
+    op.pump(2.5)
+    said = list(op.chat)
+    expect(stage() == (1, [0, 0]), f"there the stakes are set ({stage()}, {(hx, hy, hz)}, {said}, ground {not block((hx, hy - 1, hz), 'minecraft:air')}, {p.run('saga home')!r})")
+    expect(any(block((hx - 8, hy + k, hz - 8), "minecraft:oak_fence") for k in range(-8, 9)), "and seen")
+
+    # A hut, five by five; the land under it is made even first.
+    a, b = hy - 1, hy + 3
+    p.tp(hx + 20.5, hy + 5, hz + 0.5, 0.5)
+    p.run(f"fill {hx - 4} {a} {hz - 4} {hx + 4} {a} {hz + 4} minecraft:stone")
+    p.run(f"fill {hx - 4} {hy} {hz - 4} {hx + 4} {hy + 9} {hz + 4} minecraft:air")
+    p.run(f"fill {hx - 2} {hy} {hz - 2} {hx + 2} {b} {hz + 2} minecraft:oak_planks hollow")
+    p.run(f"fill {hx - 1} {a} {hz - 1} {hx + 1} {a} {hz + 1} minecraft:stone")
+    p.run(f"fill {hx - 1} {hy} {hz - 1} {hx + 1} {hy} {hz + 1} minecraft:air")
+    p.run(f"setblock {hx + 1} {b} {hz} minecraft:air")
+    op.chat.clear()
+    p.tp(hx + 0.5, hy, hz + 0.5, 0.5)
+    op.pump(4.0)
+    expect(stage() == (1, [0, 0]), f"with a hole in the roof it is no house yet ({stage()})")
+    p.run(f"setblock {hx + 1} {b} {hz} minecraft:oak_planks")
+    op.pump(4.0)
+    expect(stage() == (1, [1, 0]), f"walls and a roof ({stage()})")
+    p.run(f"fill {hx} {hy} {hz + 2} {hx} {hy + 1} {hz + 2} minecraft:air")
+    put("minecraft:oak_door", (hx, hy, hz + 2))
+    expect(block((hx, hy, hz + 2), "minecraft:oak_door"), "on the plot one may build")
+    op.pump(4.0)
+    expect((stage() or (0,))[0] == 2, f"and a door ({stage()})")
+    put("minecraft:chest", (hx - 1, hy, hz - 1))
+    put("minecraft:torch", (hx + 1, hy, hz - 1))
+    p.run(f"setblock {hx + 1} {hy} {hz} minecraft:red_bed[facing=south,part=foot]")
+    p.run(f"setblock {hx + 1} {hy} {hz + 1} minecraft:red_bed[facing=south,part=head]")
+    op.pump(4.0)
+    expect(stage() == (3, []), f"a chest, a light and a bed ({stage()})")
+    expect(p.status()["aim"][1] == "Maren Vale", "Maren wants to hear of it")
+    p.run("gamemode creative")
+    p.tp(x + 0.5, y + 1, z + 6.5, 1.0)
+    expect(p.finish("own_house"), "and she writes it down")
+    op.pump(1.0)
+    expect("passed" not in p.run("execute if items entity SagaOp container.* saga:stakes").lower(), "the stakes are given back")
+    expect(block((hx, hy, hz + 2), "minecraft:oak_door") and block((hx - 1, hy, hz - 1), "minecraft:chest"), "the house stays as it was built")
+
+    # Somebody else.
+    other = join("SagaGuest", p.out + "/guest")
+    p.run("gamemode survival SagaGuest")
+    p.run(f"tp SagaGuest {hx + 3.5} {hy} {hz + 0.5}", 1.0)
+    p.run("effect give SagaGuest minecraft:haste infinite 100 true")
+
+    def dig_as(at):
+        other.move(*other.pos)
+        for kind in (0, 3):
+            other.dig_seq += 1
+            other.send(41, vi(kind) + javabot.pos_long(*at) + bytes([1]) + vi(other.dig_seq))
+            other.pump(0.6)
+
+    wall = (hx + 2, hy + 1, hz)
+    dig_as(wall)
+    expect(block(wall, "minecraft:oak_planks"), "nobody else breaks it down")
+    p.run(f"tp SagaGuest {hx + 0.5} {hy} {hz + 0.5}", 0.8)
+    other.pump(0.3)
+    other.events.clear()
+    other.use_on(hx - 1, hy, hz - 1, 1)
+    other.pump(0.6)
+    expect(not other.opened(), "nor opens the chest in it")
+    p.run(f"tp SagaGuest {x + 1.5} {y + 1} {z + 7.5}", 1.0)
+    dig_as(at)
+    expect(block(at, "minecraft:chest"), "nor takes what another has put down at the fire")
+    p.run("saga goto own_house SagaGuest", 0.5)
+    p.run(f"tp SagaGuest {hx + 3.5} {hy} {hz + 0.5}", 1.0)
+    p.run("item replace entity SagaGuest weapon.mainhand with saga:stakes", 0.4)
+    op.close()
+    other.pump(0.5)
+    other.use_on(hx + 3, hy - 1, hz + 1, 1)
+    other.pump(0.5)
+    p.sync()
+    p.shown()
+    expect("SagaGuest" in p.page.body, f"a guest asks to live there too ({p.page.body!r})")
+    p.page.pick("Welcome in", 0.5)
+    expect("SagaGuest" in p.run("saga home", 0.3), "and is let in")
+    other.pump(0.5)
+    dig_as(wall)
+    expect(block(wall, "minecraft:air"), "then they may build there as well")
+    p.run(f"tp SagaGuest {hx + 0.5} {hy} {hz + 0.5}", 0.8)
+    other.pump(0.3)
+    other.events.clear()
+    other.use_on(hx - 1, hy, hz - 1, 1)
+    other.pump(0.6)
+    expect(other.opened(), "and the chest opens for them")
+    p.run("saga home remove SagaGuest", 0.3)
+    other.sock.close()
+    p.run("gamerule spawn_mobs true")
+
+
 GAMES = "zombie zombie_villager husk drowned skeleton stray bogged parched spider cave_spider creeper enderman witch slime phantom".split()
 OURS = "mosscrawl glowspin dunestalk rimecrawl weaverling briarfuse rimefuse emberfuse stormfuse splitfuse".split()
 
@@ -1070,7 +1251,7 @@ def snow(p):
         expect(lies(x + 5, z + 4) and lies(x - 1, z + 6), f"{when}: the rest of it stays")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm, "snow": snow}
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "own": own, "late": late, "calm": calm, "snow": snow}
 
 
 def main():

@@ -656,6 +656,7 @@ SHAPES = {
     # Regalia: a talisman on its cord.
     "regalia": [("li", "b", 2, 1, 7, 6), ("li", "b", 13, 1, 8, 6), ("el", "y", 3, 5, 12, 14), ("el", "P", 5, 7, 10, 12), ("el", "p", 6, 8, 9, 11), ("pt", "w", 6, 8, 7, 8, 6, 9)],
     # Relish: a drumstick.
+    "creel": [("el", "u", 1, 5, 11, 12), ("po", "U", (11, 8), (15, 4), (15, 13)), ("po", "U", (4, 5), (8, 2), (9, 6)), ("li", "c", 4, 11, 8, 11), ("pt", "k", 4, 7)],
     "relish": [("el", "b", 2, 1, 11, 10), ("el", "o", 3, 2, 8, 7), ("li", "w", 10, 9, 13, 12), ("li", "w", 9, 10, 12, 13), ("re", "w", 13, 11, 14, 12), ("re", "w", 11, 13, 12, 14)],
     # Seamless: one pane over four blocks.
     "seamless": [("re", "s", 1, 1, 14, 14), ("re", "u", 2, 2, 13, 13), ("li", "w", 4, 6, 6, 4), ("li", "w", 9, 12, 12, 9), ("pt", "w", 11, 4, 4, 11)],
@@ -702,7 +703,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons joinery landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create creel daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons joinery landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
