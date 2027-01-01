@@ -1,0 +1,25 @@
+name = "Creel"
+summary = "80 kinds of fish, a fight to reel them in, and a log to fill"
+about = """
+Every water has its own fish: rivers, lakes and swamps, coasts, the deep sea, caves, lava and the End. Which ones bite depends on the time of day, the weather, the moon and your bait. Strong ones have to be fought.
+"""
+adds = [
+  "80 kinds of fish, 76 of them new, each with its own places and times",
+  "A fight for strong fish, with the line and the fish shown at the top of the screen",
+  "6 kinds of bait, and 6 pieces of tackle for your rod",
+  "A fishing log with your longest catch of every kind, server records and gifts",
+  "5 new dishes, and new uses for your catch",
+]
+start = """
+Cast a rod in open water, and click when the float goes under.
+A strong fish fights. Click to reel it in, but stop when the line gets red, or it snaps.
+While the fish runs to one side, look to the other side to tire it. Let go of the clicks when it leaps.
+Sneak and click to cut the line.
+Dig in dirt for worms, or make bait and tackle at a crafting table. Use one to put it on your rod.
+Open the log: /fish
+"""
+owner = "config.toml sets how strong the fish are, how long a bite takes, and whether fish fight at all. /fish give, /fish log, /fish hook and /fish reload are for operators (permission creel.admin)."
+[[open]]
+name = "Fishing log"
+about = "Your catches, records and tackle"
+command = "fish"

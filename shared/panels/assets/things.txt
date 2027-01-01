@@ -1,4 +1,4 @@
-armsmaster broadside compendium create emberdeep fathoms gravestones groundswell guide homegrown joinery landmarks lastlight powderkeg regalia saga skills skywright tempest testbench threshold tidewright uniquemobs waystones wilderkin
+armsmaster broadside compendium create creel emberdeep fathoms gravestones groundswell guide homegrown joinery landmarks lastlight powderkeg regalia saga skills skywright tempest testbench threshold tidewright uniquemobs waystones wilderkin
 stone blocks/stone
 granite blocks/stone_granite
 polished_granite blocks/stone_granite_smooth

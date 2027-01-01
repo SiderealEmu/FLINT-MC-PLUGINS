@@ -1,0 +1,31 @@
+id = "creel"
+name = "Creel: fight a fish"
+about = "A rod, bait, a pond and the log"
+look = "You have a rod, and the sea lies before you. Cast it and wait until the float goes under, then click. Strong fish fight: click to reel, stop when the line gets red, and look away from where it runs. /fish opens your log."
+start = [
+  "gamemode survival @p",
+  "fill ~-14 ~-5 ~3 ~14 ~-1 ~32 water",
+  "give @p fishing_rod[enchantments={lure:3}]",
+  "give @p creel:worm 16",
+  "give @p creel:cut_bait 16",
+  "give @p creel:log",
+  "give @p creel:silk_line",
+  "give @p creel:iron_reel",
+]
+stop = ["fill ~-14 ~-5 ~3 ~14 ~-1 ~32 air"]
+[[ask]]
+name = "The bite"
+about = "When the float goes under and you click, does a fight begin?"
+answers = ["Yes", "Sometimes", "Only small fish come", "Nothing happens"]
+[[ask]]
+name = "The fight"
+about = "Are the two bars at the top easy to follow, and can you land the fish?"
+answers = ["Yes, fun", "Too hard", "Too easy", "Hard to follow"]
+[[ask]]
+name = "The fish"
+about = "Do you see a fish under the float that moves with it?"
+answers = ["Yes", "It stutters", "It is somewhere else", "No fish"]
+[[ask]]
+name = "The log"
+about = "Open /fish. Can you read everything, and do the pictures show?"
+answers = ["Yes", "Hard to read", "Pictures missing", "Something else"]
