@@ -95,6 +95,12 @@ impl Known {
         let Some(there) = self.at(to.0, to.1, dimension) else { return true };
         there.open || self.at(from.0, from.1, dimension).is_some_and(|here| there.lets(&here.owner))
     }
+
+    fn closed(&self, from: (i32, i32), reach: i32, dimension: &str) -> Vec<[i32; 4]> {
+        let here = self.at(from.0, from.1, dimension);
+        let area = [from.0 - reach, from.1 - reach, from.0 + reach, from.1 + reach];
+        self.lands.iter().filter(|l| l.meets(area) && l.dimension == dimension && !l.open && !here.is_some_and(|h| l.lets(&h.owner))).map(|l| l.area).collect()
+    }
     fn blast(&self, x: f64, z: f64, reach: f64, by: Option<&str>, dimension: &str) -> bool {
         let area = [x - reach, z - reach, x + reach, z + reach].map(|v| v.floor() as i32);
         let free = by.is_some_and(|by| self.free.iter().any(|f| f == by));
@@ -127,6 +133,12 @@ pub fn machine(from: BlockPos, to: BlockPos) -> bool {
     })
 }
 
+/// The land (west, north, east, south) round `from`, as far as `reach`, that what was built at `from` must not
+/// change: `machine` for many blocks at once.
+pub fn closed(from: BlockPos, reach: i32) -> Vec<[i32; 4]> {
+    ask(|k| if k.lands.is_empty() { Vec::new() } else { k.closed((from.x, from.z), reach, &from.dimension.id()) })
+}
+
 /// Whether an explosion of this power (4 is TNT) may break blocks: not when it reaches land where none may, or
 /// where the player who made it may not build.
 pub fn blast(at: Location, power: f32, by: Option<&str>) -> bool {
@@ -144,6 +156,14 @@ mod tests {
         let mut k = Known::default();
         k.take(&format!("1\nfree adm\n{O} 0 0 9 9 ann - bob\n{O} 10 0 19 9 bob e\n{O} -20 0 -11 9 ann eo\nminecraft:the_nether 0 0 9 9 cat e"));
         k
+    }
+
+    #[test]
+    fn land_closed_to_what_stands_somewhere() {
+        let k = known();
+        assert_eq!(k.closed((30, 5), 50, O), [[0, 0, 9, 9], [10, 0, 19, 9]]);
+        assert_eq!(k.closed((30, 5), 12, O), [[10, 0, 19, 9]], "only what is near");
+        assert_eq!(k.closed((12, 5), 50, O), [[0i32; 4]; 0], "bob builds at ann's");
     }
 
     #[test]

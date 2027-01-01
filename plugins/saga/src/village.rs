@@ -540,7 +540,8 @@ impl Village {
     /// Lays the path to a house.
     fn lay_path(&mut self, b: &Built) {
         let Some((from, to)) = self.plaza().and_then(|p| shape::way(p, b)) else { return };
-        let laid = land::path(&from, &to, &|x, z| self.free(x, z, 1) && !self.ours(x, z, 0) && !self.kept.homes.values().any(|h| h.covers(x, z, 1)));
+        let here = b.dim().block(from.x as i32, b.y, from.z as i32);
+        let laid = land::path(&from, &to, &|x, z| claims::machine(here, here.dimension.block(x, here.y, z)) && self.free(x, z, 1) && !self.ours(x, z, 0) && !self.kept.homes.values().any(|h| h.covers(x, z, 1)));
         self.kept.bridges.extend(laid);
     }
 
@@ -555,8 +556,9 @@ impl Village {
             None => HOUSES.iter().filter(|h| !self.kept.houses.contains_key(h.name) && !self.homeless.contains(h.name)).map(|h| (0..LOOKS).filter_map(|t| self.plot(h.name, t)).map(|(x, z, turn)| Built::new(h.name, Dimension::Overworld.block(x, home.y, z), turn)).collect()).collect(),
         };
         let (taken, homes) = (&self.taken, &self.kept.homes);
+        let closed = claims::closed(home.dim().block(home.x, home.y, home.z), shape::REACH + 8);
         // What lies in the village's way belongs to somebody, or was there before.
-        let free = |x: i32, z: i32| taken.free(x, z, 0) && !taken.touched(x, z, 2) && !homes.values().any(|h| h.covers(x, z, 2));
+        let free = |x: i32, z: i32| taken.free(x, z, 0) && !taken.touched(x, z, 2) && !homes.values().any(|h| h.covers(x, z, 2)) && !closed.iter().any(|c| c[0] <= x && x <= c[2] && c[1] <= z && z <= c[3]);
         let plan = Plan { home: &home, stand, sites, come, fell: if only.is_some() { 0.0 } else { CLEAR }, again, free: &free };
         self.shape.work(&plan, watch)
     }

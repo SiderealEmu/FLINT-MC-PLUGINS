@@ -217,8 +217,11 @@ impl Shape {
                     self.chunks = d.chunks((x0 - REACH, z0 - REACH), (x0 + REACH, z0 + REACH));
                 }
                 while let Some(c) = self.chunks.iter().find(|c| !self.parts.contains_key(&(c.x, c.z))).copied() {
-                    let Some(read) = server::read_chunk(c).filter(|_| !watch.is_over()) else { return false };
+                    let Some(read) = server::read_chunk(c) else { return false };
                     self.take(&c, read, x0, z0);
+                    if watch.is_over() {
+                        return false;
+                    }
                 }
                 self.stage = Stage::Plan;
             }
