@@ -2,7 +2,7 @@
 //!
 //! Flint's plugin API gives block states as text (`minecraft:water[level=3]`), so these
 //! work them out the way vanilla does from those states. A fluid's flow stands in for a call
-//! the API does not have yet (see docs/API-GAPS.md).
+//! the API does not have yet (see API-GAPS.md).
 
 use crate::kinetics::{Axis, Dir, Pos};
 use crate::state::{self, Key, QuickHash};
