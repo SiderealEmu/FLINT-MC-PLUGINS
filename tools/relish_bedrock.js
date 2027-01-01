@@ -22,7 +22,8 @@ async function main() {
     const sub = p.type === 'set_subtitle' || p.type === 3
     if (!sub && mark) titles.add(mark[0])
     if (!sub || (p.text && !mark)) return
-    const rows = p.text.slice(12).split('\n')
+    // (A title's words come first, in two rows.)
+    const rows = p.text.slice(12).split('\n').slice(p.text.startsWith('flint_pic_t_') ? 2 : 0)
     const drawn = r => [...r.join('')].filter(l => l.charCodeAt(0) !== 0xefff).length
     bars.h = drawn(rows.slice(0, 9)); bars.u = drawn(rows.slice(9)); bars.rows = rows.length
     if (process.env.KEEP && p.text) fs.appendFileSync(process.env.KEEP, JSON.stringify(p.text) + '\n')
