@@ -196,18 +196,20 @@ impl View {
     /// This view's pixels out of the land `around` it.
     pub fn cut(&self, land: &[u32]) -> Vec<u32> {
         let (big, half) = (self.around().n, self.n / 2);
-        // In parts of 65536, with a half more to round.
+        // East and south in one number, each in parts of 65536 and with a half more to round:
+        // one sum for both, and no sign, as all of the view is within the land.
         let (c, s) = self.right();
-        let (c, s) = ((c * 65536.0).round() as i32, (s * 65536.0).round() as i32);
-        let middle = big / 2 * 65536 + 32768;
+        let (c, s) = ((c * 65536.0).round() as i64, (s * 65536.0).round() as i64);
+        let middle = big as i64 / 2 * 65536 + 32768;
+        let both = |x: i64, z: i64| ((z << 32) + x) as u64;
+        let (big, step) = (big as u32, both(c, s));
         let mut out = Vec::with_capacity((self.n * self.n) as usize);
-        for y in -half..self.n - half {
-            let (mut x0, mut z0) = (middle - half * c - y * s, middle - half * s + y * c);
-            for _ in 0..self.n {
-                out.push(land[((z0 >> 16) * big + (x0 >> 16)) as usize]);
-                x0 += c;
-                z0 += s;
-            }
+        for y in (-half..self.n - half).map(i64::from) {
+            let first = both(middle - half as i64 * c - y * s, middle - half as i64 * s + y * c);
+            out.extend((0..self.n as u64).map(|i| {
+                let at = first.wrapping_add(step.wrapping_mul(i));
+                land[((at >> 48) as u32 * big + (at as u32 >> 16)) as usize]
+            }));
         }
         out
     }
@@ -220,7 +222,7 @@ impl View {
     }
 }
 
-/// All that a minimap on the screen is made of, to see whether it would be the same again.
+/// All but the land that a minimap on the screen is made of, to see whether it would be the same again.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Made {
     /// The view, the direction of the arrow and the height that are written on it.
@@ -228,18 +230,11 @@ pub struct Made {
     pub heading: i32,
     pub y: i32,
     pub marks: Vec<Mark>,
-    /// The land, as one number (`sum`).
-    pub land: u64,
+    /// Whether it turns with the player.
+    pub turns: bool,
     /// Where it stands.
     pub corner: u8,
     pub away: (i32, u8),
-}
-
-/// Many colours as one number: with other colours it is, as good as always, another one.
-pub fn sum(land: &[u32]) -> u64 {
-    let mut pairs = land.chunks_exact(2);
-    let all = pairs.by_ref().fold(land.len() as u64, |h, p| (h.rotate_left(23) ^ (p[0] as u64 | (p[1] as u64) << 32)).wrapping_mul(0x9e37_79b9_7f4a_7c15));
-    pairs.remainder().iter().fold(all, |h, c| (h.rotate_left(23) ^ *c as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
 }
 
 /// Draw a minimap: the land with a frame, marks, the player's arrow, the points of the
@@ -247,11 +242,16 @@ pub fn sum(land: &[u32]) -> u64 {
 /// `land`: the colours of the view, row by row.
 pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], land: &[u32]) -> Picture {
     let side = v.n + 2;
-    let mut p = Picture::new(side, side + 7, 0);
-    p.rect(0, 0, side, side, FRAME);
-    for (to, from) in p.pixels.chunks_exact_mut(side as usize).skip(1).zip(land.chunks_exact(v.n as usize)) {
-        to[1..=v.n as usize].copy_from_slice(from);
+    let mut pixels = Vec::with_capacity((side * (side + 7)) as usize);
+    pixels.resize(side as usize, FRAME);
+    for row in land.chunks_exact(v.n as usize) {
+        pixels.push(FRAME);
+        pixels.extend_from_slice(row);
+        pixels.push(FRAME);
     }
+    pixels.resize((side * side) as usize, FRAME);
+    pixels.resize((side * (side + 7)) as usize, 0);
+    let mut p = Picture { width: side, height: side + 7, pixels };
     draw_marks(&mut p, v, 1, marks);
     compass(&mut p, v, side);
     arrow(&mut p, 1 + v.n / 2, 1 + v.n / 2, yaw);
@@ -433,18 +433,19 @@ fn different(pixels: impl Iterator<Item = u32>) -> Option<Vec<u32>> {
     let mut table = [0u32; PLACES];
     let (mut all, mut nothing) = (Vec::new(), false);
     for c in pixels {
-        nothing |= c == 0;
         let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize % PLACES;
-        // (Nearly always it is there already, so no shorter way is tried before.)
-        while table[at] != c && table[at] != 0 {
-            at = (at + 1) % PLACES;
-        }
-        if table[at] != c {
-            if all.len() == MANY {
-                return None;
+        nothing |= c == 0;
+        // (Nearly always it is there already.)
+        while table[at] != c {
+            if table[at] == 0 {
+                if all.len() == MANY {
+                    return None;
+                }
+                table[at] = c;
+                all.push(c);
+                break;
             }
-            table[at] = c;
-            all.push(c);
+            at = (at + 1) % PLACES;
         }
     }
     all.extend(nothing.then_some(0));
@@ -552,24 +553,6 @@ mod tests {
             }
         }
         println!("{}", show(&draw(&View { turn: 20, ..north }, 180.0, 64, &[], &vec![EDGE; 52 * 52])));
-    }
-
-    #[test]
-    fn a_change_of_the_land_is_seen() {
-        let mut land: Vec<u32> = (0..68 * 68 + 1).map(|i| 0xff00_0000 | i % 7 * 12).collect();
-        let (n, before) = (land.len(), sum(&land));
-        assert_eq!(before, sum(&land.clone()));
-        for i in 0..n {
-            let was = std::mem::replace(&mut land[i], NOTHING);
-            assert_ne!(sum(&land), before, "{i}");
-            land[i] = was;
-        }
-        // Two that changed places, too.
-        land.swap(0, 1);
-        assert_ne!(sum(&land), before);
-        land.swap(0, 1);
-        land.swap(10, 13);
-        assert_ne!(sum(&land), before);
     }
 
     #[test]

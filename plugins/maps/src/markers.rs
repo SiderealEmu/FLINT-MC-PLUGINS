@@ -101,7 +101,7 @@ fn load<T: serde::de::DeserializeOwned>(prefix: &str) -> BTreeMap<String, T> {
 }
 
 fn keep<T: Serialize>(key: &str, v: &T) -> Result<(), String> {
-    storage::set(key, serde_json::to_string(v).map_err(|e| e.to_string())?)
+    Ok(storage::set(key, serde_json::to_string(v).map_err(|e| e.to_string())?)?)
 }
 
 impl Markers {

@@ -263,7 +263,7 @@ bind = "127.0.0.1:{free_port()}"
         whole = {"players": self.walkers + len(self.players), "rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
         if plugin == "maps":
             # It draws for as long as it may: how much it drew by now, and the tiles that wait.
-            whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"Drew (\d+) chunks.*changes in (\d+) tiles", self.ask("map status", "Drew")).groups())))
+            whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"(?:Drew|Rendered) (\d+) chunks.*?(\d+) (?:2D )?tiles", self.ask("map status", " tiles")).groups())))
         if plugin == "all":
             return whole | {"tick_us": round(sum(e["tick_us"] for e in said.values()), 1), "longest_us": max(e["longest_us"] for e in said.values()), "plugins": said}
         return whole | said[plugin]

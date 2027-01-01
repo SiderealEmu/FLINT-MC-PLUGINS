@@ -79,7 +79,7 @@ struct Visitor {
     shown: bool,
     /// What that picture was made of, and the tick it was sent at.
     made: Option<(Made, u64)>,
-    /// The land around that picture, when it turns with them: enough to turn it once more.
+    /// The land of that picture; if it turns with them, all around it: enough to turn it once more.
     around: Vec<u32>,
     /// Their effects as last asked for (`EFFECTS`).
     effects: Vec<String>,
@@ -103,6 +103,8 @@ struct Maps {
     forms: HashMap<u32, i32>,
     /// The full maps players have open, the menus over them, and the forms for waypoints.
     full: HashMap<i32, full::Full>,
+    /// Whether the events that only matter to those are heard (`listen`).
+    hears: bool,
     panels: panels::Panels,
     asked: HashMap<u32, (i32, full::Asked)>,
     /// Areas being marked out, by player.
@@ -244,13 +246,13 @@ impl Maps {
         } else {
             Vec::new()
         };
-        let weather = match server::get_weather() {
+        let weather = match server::get_weather(None) {
             Weather::Clear => "clear",
             Weather::Rain => "rain",
             Weather::Thunder => "thunder",
         };
         let live = json!({
-            "time": server::time_of_day(), "weather": weather, "online": list.len(), "players": list, "markers": self.markers.version,
+            "time": server::time_of_day(None), "weather": weather, "online": list.len(), "players": list, "markers": self.markers.version,
             // A page that saw news up to `from` has missed nothing.
             "news": { "from": news.first().map_or(self.render.news_count, |n| n.0 - 1), "upto": self.render.news_count, "files": news.iter().map(|n| &n.1).collect::<Vec<_>>() },
         });
@@ -448,7 +450,7 @@ impl Maps {
         let dim = dim_index(p.location.dimension);
         let on = choice.on.unwrap_or(self.cfg.minimap.on_at_first) && screen && dim.is_some();
         if !on && shown {
-            server::hide_picture(p.id, "minimap");
+            let _ = server::hide_picture(p.id, "minimap");
             self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (false, None, Vec::new()));
         }
         if !on {
@@ -484,14 +486,13 @@ impl Maps {
             let v = View { x, z, scale, n: size.pixels(), turn: if rotates { minimap::turn(l.yaw, before) } else { 0 } };
             let whole = if rotates { v.around() } else { v };
             let land = self.view_land(&whole, dim, cave);
-            let made = Made { view: v, heading: minimap::heading(yaw), y, marks: minimap::seen(&whole, marks.clone()), land: minimap::sum(&land), corner: corner as u8, away };
+            let made = Made { view: v, heading: minimap::heading(yaw), y, marks: minimap::seen(&whole, marks.clone()), turns: rotates, corner: corner as u8, away };
             // For someone who stands still it is the same picture again: they have it.
-            let have = shown && self.visitors.get(&p.id).and_then(|v| v.made.as_ref()).is_some_and(|(m, at)| *m == made && self.tick < at + AGAIN);
+            let have = shown && self.visitors.get(&p.id).is_some_and(|v| v.made.as_ref().is_some_and(|(m, at)| *m == made && self.tick < at + AGAIN) && v.around == land);
             if !have {
                 let sent = if rotates { Self::show(p.id, &made, corner, &v.cut(&land)) } else { Self::show(p.id, &made, corner, &land) };
                 if sent {
-                    let around = if rotates { land } else { Vec::new() };
-                    self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (true, Some((made, self.tick)), around));
+                    self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (true, Some((made, self.tick)), land));
                     // (As high and wide as `minimap::draw` makes it.)
                     self.tell_place(p.id, Some(Place { corner: minimap::corner(corner), x: away.0, y: away.1 as i32, width: v.n + 2, height: v.n + 9 }));
                 }
@@ -520,7 +521,7 @@ impl Maps {
             && v.told != Some(place)
         {
             v.told = Some(place);
-            server::publish(corner::PLACE, &corner::say(id, place));
+            let _ = server::publish(corner::PLACE, &corner::say(id, place));
         }
     }
 
@@ -544,8 +545,7 @@ impl Maps {
             return false;
         }
         let Some(v) = self.visitors.get_mut(&p.id) else { return false };
-        // (Without land it does not turn.)
-        let Some((made, at)) = v.made.as_mut().filter(|(_, at)| v.shown && !v.around.is_empty() && tick >= at + wait) else { return false };
+        let Some((made, at)) = v.made.as_mut().filter(|(m, at)| v.shown && m.turns && tick >= at + wait) else { return false };
         let turn = minimap::turn(p.location.yaw, Some(made.view.turn));
         if turn == made.view.turn {
             return false;
@@ -577,10 +577,11 @@ impl Maps {
             .components(&format!("{{\"minecraft:map_id\":{map},\"minecraft:custom_data\":{{flint_maps:1b}}}}"));
         let inv = server::inventory(p.id);
         if inv.get(OFFHAND as usize).is_some_and(Option::is_none) {
-            server::set_slot(p.id, OFFHAND, Some(&item))
+            server::set_slot(p.id, OFFHAND, Some(&item))?;
         } else {
-            server::give_item(p.id, &item)
+            server::give_item(p.id, &item)?;
         }
+        Ok(())
     }
 
     fn take_maps(id: i32) -> bool {
@@ -928,6 +929,7 @@ impl Plugin for Maps {
             visitors: HashMap::new(),
             forms: HashMap::new(),
             full: HashMap::new(),
+            hears: true,
             panels: Default::default(),
             asked: HashMap::new(),
             drafts: HashMap::new(),
@@ -942,6 +944,7 @@ impl Plugin for Maps {
             was_busy: false,
             cfg,
         };
+        maps.listen();
         for p in server::online_players() {
             maps.visitors.insert(p.id, Visitor::load(&p, 0));
         }
@@ -958,28 +961,26 @@ impl Plugin for Maps {
         self.render.save(true);
     }
 
-    fn on_join(&mut self, player: Player) -> Outcome {
+    fn on_join(&mut self, player: Player) {
         self.visitors.insert(player.id, Visitor::load(&player, self.tick));
-        Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.full.remove(&player.id);
+        self.listen();
         self.asked.retain(|_, a| a.0 != player.id);
         self.panels.forget(player.id);
         self.visitors.remove(&player.id);
         self.drafts.remove(&player.id);
         self.forms.retain(|_, id| *id != player.id);
-        Outcome::Allow
     }
 
-    fn on_death(&mut self, player: Player, _message: String) -> Outcome {
+    fn on_death(&mut self, player: Player, _message: String) {
         let b = player.block_pos();
         self.change(player.id, |c| c.death = Some((dim_name(b.dimension).into(), b.x, b.y, b.z)));
-        Outcome::Allow
     }
 
-    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) {
         if topic == "waystones:stone" && from == "waystones" && self.cfg.waystones != "none" {
             if let Err(e) = self.markers.stone(&payload, self.cfg.waystones == "global") {
                 warn!("{topic}: {e}");
@@ -987,7 +988,7 @@ impl Plugin for Maps {
         }
         if topic == corner::ASK {
             for (id, place) in self.visitors.iter().filter_map(|(id, v)| Some((id, v.told?))) {
-                server::publish(corner::PLACE, &corner::say(*id, place));
+                let _ = server::publish(corner::PLACE, &corner::say(*id, place));
             }
         }
         if topic == "maps:marker" || topic == "maps:area" {
@@ -995,19 +996,18 @@ impl Plugin for Maps {
                 warn!("{topic} from {from}: {e}");
             }
         }
-        Outcome::Allow
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         self.tick += 1;
         let t = self.tick;
         // As much for the minimaps as the land near players may take.
         (self.until, self.made) = (Instant::now() + 2 * self.render.near_budget, false);
         if t == 1 {
             // Now that every plugin is there: they may have markers to send.
-            server::publish("maps:ready", "");
+            let _ = server::publish("maps:ready", "");
             if self.cfg.waystones != "none" {
-                server::publish("waystones:list", "");
+                let _ = server::publish("waystones:list", "");
             }
         }
         if t % 4 == 0 {
@@ -1066,7 +1066,6 @@ impl Plugin for Maps {
         if self.land.len() > 100 {
             self.land.retain(|_, l| l.2 + 40 > t);
         }
-        Outcome::Allow
     }
 
     fn run_job(name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
@@ -1078,35 +1077,32 @@ impl Plugin for Maps {
         }
     }
 
-    fn on_job_done(&mut self, job: u32, name: String, end: Result<Vec<u8>, String>) -> Outcome {
+    fn on_job_done(&mut self, job: u32, name: String, end: Result<Vec<u8>, String>) {
         if name == files::CLEAR {
             if let Err(e) = end {
                 warn!("the maps of another world are not all cleared away yet: {e}");
             }
-            return Outcome::Allow;
+            return;
         }
         self.render.job_over(job, end);
-        Outcome::Allow
     }
 
-    fn on_hold_slot(&mut self, player: Player, slot: u32, was: u32) -> Outcome {
+    fn on_hold_slot(&mut self, player: Player, slot: u32, was: u32) {
         self.full_slot(&player, slot, was);
-        Outcome::Allow
     }
 
-    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) -> Outcome {
+    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) {
         if sneaking {
             self.close_full(player.id);
         }
-        Outcome::Allow
     }
 
     // While the map is open, clicks are the map's and nothing happens in the world. (None of these
-    // may answer `Unhandled`: Flint would never tell of the next one.)
+    // may answer `Unhandled`: Flint would never tell of the next one. What matters only then
+    // belongs into `full::ONLY_OPEN`.)
 
-    fn on_swing(&mut self, player: Player, _item: Option<ItemStack>) -> Outcome {
+    fn on_swing(&mut self, player: Player, _item: Option<ItemStack>) {
         self.full_click(&player);
-        Outcome::Allow
     }
 
     fn on_block_hit(&mut self, player: Player, _pos: BlockPos, _block: String, _face: Direction) -> Outcome {
@@ -1156,20 +1152,20 @@ impl Plugin for Maps {
         if theirs { DamageOutcome::Cancel } else { DamageOutcome::Allow }
     }
 
-    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
-        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return };
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.full_pressed(&player, press);
-            return Outcome::Allow;
+            return;
         }
         if let Some((_, what)) = self.asked.remove(&form) {
             self.full_answered(&player, what, &response);
-            return Outcome::Allow;
+            return;
         }
         if self.forms.remove(&form).is_none() {
-            return Outcome::Allow;
+            return;
         }
-        let FormResponse::Values(v) = response else { return Outcome::Allow };
+        let FormResponse::Values(v) = response else { return };
         if let [FormValue::Toggle(on), FormValue::Choice(size), FormValue::Choice(corner), FormValue::Choice(zoom), FormValue::Choice(north), FormValue::Toggle(players), FormValue::Toggle(marks), FormValue::Toggle(hidden), rest @ ..] = v.as_slice() {
             let may_hide = player.has_permission("maps.hide");
             self.change(player.id, |c| {
@@ -1187,7 +1183,6 @@ impl Plugin for Maps {
             });
             player.send_message("Minimap settings saved.");
         }
-        Outcome::Allow
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
