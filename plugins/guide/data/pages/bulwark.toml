@@ -1,0 +1,21 @@
+name = "Bulwark"
+summary = "See your armor and its durability on the screen"
+about = """
+Shows each piece of armor you're wearing under the minimap, along with how many uses it has left. Your held tools and weapons appear in a second row. Armor from other plugins works too, including Regalia sets and diving gear.
+"""
+adds = [
+  "Worn armor on screen, with numbers that turn yellow, orange, and red as it wears out",
+  "Held tools, weapons, and shields, plus how many arrows are left for your bow",
+  "A choice of uses left, percent, or only the durability bar",
+]
+start = """
+Put on some armor and look under the minimap in the upper corner.
+Run /armorhud to open the settings, or /armorhud off to hide the display. Preferences are saved per player.
+The display requires the server's resource pack.
+"""
+owner = "Default settings for new players are configured in plugins/bulwark/config.toml."
+
+[[open]]
+name = "Armor HUD"
+about = "Turn it on or off and pick what it shows"
+command = "armorhud menu"

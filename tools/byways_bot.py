@@ -593,7 +593,7 @@ def fox(p):
 
 @play
 def ten_paces(p):
-    p.start("ten_paces"), p.near("Hester"), p.answer("Hester", "Which way")
+    p.start("ten_paces"), p.near("Hester"), p.answer("Hester", "Which direction")
     x, _, z = p.last["at"]
     west = any("toward the setting" in s for s in p.said)
     x += -10 if west else 10
@@ -622,7 +622,7 @@ def angler(p):
         if bar := p.hints():
             p.op.sneak("IT PULLS" in bar.split("it rests")[-1])
         p.look()
-    p.answer("Bart", "Put it back"), p.ends("Whoa—did it just spit a treasure up onto the ")
+    p.answer("Bart", "Throw it back"), p.ends("Whoa—did it just spit a treasure up onto the ")
 
 
 @play
@@ -680,9 +680,9 @@ def muster(p):
 
 @play
 def not_today(p):
-    p.start("not_today"), p.near("Mr. Pettle", 2), p.answer("Mr. Pettle", "Hold on"), p.op.sneak(True)
+    p.start("not_today"), p.near("Mr. Pettle", 2), p.answer("Mr. Pettle", "Hold tight"), p.op.sneak(True)
     p.heard("Fresh air! Oh, that breeze goes right through"), p.op.sneak(False), p.near("Mr. Pettle")
-    p.answer("Mr. Pettle", "Have you seen"), p.got("clock", 25)
+    p.answer("Mr. Pettle", "Uh... look"), p.got("clock", 25)
     p.over()
 
 
@@ -723,7 +723,7 @@ def it_worked(p):
 @play
 def old_master(p):
     p.start("old_master"), p.near("Master Oren"), p.answer("Master Oren", "Alright, I'm ready"), p.heard("Good. Stand still and don't move until I give")
-    acts = {"Down!": "s", "Jump!": "j", "Behind you!": "b", "Don't move!": "", "Look up!": "u"}
+    acts = {"Crouch!": "s", "Jump!": "j", "Turn around!": "b", "Don't move!": "", "Look up!": "u"}
     end = time.time() + 40
     while time.time() < end and not any("compliment" in s or "goat" in s or "fence post" in s for s in p.said):
         was = p.last["said"]
@@ -745,10 +745,10 @@ def old_master(p):
 
 @play
 def bounty(p):
-    p.start("bounty"), p.near("Harrow"), p.answer("Harrow", "Let's go"), p.op.pump(1)
+    p.start("bounty"), p.near("Harrow"), p.answer("Harrow", "Deal. Let's go"), p.op.pump(1)
     foe = next(c["name"] for c in p.look()["cast"] if c["name"] != "Harrow")
     expect(p.fight([foe], 60), f"{foe} is beaten")
-    p.answer("Harrow", "Half", 30), p.got("emerald")
+    p.answer("Harrow", "Split it", 30), p.got("emerald")
     p.over()
 
 
@@ -767,7 +767,7 @@ def periscope(p):
 @play
 def which_way(p):
     p.start("which_way")
-    for words in ("Down.", "Try the cork"):
+    for words in ("Straight below", "Try pulling"):
         end = time.time() + 25
         while time.time() < end and p.page.look().title != "Mr. Loft":
             x, y, z = p.who("Mr. Loft")["at"]
@@ -812,7 +812,7 @@ def shoo(p):
         near = sorted((min(math.dist((x, z), r) for r in row), y, x, z) for x, y, z in birds)
         if near and near[0][0] < 3:
             p.tp(near[0][2], p.ground, near[0][3], 0.05)
-    p.got("homegrown:cabbage", 30), p.ends("Saved most of the patch! Here, take your shar") if not p.heard("frightened", 5) else p.ends("Take these cabbage rolls too—made them this m")
+    p.got("homegrown:cabbage", 30), p.ends("Take these cabbage rolls too—made them this m")
 
 
 CLUES = {"never let me touch": "Chili", "chuck them at fences": "Tomato", "no business being": "Strawberry", "wiping her eyes": "Onion", "Grandad's teeth": "Corn", "stuck out the side": "Leek"}

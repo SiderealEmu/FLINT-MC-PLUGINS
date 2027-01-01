@@ -22,6 +22,7 @@ pub mod tile;
 #[path = "../../../shared/worlds/src/lib.rs"]
 pub mod worlds;
 
+use corner::Place;
 use config::{Config, DIMENSIONS, dim_index, dim_name, dim_named};
 use flint_plugin::prelude::*;
 use flint_plugin::{color, info, permission, storage, warn};
@@ -82,6 +83,8 @@ struct Visitor {
     around: Vec<u32>,
     /// Their effects as last asked for (`EFFECTS`).
     effects: Vec<String>,
+    /// Where others were told that the minimap is.
+    told: Option<Option<Place>>,
     /// The tick they came at.
     joined: u64,
     /// The height their caves were last drawn at.
@@ -143,7 +146,7 @@ fn forget_spots() {
 impl Visitor {
     fn load(p: &Player, tick: u64) -> Visitor {
         let choice = storage::get(&key_of(&p.uuid)).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, made: None, around: Vec::new(), effects: effects(p.id), joined: tick, feet: 0, under: false }
+        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, made: None, around: Vec::new(), effects: effects(p.id), told: None, joined: tick, feet: 0, under: false }
     }
 
     fn save(&self) {
@@ -448,6 +451,9 @@ impl Maps {
             server::hide_picture(p.id, "minimap");
             self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (false, None, Vec::new()));
         }
+        if !on {
+            self.tell_place(p.id, None);
+        }
         let in_hand = choice.map.is_some_and(|_| {
             let hands = server::inventory(p.id);
             hands.get(OFFHAND as usize).into_iter().flatten().chain(p.held_item.as_ref()).any(is_ours)
@@ -474,7 +480,7 @@ impl Maps {
             let corner = choice.corner.as_deref().and_then(minimap::corner_named).or(minimap::corner_named(&self.cfg.minimap.corner)).unwrap_or(ScreenCorner::TopRight);
             let last = self.visitors.get(&p.id);
             let before = last.and_then(|v| v.made.as_ref()).map(|m| m.0.view.turn);
-            let away = minimap::place(corner, p.edition == Edition::Bedrock, last.iter().flat_map(|v| &v.effects).map(String::as_str));
+            let away = corner::away(minimap::corner(corner), p.edition == Edition::Bedrock, last.iter().flat_map(|v| &v.effects).map(String::as_str));
             let v = View { x, z, scale, n: size.pixels(), turn: if rotates { minimap::turn(l.yaw, before) } else { 0 } };
             let whole = if rotates { v.around() } else { v };
             let land = self.view_land(&whole, dim, cave);
@@ -486,6 +492,8 @@ impl Maps {
                 if sent {
                     let around = if rotates { land } else { Vec::new() };
                     self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (true, Some((made, self.tick)), around));
+                    // (As high and wide as `minimap::draw` makes it.)
+                    self.tell_place(p.id, Some(Place { corner: minimap::corner(corner), x: away.0, y: away.1 as i32, width: v.n + 2, height: v.n + 9 }));
                 }
             }
         }
@@ -503,6 +511,16 @@ impl Maps {
                 warn!("minimap: {e}");
                 self.change(p.id, |c| c.map = None);
             }
+        }
+    }
+
+    /// Say where a player's minimap is, if that is news: others may want to draw beside it.
+    fn tell_place(&mut self, id: i32, place: Option<Place>) {
+        if let Some(v) = self.visitors.get_mut(&id)
+            && v.told != Some(place)
+        {
+            v.told = Some(place);
+            server::publish(corner::PLACE, &corner::say(id, place));
         }
     }
 
@@ -965,6 +983,11 @@ impl Plugin for Maps {
         if topic == "waystones:stone" && from == "waystones" && self.cfg.waystones != "none" {
             if let Err(e) = self.markers.stone(&payload, self.cfg.waystones == "global") {
                 warn!("{topic}: {e}");
+            }
+        }
+        if topic == corner::ASK {
+            for (id, place) in self.visitors.iter().filter_map(|(id, v)| Some((id, v.told?))) {
+                server::publish(corner::PLACE, &corner::say(*id, place));
             }
         }
         if topic == "maps:marker" || topic == "maps:area" {

@@ -1,0 +1,17 @@
+# `panels` once more, for the newer Flint interface that bulwark is built with, which tells what an item looks like.
+# To be dropped when `shared/panels` itself is at that version or later.
+[package]
+name = "panels-160"
+version = "0.1.0"
+edition = "2024"
+description = "panels, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "panels"
+path = "../../../../shared/panels/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "881660dde66869aeffcde899edb92edac91c973e" }
+serde_json = "1"

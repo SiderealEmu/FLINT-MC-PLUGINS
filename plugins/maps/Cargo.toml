@@ -1,6 +1,6 @@
 [package]
 name = "maps"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 description = "Maps of the world: a minimap in the game and a web map in 2D and 3D, for Java and Bedrock players alike"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+corner = { path = "../../shared/corner" }
 impact = { path = "../../shared/impact" }
 dims = { package = "dims-now", path = "../../shared/now/dims" }
 # (Newer than what the others are built with: 0.80 has jobs, which write the map's files.)
