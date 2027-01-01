@@ -346,15 +346,15 @@ fn fitted(mut f: Form) -> Form {
 pub fn show_form(p: &Player, form: &Form) -> Result<u32, String> {
     let form = fitted(form.clone());
     match p.edition {
-        Edition::Bedrock => p.show_form(&fitted(bedrock::plain_form(&form))),
-        Edition::Java if !drawn(p) => p.show_form(&form),
+        Edition::Bedrock => Ok(p.show_form(&fitted(bedrock::plain_form(&form)))?),
+        Edition::Java if !drawn(p) => Ok(p.show_form(&form)?),
         Edition::Java => {
             if let Form::Input(f) = &form
                 && let Some(shown) = fill::show(p, f, worn())
             {
                 return shown;
             }
-            p.show_form(&fitted(asked(&form).unwrap_or_else(|| dress::form(&form))))
+            Ok(p.show_form(&fitted(asked(&form).unwrap_or_else(|| dress::form(&form))))?)
         }
     }
 }
@@ -398,7 +398,7 @@ pub fn title(p: &Player, text: &str, rows: u8) -> String {
 
 /// Shows an item menu in our look.
 pub fn show_menu(p: &Player, menu: &ItemMenu) -> Result<u32, String> {
-    p.show_menu(&ItemMenu { title: clip(&title(p, &menu.title, menu.rows), LINE), ..menu.clone() })
+    Ok(p.show_menu(&ItemMenu { title: clip(&title(p, &menu.title, menu.rows), LINE), ..menu.clone() })?)
 }
 
 /// Blocks that open or switch when clicked: an item of a plugin's in the hand waits for them.

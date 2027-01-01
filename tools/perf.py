@@ -516,6 +516,16 @@ def tidy(s):
         s.go_on(s.player(), says("item replace entity @s inventory.5 with stone 9", "item replace entity @s inventory.13 with bread 3", "sort"))
 
 
+def bulwark(s):
+    """Everybody walks and builds, and ten wear armor and a bow that are damaged twice a second."""
+    everyday(s)
+    for _ in range(10):
+        b = s.player()
+        for slot, item in (("armor.head", "diamond_helmet"), ("armor.chest", "iron_chestplate"), ("armor.legs", "golden_leggings"), ("armor.feet", "leather_boots"), ("weapon.offhand", "bow"), ("hotbar.8", "arrow 40")):
+            b.run(f"item replace entity @s {slot} with {item}", 0.1)
+        s.go_on(b, says("item replace entity @s armor.head with diamond_helmet[damage=40]", "item replace entity @s armor.head with diamond_helmet[damage=41]"))
+
+
 def homestead(s):
     """Everybody walks and builds, on and beside the claims of four players, two of whom look at their land."""
     everyday(s)
@@ -1236,6 +1246,7 @@ SCENES = {
     "mobwright": (mobwright, FLAT, []),
     "nightfall": (nightfall, FLAT, []),
     "homestead": (homestead, FLAT, []),
+    "bulwark": (bulwark, FLAT, ["maps"]),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),

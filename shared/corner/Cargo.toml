@@ -1,0 +1,6 @@
+[package]
+name = "corner"
+version = "0.1.0"
+edition = "2024"
+description = "Who stands where in the upper corners of the screen: the minimap says it, others stand beside it"
+license = "MIT"

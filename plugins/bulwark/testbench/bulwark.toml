@@ -1,0 +1,36 @@
+id = "bulwark"
+name = "Bulwark: Armor Display"
+about = "Worn armor and held tools with their durability, under the minimap"
+look = "You've been given worn armor, a worn pickaxe, and a bow with arrows. Look under the minimap in the upper corner. Switch between the pickaxe, the bow, and the empty slot, then run /armorhud to try the options."
+start = [
+  "gamemode survival @p",
+  "item replace entity @p armor.head with minecraft:diamond_helmet[damage=40]",
+  "item replace entity @p armor.chest with minecraft:iron_chestplate[damage=130]",
+  "item replace entity @p armor.legs with minecraft:leather_leggings[damage=60,dyed_color=3847130]",
+  "item replace entity @p armor.feet with minecraft:golden_boots[damage=85]",
+  "item replace entity @p hotbar.0 with minecraft:iron_pickaxe[damage=100]",
+  "item replace entity @p hotbar.1 with minecraft:bow[damage=20]",
+  "item replace entity @p hotbar.2 with air",
+  "item replace entity @p hotbar.8 with minecraft:arrow 37",
+]
+stop = []
+[[ask]]
+name = "Armor Row"
+about = "Do four pieces of armor stand in a row under the minimap, each with a number below it?"
+answers = ["Yes", "Overlaps the minimap", "Pictures look garbled", "Nothing there"]
+[[ask]]
+name = "Numbers"
+about = "Is the number under the boots red, and the one under the helmet white?"
+answers = ["Yes", "Wrong colors", "Hard to read", "No numbers"]
+[[ask]]
+name = "Held Items"
+about = "Does a second row show the pickaxe, and with the bow the number of arrows?"
+answers = ["Yes", "Only one of them", "Too slow to change", "Nothing there"]
+[[ask]]
+name = "Minimap"
+about = "Does the minimap stay visible and keep moving while the armor is shown?"
+answers = ["Yes", "It flickers", "It disappears", "No minimap"]
+[[ask]]
+name = "Size"
+about = "Is the display a good size on your screen?"
+answers = ["Good", "Too small", "Too big", "In the way"]
