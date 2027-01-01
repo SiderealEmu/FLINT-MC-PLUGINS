@@ -147,7 +147,7 @@ class Player:
                 self.run(f"give SagaOp {item} {n}", 0.12)
         return who
 
-    def finish(self, id, stop=30):
+    def finish(self, id, stop=90):  # (A house that goes up by itself meanwhile is a change each time.)
         """Plays an active quest to its end."""
         q = QUESTS[id]
         for _ in range(stop):
