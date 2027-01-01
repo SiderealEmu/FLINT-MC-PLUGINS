@@ -1026,6 +1026,8 @@ def own(p):
     p.run("gamemode survival")
     p.run("effect give SagaOp minecraft:haste infinite 100 true")
     # On the plaza, before any house stands.
+    holes = [(i, k) for i in range(-8, 9) for k in range(-8, 9) if i * i + k * k <= 64 and "passed" in p.run(f"execute if block {x + i} {y} {z + k} #minecraft:air", 0.04).lower()]
+    expect(not holes, f"its floor has no holes ({len(holes)}: {holes[:5]})")
     at = (x + 3, y + 1, z + 7)
     p.tp(x + 1.5, y + 1, z + 7.5, 0.6)
     put("minecraft:chest", at)

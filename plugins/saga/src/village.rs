@@ -200,7 +200,8 @@ impl Village {
                 if b.holds(at, 1) || b.holds(at, 4) && (w.uses(at) || land::flat(&w.front(b.dim()), &at.center()) < 2.0) {
                     return true;
                 }
-            } else if inside && !self.leaves_free(name, b, at) {
+            } else if inside && !self.leaves_free(name, b, at) && !(put.is_some() && at.y <= b.y) && self.placed.get(&(at.x, at.y, at.z)).is_none_or(|by| by != who) {
+                // (A hole in the floor may be filled.)
                 return true;
             }
         }
