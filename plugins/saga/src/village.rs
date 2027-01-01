@@ -565,7 +565,7 @@ impl Village {
 
     /// Has the plot of a house staked out, if it is not there yet. `whole`: the house itself.
     pub fn want_house(&mut self, h: &House, whole: bool) {
-        let there = self.kept.houses.contains_key(h.name) || self.jobs.iter().any(|j| matches!(j, Job::House(n, ..) | Job::Raise(Raised::House(n), ..) if n == h.name));
+        let there = self.kept.houses.contains_key(h.name) || self.jobs.iter().any(|j| matches!(j, Job::House(n, ..) | Job::Raise(Raised::House(n), ..) | Job::Plot(Built { plan: n, .. }, _) if n == h.name));
         if self.plaza().is_some() && !there && !self.homeless.contains(h.name) {
             self.jobs.push_back(Job::House(h.name.into(), 0, whole));
         }
@@ -1011,9 +1011,28 @@ fn server_floor(x: i32, z: i32) -> i32 {
 mod tests {
     use super::*;
 
+    fn empty() -> Village {
+        Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), shape: Shape::default(), laying: None, placed: BTreeMap::new(), moved: false, made: RefCell::default() }
+    }
+
+    #[test]
+    fn a_house_is_staked_once() {
+        let mut v = empty();
+        let made = |plan: &str, x| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z: 0, turn: 0 };
+        v.kept.houses.insert("plaza".into(), made("plaza", 0));
+        let inn = house("inn").unwrap();
+        v.want_house(inn, false);
+        v.want_house(inn, false);
+        assert_eq!(v.jobs.len(), 1);
+        // Its land is shaped before the stakes come.
+        v.jobs = VecDeque::from([Job::Shape(Some(made("inn", 33)), false), Job::Plot(made("inn", 33), false)]);
+        v.want_house(inn, false);
+        assert_eq!(v.jobs.len(), 2);
+    }
+
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), shape: Shape::default(), laying: None, placed: BTreeMap::new(), moved: false, made: RefCell::default() };
+        let mut v = empty();
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES

@@ -909,9 +909,10 @@ def build(p):
     inn = w["inn"]
     fx, fy, fz = inn["front"]
     p.tp(fx + 2, fy + 1, fz + 2, 1.0)
-    p.op.pump(9.0)
-
-    p.run(f"execute positioned {fx} {fy} {fz} run tag @e[type=mannequin,distance=..6,sort=nearest,limit=1] add nell")
+    for _ in range(20):  # She comes on foot, over even ground from far away.
+        p.op.pump(1.5)
+        if "Added" in p.run(f"execute positioned {fx} {fy} {fz} run tag @e[type=mannequin,distance=..0.9,sort=nearest,limit=1] add nell", 0.3):
+            break
 
     def nell():
         for _ in range(5):  # (A busy server answers late.)
@@ -971,6 +972,7 @@ def build(p):
     p.op.pump(10.0)
     h = works(p)["inn"]
     expect(h["missing"] == 0, f"all of the inn is there ({h})")
+    expect(h["at"] == inn["at"], f"and where its stakes were ({inn['at']})")
     # (Trees that stood on the plot were felled, and their leaves drop saplings and sticks for a while.)
     house = open(os.path.join(FOLDER, "../data/structure/inn.nbt"), "rb").read()
     made_of = {m.decode().replace("potted_", "").replace("wall_", "") for m in re.findall(rb"minecraft:[a-z_]+", gzip.decompress(house) if house[:2] == b"\x1f\x8b" else house)}
