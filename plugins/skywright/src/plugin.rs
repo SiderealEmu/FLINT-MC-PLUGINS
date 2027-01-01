@@ -1071,8 +1071,12 @@ impl Skywright {
         let was = ship.motion;
         let mut m = was;
         let mut used = flight::steer(&ship.rig, &mut m, helm, hot, drives);
-        if helm.throttle != 0.0 && ship.dimension == Dimension::Overworld && let Some(wind) = self.winds.at(was.pos[0], was.pos[2], self.tick) {
+        let piloted = pilot.is_some() && !ship.landed && ship.step.is_none();
+        if (helm.throttle != 0.0 || piloted) && ship.dimension == Dimension::Overworld && let Some(wind) = self.winds.at(was.pos[0], was.pos[2], self.tick) {
             flight::blow(&ship.rig, &mut m, helm, drives, wind);
+            if piloted {
+                flight::shove(&ship.rig, &mut m, wind);
+            }
         }
         let on_wheels = ship.rig.wheels > 0.0 && (ship.landed || ship.step.is_some());
         if (ship.landed || ship.step.is_some()) && (helm.climb <= 0.0 || m.vel[1] <= 0.0) {

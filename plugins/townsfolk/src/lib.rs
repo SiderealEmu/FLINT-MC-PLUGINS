@@ -18,6 +18,7 @@ pub mod list;
 pub mod names;
 pub mod plugin;
 pub mod rng;
+pub mod shelter;
 pub mod talk;
 pub mod towns;
 

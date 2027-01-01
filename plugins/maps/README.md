@@ -148,7 +148,8 @@ server::publish("maps:area", r##"{"id":"town","name":"Town","world":"overworld",
 server::publish("maps:marker", r#"{"id":"mill","remove":true}"#);
 ```
 
-`id` is the plugin's own; the same `id` again changes the place. With `"for":"<uuid>"` only that
+`id` is the plugin's own; the same `id` again changes the place. `icon` is one of `/map marker add`'s; `storm` is there for [Tempest](../tempest), which shows its storms. An area with the
+name `""` is drawn without one. With `"for":"<uuid>"` only that
 player sees the marker, on their minimap, also from far away; the web map never shows it. The maps do not keep them
 over a restart: they say `maps:ready` when they start, and that is the time to send them.
 

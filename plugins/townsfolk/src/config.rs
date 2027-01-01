@@ -39,6 +39,9 @@ talk = true
 # They sell things of their own village besides the usual ones.
 goods = true
 
+# They go home in a storm and under a red moon (of the plugins Tempest and Nightfall), and stay there until it is over.
+shelter = true
+
 [players]
 # Show a village's name when a player walks into it.
 titles = true
@@ -66,6 +69,7 @@ pub struct People {
     pub names: bool,
     pub talk: bool,
     pub goods: bool,
+    pub shelter: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -92,7 +96,7 @@ impl Default for Villages {
 
 impl Default for People {
     fn default() -> People {
-        People { names: true, talk: true, goods: true }
+        People { names: true, talk: true, goods: true, shelter: true }
     }
 }
 

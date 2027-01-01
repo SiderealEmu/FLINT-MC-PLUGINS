@@ -1,6 +1,6 @@
 [package]
 name = "townsfolk"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 description = "Townsfolk for Flint: villages of eighteen kinds, from a few houses to cities, with people, guards, goods and pillager camps of their own"
 authors = ["Flint MC plugins"]
@@ -16,6 +16,7 @@ flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac1
 crowd = { package = "crowd-now", path = "../../shared/now/crowd" }
 panels = { path = "../../shared/panels" }
 titles = { package = "titles-now", path = "../../shared/now/titles" }
+winds = { path = "../../shared/winds" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

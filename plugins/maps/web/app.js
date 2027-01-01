@@ -219,6 +219,7 @@ const ICONS = {
   portal: 'M6 2h16v25H6zm4 4v17h8V6z', waystone: 'M10 3h8l1 17h4v6H5v-6h4zm2.5 5v7h3V8z', shop: 'M4 4h20l2 8H2zM4 14h20v12H4zm3 3v6h6v-6z',
   sword: 'M25 2l-1 6-11 11-4-4L20 4zM7 15l6 6-2 2-2-2-4 5-2-2 5-4-2-2z', tower: 'M6 3h4v3h2.5V3h3v3H18V3h4v8h-2v15h-4v-6h-4v6H8V11H6z',
   mine: 'M4 6C11 1 19 3 24 9l-2 2c-2-3-4-4-7-5l1 4L6 26l-3-3L15 11 9 6z', dot: 'M14 7a7 7 0 1 1 0 14 7 7 0 0 1 0-14z',
+  storm: 'M8 16a6 6 0 0 1 0-12 7 7 0 0 1 13 2 5 5 0 0 1 0 10zM13 17h6l-3 4h3l-7 7 2-5h-3z',
 };
 const svg = (path, color, turn) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -310,7 +311,8 @@ let placeList = [];
 function listPlaces(list = placeList) {
   placeList = list;
   const want = $('find').value.trim().toLowerCase();
-  const hits = [...list, ...places.areas.map(a => ({ ...a, area: true, x: Math.round(a.points.reduce((s, p) => s + p[0], 0) / a.points.length), z: Math.round(a.points.reduce((s, p) => s + p[1], 0) / a.points.length) }))]
+  // (An area without a name has a sign in its middle that says it.)
+  const hits = [...list, ...places.areas.filter(a => a.name).map(a => ({ ...a, area: true, x: Math.round(a.points.reduce((s, p) => s + p[0], 0) / a.points.length), z: Math.round(a.points.reduce((s, p) => s + p[1], 0) / a.points.length) }))]
     .filter(m => m.name.toLowerCase().includes(want)).sort((a, b) => a.name.localeCompare(b.name));
   $('markers').replaceChildren(...hits.slice(0, 200).map(m => {
     const li = row(svg(m.area ? 'M4 7l9-4 11 6-3 14-13 2z' : ICONS[m.icon] || ICONS.pin, m.color), m.name, `${m.x} ${m.z}`);

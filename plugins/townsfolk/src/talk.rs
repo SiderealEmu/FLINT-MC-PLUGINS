@@ -52,6 +52,29 @@ pub fn guard(night: bool, rng: &mut Rng) -> &'static str {
     lines[rng.below(lines.len())]
 }
 
+/// On the way home, from a storm or a red moon.
+pub fn shelter(fear: crate::shelter::Fear, rng: &mut Rng) -> &'static str {
+    let lines = match fear {
+        crate::shelter::Fear::Storm => STORM,
+        crate::shelter::Fear::Night => RED_MOON,
+    };
+    lines[rng.below(lines.len())]
+}
+
+const STORM: &[&str] = &[
+    "Inside, quick! This one's going to be rough.",
+    "I'm not standing around in that. Get under a roof.",
+    "Leave the washing, just come in!",
+    "Shutters closed, door shut. Same as last time.",
+    "You should find some cover too, you know.",
+];
+const RED_MOON: &[&str] = &[
+    "The moon's coming up red tonight. I'm going home.",
+    "Bolt your door tonight. I mean it.",
+    "Nobody stays out under a moon like that.",
+    "Everybody in before dark, that's what my mother always said.",
+];
+
 const EVERYBODY: &[&str] = &[
     "Good day to you.",
     "Watch your step on the cobbles, a few of them came loose.",

@@ -5,6 +5,7 @@ use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::config::Config;
 use crate::list::STYLES;
 use crate::rng::Rng;
+use crate::shelter::Shelter;
 use crate::talk::{self, Moment};
 use crate::towns::{self, Size};
 use crate::{files, folk, folk_list, goods, names};
@@ -53,6 +54,8 @@ struct Bubble {
 pub struct Townsfolk {
     config: Config,
     beat: u64,
+    /// Ticks of the day, as of the last look around.
+    time: u32,
     rng: Rng,
     towns: Vec<Town>,
     /// The village each player is in.
@@ -76,6 +79,7 @@ pub struct Townsfolk {
     whatsit: bool,
     /// People whose trade window has just opened.
     trading: Vec<i32>,
+    shelter: Shelter,
     panels: Panels,
     /// Who asked for which place.
     asked: HashMap<u32, (i32, String, BlockPos)>,
@@ -107,11 +111,14 @@ impl Plugin for Townsfolk {
         permission::declare(ADMIN, "Locate villages and reload Townsfolk config", 2)?;
         Command::new("townsfolk").description("View discovered village types").usage("/townsfolk [locate <kind> [size] | reload]").register()?;
         server::schedule(BEAT, BEAT);
+        server::publish(winds::ASK, "");
+        server::publish("nightfall:ask", "");
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let towns = storage::keys("town/").iter().filter_map(|k| Town::read(k, &storage::get(k)?)).collect();
         let plugin = Townsfolk {
             config,
             beat: 0,
+            time: 0,
             rng,
             towns,
             inside: HashMap::new(),
@@ -125,6 +132,7 @@ impl Plugin for Townsfolk {
             told: HashMap::new(),
             whatsit: false,
             trading: Vec::new(),
+            shelter: Shelter::default(),
             panels: Panels::default(),
             asked: HashMap::new(),
         };
@@ -133,6 +141,7 @@ impl Plugin for Townsfolk {
     }
 
     fn disable(&mut self) {
+        self.shelter.all_out();
         for b in self.bubbles.drain(..) {
             b.gone();
         }
@@ -147,9 +156,16 @@ impl Plugin for Townsfolk {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
-        if topic == "maps:ready" {
-            self.towns.iter().for_each(|t| self.mark(t));
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        match (topic.as_str(), from.as_str()) {
+            ("maps:ready", _) => self.towns.iter().for_each(|t| self.mark(t)),
+            (winds::STORMS, "tempest") => {
+                if let Err(e) = self.shelter.storms.hear(&payload, server::current_tick()) {
+                    log(LogLevel::Warn, &format!("{topic}: {e}"));
+                }
+            }
+            ("nightfall:now", "nightfall") => self.shelter.hear_night(&payload),
+            _ => {}
         }
         Outcome::Allow
     }
@@ -193,6 +209,7 @@ impl Plugin for Townsfolk {
     }
 
     fn on_entity_death(&mut self, entity: Entity, _killer: Option<i32>) -> Outcome {
+        self.shelter.gone(entity.id);
         self.looked.remove(&entity.id);
         self.spoke.remove(&entity.id);
         Outcome::Allow
@@ -216,6 +233,9 @@ impl Plugin for Townsfolk {
                 players.iter().filter(|p| p.edition == Edition::Java).for_each(|p| self.introduce(p, now));
             }
             self.look_around(&players, now);
+        }
+        if self.beat % 10 == 5 {
+            self.shelter.let_out(now, self.time);
         }
         if self.beat.is_multiple_of(AGAIN / BEAT as u64) {
             self.hearts.clear();
@@ -451,6 +471,7 @@ impl Townsfolk {
     fn look_around(&mut self, players: &[Player], now: u64) {
         let done = self.beat % LOOK;
         if done == 0 {
+            self.time = server::time_of_day() % 24_000;
             let (here, away): (Vec<&Player>, Vec<&Player>) = players.iter().partition(|p| walks(p));
             for p in away {
                 self.inside.remove(&p.id);
@@ -467,6 +488,11 @@ impl Townsfolk {
                 let all = server::entities_near(ball.middle, ball.radius);
                 let hearts: Vec<&Entity> = all.iter().filter(|e| e.kind == "minecraft:marker").collect();
                 let people: Vec<Person> = all.iter().filter_map(person).collect();
+                if self.config.people.shelter && let Some((who, words)) = self.shelter.look(&people, now, self.time, &mut self.rng)
+                    && self.config.people.talk && self.spoke.get(&who.id).is_none_or(|t| *t <= now) && of.iter().any(|p| p.location.distance(&who.location) < 24.0)
+                {
+                    self.say(who, words, now);
+                }
                 for p in of {
                     self.around(p, &hearts, &people, now);
                 }
@@ -513,6 +539,7 @@ impl Townsfolk {
             }
             if closely < CLOSELY && self.looked.get(&e.id).is_none_or(|t| *t <= now) {
                 closely += 1;
+                self.shelter.forgotten(e);
                 let settled = match ours {
                     Some(body) => {
                         self.call(e, body);

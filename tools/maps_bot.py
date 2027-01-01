@@ -61,6 +61,12 @@ def page(path):
     return json.loads(get(path))
 
 
+def places():
+    """What this test put on the web map (other plugins may have put more there)."""
+    m = page("markers.json")
+    return {"areas": [a for a in m["areas"] if a["name"] == "Market"], "markers": [s for s in m["markers"] if s["name"] == "Town hall"]}
+
+
 def pictures(bot, bar="f117b1c7ba25"):
     """The pictures the bot was sent since its packets were last cleared: {(x, y): 0xrrggbb}
     with x from the middle of the screen, or None where one was taken away; and their bytes."""
@@ -288,7 +294,7 @@ def main():
     r = op.run("map area point") + op.run("map area finish")
     expect(any("to the map" in c for c in r), "/map area")
     op.pump(1.5)
-    m = page("markers.json")
+    m = places()
     expect([(a["name"], a["icon"], a["color"]) for a in m["markers"]] == [("Town hall", "house", "#f2c93a")], "the marker is on the web map")
     expect(m["areas"] and len(m["areas"][0]["points"]) == 4, "two corners make a rectangle")
     print("     ", op.run("map status"))
@@ -406,7 +412,7 @@ def main():
     op.run("map marker remove Town hall")
     op.run("map area remove Market")
     op.pump(1.5)
-    m = page("markers.json")
+    m = places()
     expect(m == {"areas": [], "markers": []}, "markers and areas go away again")
 
     full_map(op, out, x, high, z)

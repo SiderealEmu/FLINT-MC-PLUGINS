@@ -54,6 +54,7 @@ pub struct Tempest {
     griefing: bool,
     /// What others were told last, and when.
     told: (String, String, u64),
+    chart: crate::chart::Chart,
     rained: Vec<WeatherArea>,
     devil: Option<(Location, u64)>,
     /// When the world's weather was last changed by a command, so that it isn't taken for the game's own.
@@ -184,6 +185,9 @@ impl Tempest {
         if anyway || storms != self.told.0 {
             server::publish("tempest:storms", &storms);
             self.told.0 = storms;
+        }
+        if self.cfg.maps {
+            self.chart.draw(&self.sky.storms, now);
         }
         if anyway || wind != self.told.1 {
             server::publish("tempest:wind", &wind);
@@ -405,6 +409,7 @@ impl Plugin for Tempest {
             spawn: server::spawn_location(),
             griefing: true,
             told: (String::new(), String::new(), 0),
+            chart: Default::default(),
             rained: Vec::new(),
             devil: None,
             ordered: 0,
@@ -432,6 +437,7 @@ impl Plugin for Tempest {
             }
         }
         server::publish("tempest:storms", "[]");
+        self.chart.clear();
         server::publish("tempest:wind", "{\"gone\":true}");
     }
 
@@ -478,6 +484,8 @@ impl Plugin for Tempest {
                 self.publish(now, true);
             }
             "homegrown:here" => self.crops = true,
+            // The maps keep none of it over their own start.
+            "maps:ready" => self.chart = Default::default(),
             "seasons:now" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
                 let colour = |c: &Value| u32::from_str_radix(c.as_str()?.trim_start_matches('#'), 16).ok();

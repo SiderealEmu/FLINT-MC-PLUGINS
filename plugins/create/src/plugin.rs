@@ -190,6 +190,8 @@ pub struct Create {
     /// Chassis and glue riding on moving structures, by the structure's uuid.
     pub carried: HashMap<String, crate::contraption::Carried>,
     pub bearings: KeyMap<crate::bearing::Bearing>,
+    /// The wind of the plugin Tempest, if it is there.
+    pub winds: winds::Winds,
     pub bearing_orphans: Vec<(Key, String, u32)>,
     pub pulleys: KeyMap<crate::pulley::Pulley>,
     pub pulley_orphans: Vec<(Key, String, String)>,
@@ -1173,6 +1175,7 @@ impl Plugin for Create {
         server::hear_on("on_block_hit", &[crate::gadgets::PLACARD])?;
         server::follow_blocks(&[crate::inv::HOPPER], false)?;
         server::schedule(1, 1);
+        server::publish(winds::ASK, "");
         crate::rig::tell_tests();
         info!("Create is ready: {} kinetic parts in the world", me.parts.len());
         Ok(me)
@@ -1386,6 +1389,12 @@ impl Plugin for Create {
     /// <side>` is answered on `create:speed` with the same and the signed RPM the part
     /// gives on that side (0 when it has no shaft there).
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        if topic == winds::TOPIC && from == "tempest" {
+            if let Err(e) = self.winds.hear(&payload, self.tick) {
+                flint_plugin::warn!("{topic}: {e}");
+            }
+            return Outcome::Allow;
+        }
         if topic == "maps:ready" {
             crate::trainmap::maps_ready(self);
             return Outcome::Allow;

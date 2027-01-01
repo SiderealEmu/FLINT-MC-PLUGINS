@@ -12,6 +12,7 @@
 //! - [`config`]: the owner's settings.
 
 pub mod advancements;
+pub mod chart;
 pub mod config;
 // The crates of these names go by the plugin API the others are built with, so their code is taken instead.
 #[path = "../../../shared/crowd/src/lib.rs"]

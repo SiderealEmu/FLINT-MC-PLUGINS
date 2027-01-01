@@ -22,6 +22,10 @@ pub const SCREWS_PER_DRIVE: f64 = 4.0;
 const BURN: f64 = 0.25;
 pub const SPRING_FULL: f64 = 12_000.0;
 
+/// No wind up to this shoves a ship sideways.
+const FAIR: f64 = 0.45;
+/// How hard the worst storm shoves one of 80 weight, in blocks a tick, each tick: about 1.6 blocks a second of drift.
+const SHOVE: f64 = 0.0075;
 /// The share of her airscrews' push that the strongest wind adds or takes.
 const WIND: f64 = 0.45;
 
@@ -261,6 +265,23 @@ pub fn blow(rig: &Rig, m: &mut Motion, helm: Helm, drives: f64, wind: [f64; 2]) 
     m.vel[2] += push * ahead[1];
 }
 
+/// After `steer`: a storm shoves her sideways, off her course, the more the lighter she is. Winds of fair weather don't.
+/// Who points her into it, or away from it, holds her course. (Only for a ship with somebody at the helm: one that
+/// hovers by herself is to be there when her crew comes back, and a tour is to find its piers.)
+pub fn shove(rig: &Rig, m: &mut Motion, wind: [f64; 2]) {
+    let strength = wind[0].hypot(wind[1]);
+    let t = ((strength - FAIR) / (1.0 - FAIR)).clamp(0.0, 1.0);
+    if t == 0.0 {
+        return;
+    }
+    let ahead = turned(rig.ahead, m.yaw);
+    let beam = [-ahead[1], ahead[0]];
+    let light = (80.0 / rig.weight.max(1.0)).sqrt().clamp(0.4, 1.5);
+    let push = (wind[0] * beam[0] + wind[1] * beam[1]) / strength * t * SHOVE * light;
+    m.vel[0] += push * beam[0];
+    m.vel[2] += push * beam[1];
+}
+
 /// One tick with the wheels on the ground, after `steer`: they pull or brake her along the way
 /// she points, keep her from sliding sideways and steer her. Returns the share of full drive
 /// this took.
@@ -447,6 +468,28 @@ mod tests {
         assert!(against.0 < calm.0 * 0.9 && against.0 > calm.0 * 0.65, "{calm:?} {against:?}");
         assert!((aside.0 - calm.0).abs() < 1e-9 && aside.1.abs() < 1e-9);
         assert!(speed(Helm::default(), [0.0, 1.0]).0.abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_storm_shoves_her_sideways_but_not_when_she_points_into_it() {
+        let rig = Rig::of(&airship());
+        let drift = |helm: Helm, wind: [f64; 2]| {
+            let mut m = still();
+            for _ in 0..400 {
+                steer(&rig, &mut m, helm, 1.0, 1.0);
+                shove(&rig, &mut m, wind);
+            }
+            (m.vel[0], m.vel[2])
+        };
+        let hover = Helm::default();
+        // (Ahead is north, so a wind to the east comes from her side.)
+        let (side, _) = drift(hover, [1.0, 0.0]);
+        assert!(side > 0.04 && side < 0.16, "{side}");
+        assert!((drift(hover, [-1.0, 0.0]).0 + side).abs() < 1e-9);
+        assert_eq!(drift(hover, [0.0, 1.0]), (0.0, 0.0));
+        assert_eq!(drift(hover, [0.4, 0.0]), (0.0, 0.0));
+        let ahead = Helm { throttle: 1.0, ..Helm::default() };
+        assert!((drift(ahead, [1.0, 0.0]).1 - drift(ahead, [0.0; 2]).1).abs() < 1e-9);
     }
 
     #[test]
