@@ -914,7 +914,11 @@ def build(p):
     p.run(f"execute positioned {fx} {fy} {fz} run tag @e[type=mannequin,distance=..6,sort=nearest,limit=1] add nell")
 
     def nell():
-        return nums(p.run("data get entity @e[tag=nell,limit=1] Pos", 0.2))
+        for _ in range(5):  # (A busy server answers late.)
+            at = nums(p.run("data get entity @e[tag=nell,limit=1] Pos", 0.2))
+            if len(at) == 3:
+                return at
+        return []
 
     def held():
         return p.run("data get entity @e[tag=nell,limit=1] equipment.mainhand.id", 0.2)
