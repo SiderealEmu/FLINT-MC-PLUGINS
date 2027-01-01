@@ -44,7 +44,7 @@ jobs:
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. relish: needs a public Flint with plugin API 0.155. bulwark: one with 0.160.
       # haversack: one with 0.162. mobwright, nightfall, seamless: still to be looked at in the game.
-      HOLD_BACK: testbench relish mobwright nightfall seamless bulwark haversack
+      HOLD_BACK: testbench relish mobwright nightfall seamless bulwark haversack joinery
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # armsmaster: 0.1.9 needs plugin API 0.161.
