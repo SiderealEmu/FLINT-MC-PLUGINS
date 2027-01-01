@@ -48,7 +48,8 @@ async function main() {
   const marks = new Set()
   let rows = []
   c.on('set_title', p => {
-    const mark = /^flint_pic_([a-z])_/.exec(p.text)
+    // (The corners' pictures; `t` are a title's words, `b` what is over the bars.)
+    const mark = /^flint_pic_([lmr])_/.exec(p.text)
     if (!mark) return
     marks.add(mark[1])
     rows = p.text.slice(12).split('\n').filter(l => l).map(l => [...l].map(colour))
@@ -84,7 +85,7 @@ async function main() {
   check('a hit is counted', hit.length === 1 && hit[0].every((t, i) => parseInt(t) < parseInt(got[0][i])), hit)
   await say(['head', 'chest', 'legs', 'feet'].map(s => put('armor.' + s, 'air')), 2000)
   check('gone with the armor', numbers(look('gone'), low).length === 0 && rows.length <= low + 1, rows.length)
-  check('all in the corner of the minimap', [...marks].filter(m => m !== 'b').join() === 'r', [...marks])
+  check('all in the corner of the minimap', [...marks].join() === 'r', [...marks])
   c.close()
   console.log(failed ? `${failed} failed` : 'all passed')
   process.exit(failed ? 1 : 0)
