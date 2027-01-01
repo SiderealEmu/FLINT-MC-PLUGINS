@@ -28,6 +28,10 @@ pub trait World {
     fn tagged(&self, id: &str, tag: &str) -> bool;
     /// How much of a part of a house stands, in hundredths.
     fn built(&self, house: &str, part: u32) -> u32;
+    /// Whether they have a plot of their own.
+    fn plot(&self) -> bool;
+    /// Whether they are in their own house, and it has this.
+    fn home(&self, what: &str) -> bool;
 }
 
 /// Something that happened.
@@ -285,6 +289,8 @@ impl Save {
                     Goal::Sunrise(y) => is(world.height() >= *y && world.sunrise()),
                     Goal::Echoes(_) => cap(echoes, t),
                     Goal::Favours(_) => cap(favours, t),
+                    Goal::Plot => is(was > 0 || world.plot()),
+                    Goal::Home(what) => is(was > 0 || world.home(what)),
                     Goal::Build(house, part) => cap(world.built(house, *part), t).max(was),
                     _ => was,
                 };
@@ -502,6 +508,12 @@ mod tests {
         }
         fn built(&self, _: &str, _: u32) -> u32 {
             self.built.get()
+        }
+        fn plot(&self) -> bool {
+            false
+        }
+        fn home(&self, _: &str) -> bool {
+            false
         }
     }
 

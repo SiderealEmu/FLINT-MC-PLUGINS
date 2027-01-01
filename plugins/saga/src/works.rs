@@ -85,6 +85,11 @@ impl Work {
         Location { yaw: self.front[3] as f32, ..d.at(self.front[0], self.front[1], self.front[2]) }
     }
 
+    /// Whether a block is one of its stakes, of the luggage or of the pile.
+    pub fn uses(&self, at: &BlockPos) -> bool {
+        self.props.iter().chain(&self.pile).any(|p| *p == [at.x, at.y, at.z])
+    }
+
     /// Whether there is anything to do now.
     pub fn goes_on(&self) -> bool {
         self.done < self.paid as f64

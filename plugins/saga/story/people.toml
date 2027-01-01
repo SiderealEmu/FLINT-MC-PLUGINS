@@ -10,6 +10,7 @@ posts = [{ at = "hearth:fire" }]
 defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Get behind me. Back toward the fire.", "Stay back. I have this one.", "Can't we have one quiet evening?"] }
 chat = [
   { say = "Take a seat if you want. There's hot tea on the coals." },
+  { after = "own_house", say = "You've got a door of your own now and you still come and sit here. I'm not complaining. Tea?" },
   { after = "faces", say = "I had forty villages written in my ledger the year this started. I couldn't name a single one of them now without reading the page." },
   { after = "first_word", say = "You hum in your sleep. Always the same melody, and it isn't one I know." },
   { after = "empty_shelves", say = "I still turn around to tell Corvin something before I remember he's gone. Two years is a long time to share a camp." },
@@ -28,6 +29,7 @@ defends = { with = "minecraft:iron_axe", damage = 5.0, says = ["Get out of my ya
 chat = [
   { until = "inn", say = "Watch your step around the stove. That patch of grass is the kitchen." },
   { after = "inn", say = "Boots off by the door, weapon on the hook. Whatever is wrong with the world can wait until after breakfast." },
+  { after = "own_house", say = "I had a look through your window, purely to see if you'd hung curtains, and you haven't, have you? No. I didn't think so." },
   { after = "faces", say = "One of them stood outside the window last week, just watching the hearth. I set a bowl on the sill for it. Don't mention it to Brannoc." },
   { after = "maiden_flight", say = "That captain told me my stew needs altitude. I'm fairly sure that's an insult." },
   { after = "long_night", say = "I washed forty bowls the morning after that night. There are eleven of us in this camp, and I'm not asking who ate the rest." },
@@ -55,6 +57,7 @@ posts = [{ at = "hearth:forge", from = "first_night" }]
 defends = { with = "minecraft:mace", damage = 9.0, says = ["That one's mine.", "Take the one on the left."] }
 chat = [
   { until = "forge", say = "My anvil is sitting in the rain." },
+  { after = "own_house", say = "Saw your house. Still standing." },
   { after = "forge", say = "Hand that blade over. Looks like you've been chopping gravel with it." },
   { after = "steel", say = "Roll out of the swing first. Style doesn't keep you breathing." },
   { after = "warden", say = "Solid stone, from head to heel? How did you even find a seam at the neck?" },
