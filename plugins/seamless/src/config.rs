@@ -23,7 +23,7 @@ leave = []
 # Other full blocks that should join up, one [[join]] for each, for instance:
 # [[join]]
 # block = "emerald_block"
-# # How wide its rim is, in pixels of its picture (1 to 5).
+# # How wide its rim is, in pixels of its picture (1 to 4).
 # rim = 1
 # # Its picture, if that is called otherwise, and the one on its top and bottom if that is another.
 # side = "minecraft:block/emerald_block"
@@ -78,11 +78,11 @@ pub fn read(text: &str) -> (Config, Option<String>) {
     };
     let wrong = |j: &Join| {
         let named = good(&j.block) && !short(&j.block).contains([':', '/']);
-        !named || !(1..=5).contains(&j.rim) || [&j.side, &j.end].into_iter().flatten().any(|p| !good(p))
+        !named || !(1..=4).contains(&j.rim) || [&j.side, &j.end].into_iter().flatten().any(|p| !good(p))
     };
     let (out, join): (Vec<Join>, Vec<Join>) = config.join.iter().cloned().partition(wrong);
     let names: Vec<&str> = out.iter().map(|j| j.block.as_str()).collect();
-    let why = (!out.is_empty()).then(|| format!("config.toml: left out of [[join]], as only the game's own blocks with a rim of 1 to 5 can be there: {}", names.join(", ")));
+    let why = (!out.is_empty()).then(|| format!("config.toml: left out of [[join]], as only the game's own blocks with a rim of 1 to 4 can be there: {}", names.join(", ")));
     (Config { join, ..config }, why)
 }
 
