@@ -2707,6 +2707,12 @@ impl Plugin for Saga {
                 Ok(n) => log(LogLevel::Info, &format!("{n} quests from {from}")),
                 Err(e) => log(LogLevel::Warn, &format!("quests from {from}: {e}")),
             },
+            // (A plain catch comes through the game as well.)
+            "creel:caught" if payload.contains(" fought ") => {
+                if let Some(who) = payload.split(' ').next().and_then(server::player_by_uuid) {
+                    self.note(&who, &Event::Deed(Deed::Fish));
+                }
+            }
             "saga:did" => {
                 let mut w = payload.split_whitespace();
                 let (Some(who), Some(what)) = (w.next().and_then(server::player_by_uuid), w.next()) else { return Outcome::Allow };
