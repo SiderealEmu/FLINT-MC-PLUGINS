@@ -34,6 +34,8 @@ pub fn short(block: &str) -> &str {
 pub fn above_ground(id: &str) -> bool {
     matches!(id, "air" | "cave_air" | "void_air" | "snow" | "bush" | "lily_pad" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush" | "azalea" | "peony" | "lilac" | "sunflower" | "pitcher_plant" | "bamboo_sapling" | "cactus_flower" | "pale_hanging_moss" | "small_dripleaf" | "big_dripleaf" | "big_dripleaf_stem" | "glow_lichen" | "mangrove_roots" | "pale_moss_carpet")
         || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
+        // The grasses of Undergrowth, which grow like the game's own.
+        || id.starts_with("undergrowth:")
         // (The server is asked last: it takes ten times as long as all of the above.)
         || !natural(id) && server::has_tag(TagKind::Block, id, "minecraft:flowers")
 }
@@ -619,6 +621,11 @@ mod tests {
                 assert!(p.spots.keys().all(|s| b.is_near(&b.spot(s).unwrap().block(), 0)), "{plan}");
             }
         }
+    }
+
+    #[test]
+    fn grass_of_other_plugins_is_no_building() {
+        assert!(above_ground(short("undergrowth:sungrass")) && above_ground(short("minecraft:short_grass")));
     }
 
     #[test]
