@@ -14,6 +14,7 @@ Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), pl
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
 
+import gzip
 import io
 import json
 import math
@@ -116,7 +117,11 @@ class Player:
             self.op.pump(0.2)
         return self.page
 
-    def through(self, last="Leave"):
+    def leaving(self):
+        """The button that ends it: one on the last page of what is said, another on the list of what to talk about."""
+        return next((n for n in ("Close", "Leave") if n in self.page.names()), None)
+
+    def through(self):
         """Reads to the last page. The words, all of them."""
         said = [self.page.body]
         for _ in range(12):
@@ -181,8 +186,8 @@ class Player:
             if self.page.title != "" and any(n.startswith(q["title"][:16]) for n in self.page.names()):
                 self.page.pick(q["title"][:16], 0.2)
             said = self.through()
-            if "Leave" in self.page.names() and q.get("stood") and q["stood"][0][:20] in heard[-1][1] + said:
-                self.page.pick("Leave", 0.2)
+            if self.leaving() and q.get("stood") and q["stood"][0][:20] in heard[-1][1] + said:
+                self.page.pick(self.leaving(), 0.2)
                 return True  # Others have built it.
             yes = (q.get("yes") or "Accept")
             found = next((n for n in self.page.names() if n.startswith(yes[:12])), None)
@@ -190,8 +195,8 @@ class Player:
                 self.page.pick(found, 0.2)
                 if id in self.status()["active"]:
                     return True
-            elif "Leave" in self.page.names():
-                self.page.pick("Leave", 0.2)
+            elif self.leaving():
+                self.page.pick(self.leaving(), 0.2)
         print(f"  {id}: {q['giver']} does not offer it: {heard} (told: {self.told[:200]!r})")
         return False
 
@@ -345,6 +350,7 @@ def armour(p):
 def fight(p, id, stand, at, secs=150):
     """Fights through all the waves of one stand. The names of the bars it saw."""
     waves = STANDS[stand]["waves"]
+    armour(p)  # (By night a monster may come while the quest is still being taken.)
     if not expect(middle_step(p, id, f"stand {stand}"), f"{id} gets to its fight"):
         return
     p.run("gamemode creative")
@@ -365,7 +371,7 @@ def fight(p, id, stand, at, secs=150):
         if time.time() % 4 < 1.4:
             slay(p)
     over = p.status()["active"].get(id) != began
-    counted = {int(m[1]) for s in seen for m in [re.search(r"wave (\d+) of", s)] if m}
+    counted = {int(m[1]) for s in seen for m in [re.search(r"Wave (\d+)/", s)] if m}
     expect(over, f"{stand}: all {len(waves)} waves are fought and it counts (bars: {sorted(seen)[:6]}, waves seen: {sorted(counted)})")
 
 
@@ -439,9 +445,9 @@ def last_fight(p, spare):
         for b in boss_bars(p.op):
             if b[0] in (0, 3):
                 seen.add(re.sub("§.", "", b[1]))
-        if "It kneels" in words:
+        if "The Quiet kneels" in words:
             kneels = True
-        elif "shining stones" in words:
+        elif "glowing stones" in words:
             for k in range(1, 10):
                 go(p, f"word{k}")
             stones += 1
@@ -473,7 +479,7 @@ def last_fight(p, spare):
             p.op.pk.clear()
             p.op.run(f"damage @e[type={foe},limit=1,sort=nearest] 70 minecraft:generic", 0.1)
             p.op.pump(0.6)
-            if "It kneels" in " ".join(str(b) for b in bars(p.op)):
+            if "The Quiet kneels" in " ".join(str(b) for b in bars(p.op)):
                 break
         ask_name(p)
     p.page.pick("Ilse", 0.5)
@@ -570,7 +576,7 @@ def lost(p):
     told = die(p)
     s = p.status()
     expect(s["tracked"] == "first_night" and s["aim"] and s["aim"][0] and abs(s["aim"][0][1] - x) < 30 and abs(s["aim"][0][3] - z) < 30, f"a quest without a place leads back to who gave it ({s['aim']})")
-    expect("there is smoke going over, and it comes from the west" in told, f"the smoke is told of ({told[-160:]!r})")
+    expect("Smoke still drifts overhead from the west" in told, f"the smoke is told of ({told[-160:]!r})")
     p.op.pump(6.0)
     n = smokes(p)
     expect(n > 20, f"and it is there ({n})")
@@ -582,7 +588,7 @@ def lost(p):
     expect(n == 0, f"once at the fire again, it no longer leads ({n})")
     p.run("gamemode survival")
     p.run(f"spawnpoint SagaOp {sx} 200 {sz}", 0.3)
-    expect("smoke going over" not in die(p), "whoever has a bed is not led by it")
+    expect("Smoke still drifts" not in die(p), "whoever has a bed is not led by it")
     p.run("gamemode creative")
     # Through a portal, and dead on the other side.
     p.tp(sx, 210, sz, 1.0)
@@ -647,7 +653,13 @@ def at_the_fire(p):
         return ((a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
 
     def left(tag):
-        return int((re.findall(r"[Cc]ount: (\d+)", p.run(f"execute if entity @e[tag={tag}]", 0.2)) or ["0"])[-1])
+        for _ in range(10):  # Under load the answer comes late.
+            said = p.run(f"execute if entity @e[tag={tag}]", 0.2)
+            if found := re.findall(r"[Cc]ount: (\d+)", said):
+                return int(found[-1])
+            if "failed" in said:
+                break
+        return 0
 
     def ground(dx, dz):
         """Over open ground there."""
@@ -751,6 +763,7 @@ def guard2(p):
     # The drill is the player's own.
     p.run("kill @e[type=item]")
     p.run("gamemode survival")
+    p.run("effect give SagaOp resistance 600 4 true")
     playing("drill")
     p.tp(x + 0.5, y + 1, z + 6.5, 0.5)
     p.op.pump(24.0)
@@ -953,8 +966,12 @@ def build(p):
     p.op.pump(10.0)
     h = works(p)["inn"]
     expect(h["missing"] == 0, f"all of the inn is there ({h})")
-    lies = p.run(f"execute positioned {fx} {fy} {fz} run execute if entity @e[type=item,distance=..30]", 0.3)
-    expect("Count" not in lies and "count" not in lies, f"nothing fell off ({lies[:80]})")
+    # (Trees that stood on the plot were felled, and their leaves drop saplings and sticks for a while.)
+    house = open(os.path.join(FOLDER, "../data/structure/inn.nbt"), "rb").read()
+    made_of = {m.decode().replace("potted_", "").replace("wall_", "") for m in re.findall(rb"minecraft:[a-z_]+", gzip.decompress(house) if house[:2] == b"\x1f\x8b" else house)}
+    lie = re.findall(r'data: "([^"]+)', p.run(f"execute positioned {fx} {fy} {fz} as @e[type=item,distance=..30] run data get entity @s Item.id", 0.5))
+    fell = sorted(made_of.intersection(lie))
+    expect(not fell, f"nothing of it fell off ({fell}; on the ground round it: {sorted(set(lie))})")
     a, held_now = nell(), held()
     expect(a and abs(a[0] - inn["at"][0]) < 7 and abs(a[2] - inn["at"][2]) < 7 and "shovel" in held_now, f"Nell has moved in ({a}, {held_now[-50:]})")
     expect(p.finish("inn"), "and she is glad")
@@ -971,8 +988,8 @@ def late(p):
     p.op.pump(2.0)
     p.talk("nell")
     said = p.through()
-    p.page.pick("Leave", 0.4)
-    expect("we put this one up" in said and "inn" in done_of(p), f"whoever comes later meets her in it ({said[:60]!r})")
+    p.page.pick("Close", 0.4)
+    expect("helped put this place up" in said.replace("\n", " ") and "inn" in done_of(p), f"whoever comes later meets her in it ({said!r}, {done_of(p)})")
     p.run("gamerule spawn_mobs true")
 
 
