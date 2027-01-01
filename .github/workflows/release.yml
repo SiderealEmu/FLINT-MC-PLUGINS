@@ -48,7 +48,7 @@ jobs:
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # armsmaster: 0.1.9 needs plugin API 0.161.
-      OLDER: 'armsmaster=e109e9ca'
+      OLDER: 'armsmaster=ad7766ba'
     steps:
       - uses: actions/checkout@v4
 
