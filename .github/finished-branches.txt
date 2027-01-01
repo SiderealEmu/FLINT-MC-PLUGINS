@@ -1,0 +1,16 @@
+# Branches the cleanup job (workflows/branches.yml) deletes at once, each with the commit it
+# must still be at: work that is on main in another form, or that is no longer wanted.
+# A line is "<branch> <full commit>". Never list claude/project-thread-esahpm (a draft of the main menu).
+claude/project-thread-609qb9 46790a4318ed46a1079a938129fc40762c7002ee
+claude/project-thread-duxqw6 2deb219c7e1af8f974bdfe38127e6972213eda3b
+claude/project-thread-fa197m 77f8490a89c67b2b92140b0d775ea1f2c4103aac
+claude/project-thread-i2a9u9 11cf88e1fc7ce41d43b456163ad5344b4e251288
+claude/project-thread-jlql7v bf15594d50340ca839ba188b6a3365adc736912d
+claude/project-thread-lt9lsc 88b30f712404a7ab4d9d25bf4633f0bd4bcaacdf
+claude/project-thread-pesoga 0f7a56132b0d9beedf359a7a72263929382a9fb4
+claude/project-thread-prwbh6 8b588a53df19feb4a4c80302b8ba183b8253a416
+claude/project-thread-r179yk 0a6f0becf83eb8809d04a85415f601e55d72d788
+claude/project-thread-thdp6c 467b86e9bf914f346ff918dcdf15cc334f0c133f
+claude/project-thread-vajiqg 36a61f52320222f267909a30b96e14cd4b9c3677
+claude/project-thread-xmwjbk 918ccdbe809ac6d25cf3983200b0cd6852d8f6d5
+claude/project-thread-xvi01s d9ce492510305e993a7df60fb3ab2ebce3d6a04b
