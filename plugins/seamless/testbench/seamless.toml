@@ -1,18 +1,28 @@
 id = "seamless"
 name = "Seamless: connected blocks"
-about = "Glass, bookshelves and sandstone that look like one piece"
-look = "Walk round the walls. Glass is one pane with one frame round it (on Java only with the companion mod), shelves go on from block to block, and sandstone has its rim only at the top."
+about = "Glass, panes, bookshelves, sandstone, metal and polished stone that look like one piece"
+look = "Walk round the walls. Glass is one pane with one frame round it (on Java only with the companion mod), shelves go on from block to block, sandstone has its rim only at the top, and the metal and stone walls have one rim round all of it."
 start = [
     "fill ~-7 ~ ~5 ~-3 ~3 ~5 glass",
     "fill ~-1 ~ ~5 ~2 ~3 ~5 light_blue_stained_glass",
     "fill ~4 ~ ~5 ~8 ~2 ~5 bookshelf",
     "fill ~10 ~ ~5 ~13 ~2 ~5 sandstone",
+    "fill ~-7 ~ ~10 ~-3 ~2 ~10 glass_pane",
+    "fill ~-1 ~ ~10 ~2 ~2 ~10 red_stained_glass_pane",
+    "fill ~4 ~ ~10 ~6 ~2 ~10 gold_block",
+    "fill ~8 ~ ~10 ~10 ~2 ~10 iron_block",
+    "fill ~12 ~ ~10 ~14 ~2 ~10 smooth_stone",
 ]
 stop = [
     "fill ~-7 ~ ~5 ~-3 ~3 ~5 air replace glass",
     "fill ~-1 ~ ~5 ~2 ~3 ~5 air replace light_blue_stained_glass",
     "fill ~4 ~ ~5 ~8 ~2 ~5 air replace bookshelf",
     "fill ~10 ~ ~5 ~13 ~2 ~5 air replace sandstone",
+    "fill ~-7 ~ ~10 ~-3 ~2 ~10 air replace glass_pane",
+    "fill ~-1 ~ ~10 ~2 ~2 ~10 air replace red_stained_glass_pane",
+    "fill ~4 ~ ~10 ~6 ~2 ~10 air replace gold_block",
+    "fill ~8 ~ ~10 ~10 ~2 ~10 air replace iron_block",
+    "fill ~12 ~ ~10 ~14 ~2 ~10 air replace smooth_stone",
 ]
 [[ask]]
 name = "The glass"
@@ -29,4 +39,12 @@ answers = ["Yes", "Boards between them", "No boards at all", "They flicker"]
 [[ask]]
 name = "The sandstone"
 about = "Is its rim only along the top of the wall?"
+answers = ["Yes", "On every block", "No rim at all", "It flickers"]
+[[ask]]
+name = "The glass panes"
+about = "Is each wall of thin panes one piece too, with one frame round it?"
+answers = ["Yes", "Lines inside it", "No frame at all", "It is missing", "It flickers"]
+[[ask]]
+name = "Metal and stone"
+about = "Do the gold, iron and smooth stone walls have one rim round the whole wall?"
 answers = ["Yes", "On every block", "No rim at all", "It flickers"]
