@@ -436,7 +436,11 @@ impl Panels {
     /// The same, with a long list turned to the page this row is on.
     pub fn show_at(&mut self, p: &Player, panel: Panel, row: usize) -> Result<(), String> {
         let java = p.edition == Edition::Java;
-        let page = (row / sheet::per_page(&panel.body, java)).min(sheet::pages(&panel, java) - 1);
+        // (How many pages words have takes breaking all of them into lines.)
+        let page = match row / sheet::per_page(&panel.body, java) {
+            0 => 0,
+            page => page.min(sheet::pages(&panel, java) - 1),
+        };
         self.show_page(p, panel, page)
     }
 

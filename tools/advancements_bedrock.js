@@ -90,7 +90,7 @@ async function main() {
   check('a tab lists what there is to do', title() && title().startsWith('flint:list:Armsmaster') && labels().includes('The Whole Rack'), [title(), labels()])
   save('advancements_tab')
   await pick('The Whole Rack')
-  check('each has a page', title() === 'flint:text:The Whole Rack' && shown.content.includes('Not done yet'), shown && shown.content)
+  check('each has a page', title() === 'flint:text:The Whole Rack' && shown.content.includes('Not completed yet'), shown && shown.content)
   save('advancements_page')
   await pick('Back')
   await pick('Back')
