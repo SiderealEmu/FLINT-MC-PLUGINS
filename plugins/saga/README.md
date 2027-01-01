@@ -85,7 +85,7 @@ whose ground moves, go with all of their crown. Where it snows, the ground is wh
 to step on where they rise, and a bridge with rails over water.
 
 It never changes land that was there before the Hearth, whatever a player has built or dug at (and two blocks round it), land
-somebody has claimed (Homestead), or a building. Before a house is staked its own plot and path are looked at once more, for villages from before 0.1.33.
+somebody has claimed (Homestead), or a building. Before a house is staked its own plot and path are looked at once more, for villages from before 0.1.34.
 The whole land of such a village is shaped only if an operator wants it: `/saga hearth level` (also from the console). It takes
 under a minute and lays the paths anew. There is no way back but a copy of the world.
 * The great bell of chapter 10 is made in steps too: the frame, the pot, the bell.
