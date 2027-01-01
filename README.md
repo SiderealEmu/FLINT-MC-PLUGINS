@@ -35,6 +35,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`groundswell`](plugins/groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 6 |
 | [`guide`](plugins/guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 2 |
 | [`handiwork`](plugins/handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
+| [`haversack`](plugins/haversack) | Backpacks that everybody sees on your back, in four sizes, with upgrades such as a magnet or a folding workbench, and seventeen colors | 2 |
 | [`heft`](plugins/heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 4 |
 | [`homegrown`](plugins/homegrown) | Farming with more to it: 15 new crops and 18 dishes, crops that grow in their season only, soil that tires, greenhouses, sprinklers, and an almanac that says why something does not grow | 2 |
 | [`homestead`](plugins/homestead) | Land of your own: click two corners with a golden shovel, and nobody else changes anything there, opens your chests or harms your animals unless you let them | 1 |

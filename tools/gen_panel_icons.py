@@ -654,6 +654,7 @@ SHAPES = {
     "seasons": [("po", "e", 8, 1, 3, 5, 3, 10, 7, 13), ("po", "o", 8, 1, 13, 5, 13, 10, 8, 13), ("li", "B", 8, 4, 8, 15), ("pt", "w", 5, 7, 6, 9, 10, 6, 11, 9)],
     "pastimes": [("re", "B", 3, 1, 5, 14), ("re", "b", 5, 7, 12, 9), ("re", "b", 10, 9, 12, 14), ("re", "r", 6, 5, 12, 6)],
     # Regalia: a talisman on its cord.
+    "haversack": [("li", "b", 6, 1, 9, 1), ("pt", "b", 5, 2, 10, 2), ("re", "o", 3, 3, 12, 7), ("re", "y", 4, 3, 11, 4), ("re", "b", 3, 8, 12, 14), ("re", "o", 5, 10, 10, 13), ("re", "b", 1, 9, 2, 13), ("re", "b", 13, 9, 14, 13), ("li", "g", 5, 7, 5, 9), ("li", "g", 10, 7, 10, 9), ("pt", "w", 7, 11, 8, 11)],
     "regalia": [("li", "b", 2, 1, 7, 6), ("li", "b", 13, 1, 8, 6), ("el", "y", 3, 5, 12, 14), ("el", "P", 5, 7, 10, 12), ("el", "p", 6, 8, 9, 11), ("pt", "w", 6, 8, 7, 8, 6, 9)],
     # Relish: a drumstick.
     "relish": [("el", "b", 2, 1, 11, 10), ("el", "o", 3, 2, 8, 7), ("li", "w", 10, 9, 13, 12), ("li", "w", 9, 10, 12, 13), ("re", "w", 13, 11, 14, 12), ("re", "w", 11, 13, 12, 14)],
@@ -700,7 +701,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside bulwark byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork haversack heft homegrown homestead=home horizons landmarks lastlight maps mobwright nightfall pangaea pastimes regalia relish saga seamless seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

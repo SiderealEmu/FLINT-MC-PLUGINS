@@ -1,0 +1,18 @@
+[package]
+name = "haversack"
+version = "0.1.0"
+edition = "2024"
+description = "Backpacks that everybody sees on your back, in four sizes, with upgrades and seventeen colors"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+feats = { package = "feats-162", path = "newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "8e31f9bca21ed29d2fb65b3828d204a6a6b91e98" }
+impact = { path = "../../shared/impact" }
+panels = { package = "panels-162", path = "newer/panels" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

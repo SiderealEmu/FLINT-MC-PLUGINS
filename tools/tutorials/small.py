@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from .common import ALEX, STEVE, bits, book, flames, meadow, plain
-from .scene import OVER, RIGHT, UP, between, ease, letters, path, tex, tint
+from .scene import OVER, RIGHT, UP, between, ease, letters, path, tex, tint, turn
 
 SCENES = {}
 scene = book(SCENES)
@@ -274,3 +274,50 @@ def _(s, t):
         p = hand + (0.5 + 4.6 * k, 0.1 + 0.15 * math.sin(k * 9), 0)
         if p[0] < 3.3:
             s.box(p - 0.08, p + 0.08, plain(255, 230, 140), uv={}, glow=True, lift=1.0)
+
+
+# Haversack -------------------------------------------------------------------------------------
+
+def packed(s, x, z, skin, facing, tier="iron", colour="plain", **more):
+    """Somebody with a backpack on."""
+    hand = s.person((x, 0, z), skin, facing, **more)
+    spin = turn("y", 180 + facing)
+    mine = {k: f"haversack:{k}_{tier}" for k in ("strap", "metal", "roll")} | {"cloth": f"haversack:cloth_{colour}", "glow": "haversack:glow"}
+    for part in ("cloth", f"frame_{tier}"):
+        s.mesh((x - 0.5, 0.64, z - 0.5), "haversack", part, mine, spin, (0.5, 0.0, 0.5))
+    return hand
+
+
+def camp(s):
+    meadow(s, -5, -1, 5, 2)
+    s.block((3, 0, 0), {"side": "block/oak_log", "top": "block/oak_log_top", "bottom": "block/oak_log_top"})
+
+
+@scene("haversack_wear", 52, (0.0, 1.05, 0.5), frames=44, still=camp)
+def _(s, t):
+    turned = 30 + 130 * ease(between(t, 0.3, 0.5))
+    if t < 0.24:
+        hand = s.person((-0.9, 0, 0.5), STEVE, turned, right=55 + (18 if 0.16 < t < 0.2 else 0))
+        s.held(hand, "haversack:iron_backpack", 0.8, 0, (0.5, 0.25))
+        return
+    low = 0.56 < t < 0.61 or 0.66 < t < 0.71
+    packed(s, -0.9, 0.5, STEVE, turned, crouch=low)
+    if 0.55 < t < 0.74:
+        s.words((-0.9, 2.15, 0.5), "sneak, sneak", GOLD if low else GREY)
+    if t > 0.72:
+        for n in range(18):
+            slot(s, 168 + 18 * (n % 6), 34 + 18 * (n // 6), {0: "item/diamond", 1: "item/bread", 2: "item/iron_pickaxe", 6: "item/apple", 7: "item/coal"}.get(n), 18)
+
+
+@scene("haversack_kit", 52, (0.0, 1.05, 0.5), frames=44, still=camp)
+def _(s, t):
+    colour = "plain" if t < 0.45 else "cyan"
+    packed(s, -1.3, 0.5, ALEX, 160, "netherite" if t > 0.82 else "diamond", colour)
+    for n, name in enumerate(("magnet", "collector", "lunch_box")):
+        slot(s, 150 + 32 * n, 40, f"haversack:{name}" if t > 0.08 + 0.1 * n else None, 30)
+    slot(s, 252, 40, "item/cyan_dye" if t > 0.45 else None, 30, lit=0.4 < t < 0.55)
+    # What lies around comes along.
+    k = ease(between(t, 0.55, 0.8))
+    if 0.5 < t < 0.8:
+        for n, name in enumerate(("item/raw_iron", "item/coal")):
+            s.item((2.4 + 0.7 * n - 3.4 * k, 0.05 + 0.6 * k, 0.9), name, 0.5)
