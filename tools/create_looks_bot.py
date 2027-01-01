@@ -201,7 +201,7 @@ def main():
     for m in machines:
         said = m.start()
         wrong = [s for s in said if "§c" in s and "§6Create" not in s]
-        expect(any("is started" in s for s in said) and not wrong, f"{m.name} starts ({wrong or 'nothing wrong'})")
+        expect(any("started" in s for s in said) and not wrong, f"{m.name} starts ({wrong or 'nothing wrong'})")
     for m in [m for m in machines if m.name not in slow] + [m for m in machines if m.name in slow]:
         if m.name in slow:
             op.pump(max(0.0, 55.0 - (time.time() - began)))
@@ -213,7 +213,7 @@ def main():
     for m in again:
         said = m.start()
         wrong = [s for s in said if "§c" in s]
-        expect(any("is started" in s for s in said) and not wrong and len(m.places()) > 0, f"{m.name} starts again while it runs ({wrong or 'nothing wrong'})")
+        expect(any("started" in s for s in said) and not wrong and len(m.places()) > 0, f"{m.name} starts again while it runs ({wrong or 'nothing wrong'})")
     # From far away, as the item allows.
     op.run(f"tp CreateOp 2000.5 {fy + 20} 0.5", 1.0)
     op.run("tests stop", 3.0)

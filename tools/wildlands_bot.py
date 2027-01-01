@@ -64,7 +64,7 @@ def main():
         print("  /" + cmd, "answered", op.chat[-3:])
         return None
 
-    m = run("wildlands list", r"(\d+) of (\d+) biomes are in this world: (.*)")
+    m = run("wildlands list", r"(\d+) of (\d+) biomes enabled: (.*)")
     names = re.findall(r"[a-z_]+", m[3]) if m else []
     expect(m and m[1] == m[2] == str(len(names)) and len(names) >= 90, f"the list names {len(names)} biomes")
 

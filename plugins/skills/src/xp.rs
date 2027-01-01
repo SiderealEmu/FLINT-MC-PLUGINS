@@ -19,6 +19,17 @@ pub struct Yield {
 pub fn block(state: &str) -> Option<Yield> {
     let b = base(state);
     if b.contains(':') {
+        // Ores of other plugins (Create's zinc, Fathoms' abyssal ore, Lastlight's star ore).
+        if let Some(ore) = b.split(':').nth(1).and_then(|b| b.strip_suffix("_ore")) {
+            let (xp, tier) = match ore.trim_start_matches("deepslate_") {
+                "zinc" => (700.0, 1),
+                "abyssal" => (1500.0, 2),
+                "star" => (3000.0, 3),
+                _ => return None,
+            };
+            let xp = if ore.starts_with("deepslate_") { xp * 1.4 } else { xp };
+            return Some(Yield { skill: Skill::Mining, xp, tier, doubles: true });
+        }
         // The crops of our plugin Homegrown count as the game's own.
         return ripe(state).then_some(Yield { skill: Skill::Herbalism, xp: 50.0, tier: 0, doubles: true });
     }
@@ -260,6 +271,8 @@ mod tests {
         let d = block("minecraft:deepslate_diamond_ore").unwrap();
         assert_eq!((d.skill, d.tier), (Skill::Mining, 2));
         assert!(d.xp > block("minecraft:diamond_ore").unwrap().xp);
+        let zinc = block("create:deepslate_zinc_ore").unwrap();
+        assert!(zinc.skill == Skill::Mining && zinc.xp > block("create:zinc_ore").unwrap().xp && tracked("create:zinc_ore"));
         assert_eq!(block("minecraft:pale_oak_log[axis=y]").unwrap().skill, Skill::Woodcutting);
         assert_eq!(block("minecraft:crimson_stem[axis=y]").unwrap().skill, Skill::Woodcutting);
         assert_eq!(block("minecraft:mushroom_stem"), None);

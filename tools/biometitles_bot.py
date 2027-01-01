@@ -145,7 +145,7 @@ def main():
 
     op.chat.clear()
     op.run("biometitles reload", 0.5)
-    expect(any("read again" in c for c in op.chat), "the settings can be read again")
+    expect(any("reloaded" in c for c in op.chat), "the settings can be read again")
     print(f"{sum(RESULTS)} of {len(RESULTS)} passed")
     sys.exit(0 if all(RESULTS) else 1)
 

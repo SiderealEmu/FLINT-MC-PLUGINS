@@ -22,6 +22,9 @@ pub const ASK: &str = "saga:peril?";
 pub const RED: &str = "nightfall:red";
 /// Has Nightfall say it.
 pub const RED_ASK: &str = "nightfall:ask";
+/// Tells Nightfall of a monster that a plugin put where one came by itself: its id. (What a plugin spawns, the
+/// others do not hear of.) It is as strong as the game's own then, if the moon is red.
+pub const RED_CAME: &str = "nightfall:came";
 /// As dangerous as it is without a story.
 pub const USUAL: f64 = 1.0;
 /// Within so many blocks everybody counts, and the land is as calm as for the one who needs it most.

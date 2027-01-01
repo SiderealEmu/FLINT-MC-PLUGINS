@@ -178,7 +178,7 @@ class Play:
         """Where a ship is and how she is turned."""
         for _ in range(5):
             text = " ".join(self.run(f"broadside where {ship}", 0.15))
-            if m := re.search(r"is at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), heads (-?[\d.]+)", text):
+            if m := re.search(r"Position: (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \(heading (-?[\d.]+)", text):
                 return tuple(map(float, m.groups()))
         raise RuntimeError(f"nobody knows where {ship} is")
 
@@ -241,7 +241,7 @@ def loading(p):
     p.expect(any("Broadside" in c for c in p.run("plugins", 0.4)), "the plugin runs")
     p.expect("spawn" in str(plugin_bot.suggestions(p.op, "/broadside s")), "the command says what it can do")
     p.expect("dread" in str(plugin_bot.suggestions(p.op, "/broadside spawn d")), "and which ships there are")
-    p.expect(any("no such ship" in c for c in p.run("broadside spawn canoe")), "nobody sails a canoe")
+    p.expect(any("Unknown ship class" in c for c in p.run("broadside spawn canoe")), "nobody sails a canoe")
     p.run("gamemode creative", 0.1)
     for ship in ("cutter", "trader", "brig", "raider", "reaver", "dread"):
         s = p.spawn(ship)
@@ -290,18 +290,18 @@ def talk(p):
     p.expect(speak(s), f"the captain speaks ({page.title!r}: {page.names()})")
     p.expect(p.has_feat("captain"), "which is an advancement")
     speak(s)
-    page.pick("Any news")
-    p.expect(any(n.startswith("What have you got") for n in page.names()), "they tell the news")
-    page.pick("What have you got")
+    page.pick("News")
+    p.expect(any(n.startswith("Trade") for n in page.names()), "they tell the news")
+    page.pick("Trade")
     wares, more = [], True
     while more:
         here = page.names()
-        wares += [n for n in here if n not in ("Something else", "Close", "Next page", "Previous page")]
+        wares += [n for n in here if n not in ("Back", "Close", "Next page", "Previous page")]
         more = "Next page" in here and page.pick("Next page")
     p.expect(len(wares) >= 6, f"they have things to sell: {wares}")
     was = p.count("emerald")
     speak(s)
-    page.pick("What have you got")
+    page.pick("Trade")
     page.pick(wares[0])
     p.expect(p.count("emerald") < was, f"{wares[0]} can be bought ({was} emeralds, then {p.count('emerald')})")
     p.run(f"gamemode creative {p.name}")
@@ -312,10 +312,10 @@ def talk(p):
     p.run(f"gamemode survival {p.name}")
     speak(s)
     was = p.count("emerald")
-    page.pick("I took this flag")
+    page.pick("Turn In")
     p.expect(p.count("broadside:ensign") == 0 and p.count("emerald") == was + 10 and p.count("broadside:flare") == 1, "an ensign is worth ten emeralds and a rocket")
     speak(s)
-    page.pick("Sail with me")
+    page.pick("Hire Escort")
     p.expect(p.count("emerald") == was + 4, "a navy ship sails with somebody for six")
     p.run(f"gamemode creative {p.name}")
     x, _, z, _ = p.pose(s)
@@ -348,7 +348,7 @@ def hunted(p):
     p.spawn("reaver", 45)
     p.op.chat.clear()
     p.op.run(f"gamemode survival {p.name}", 0.05)
-    p.expect(p.hears("has seen you", 20), "they say that they have seen me")
+    p.expect(p.hears("has spotted you", 20), "they say that they have seen me")
     p.to(p.x + 0.5, -0.2, 0.5, 180)
     p.run(f"ride {p.name} mount @e[tag=b,limit=1,sort=nearest]", 0.2)
     was, end = 20.0, time.time() + 60
@@ -364,7 +364,7 @@ def prize(p):
     blocks, spots = drawing("raider")
     for c in p.crew(s):
         p.run(f"broadside kill {c['id']}", 0.1)
-    p.expect(p.hears("Nobody is left aboard", 6), "it is said when the last one falls")
+    p.expect(p.hears("is unmanned", 6), "it is said when the last one falls")
     p.op.pump(9)
     a = p.pose(s)
     p.op.pump(2)
@@ -382,7 +382,7 @@ def prize(p):
     for e in sorted((e for e, b in p.op.boxes.items() if math.dist(b[::2], to[::2]) < 0.8 and abs(b[1] - to[1]) < 1.2), reverse=True):
         p.op.send(26, vi(e) + vi(0) + b"\0" + b"\0")
         p.op.pump(0.1)
-    p.expect(p.hears("is yours", 5), f"the wheel makes her mine ({at})")
+    p.expect(p.hears("You have claimed", 5), f"the wheel makes her mine ({at})")
     p.expect(p.has_feat("prize"), "which is an advancement")
     p.expect(not p.ships(), "she is no ship of theirs any more")
     p.expect(any(str(s) in c or "blocks at" in c for c in p.run("vessel list", 0.4)), "but one of Tidewright's")
@@ -397,8 +397,10 @@ def angry(p):
     p.op.chat.clear()
     p.aboard(s, [c[0] + 0.3, c[1] + 0.5, c[2] - 1.2])
     p.hit(who["id"], 0.2)
-    p.expect(p.hears("Do that again", 3), "the first blow is forgiven")
+    p.expect(p.hears("Hold your fire", 3), "the first blow is forgiven")
     p.op.pump(0.8)
+    # (She has sailed on.)
+    p.aboard(s, [c[0] + 0.3, c[1] + 0.5, c[2] - 1.2])
     p.hit(who["id"], 0.2)
     p.expect(p.hears("All hands", 3), "the second is not")
     was = p.health()
@@ -414,7 +416,7 @@ def rocket(p):
     p.run(f"item replace entity {p.name} hotbar.0 with broadside:flare 2")
     p.op.chat.clear()
     p.op.use_item(180, 0)
-    p.expect(p.hears("on its way", 3), "a signal rocket is seen")
+    p.expect(p.hears("inbound", 3), "a signal rocket is seen")
     now = p.ships()
     p.expect(len(now) == 1 and now[0]["class"] in ("cutter", "brig"), f"the navy comes ({now})")
     far = math.dist(now[0]["at"], (p.x, 0)) if now else 0
@@ -472,7 +474,7 @@ def admiral(p):
         c = now["at"]
         p.aboard(s, [c[0], c[1] + 0.5, c[2] - 1.5], 180)
         p.hit(who["id"], 0.1)
-        called = p.hears("did not say you could stop", 1.2)
+        called = p.hears("Rise, all hands", 1.2)
     p.expect(called, "he calls his crew back when he is half beaten")
     p.expect(len(p.crew(s)) > left, f"and they come ({left}, then {len(p.crew(s))})")
     for _ in range(8):

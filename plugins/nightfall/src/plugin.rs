@@ -20,24 +20,36 @@ const TAG: &str = "nightfall.red";
 /// What matters only under a red moon.
 const HEARD: [&str; 4] = ["on_entity_spawn", "on_damage", "on_entity_drops", "on_sleep"];
 /// Who grows stronger, and how fast each is by nature. (An attribute that is asked for has all counted in, a child's haste too.)
-const STRONGER: [(&str, f64); 17] = [
-    ("zombie", 0.23),
-    ("husk", 0.23),
-    ("drowned", 0.23),
-    ("zombie_villager", 0.23),
-    ("skeleton", 0.25),
-    ("stray", 0.25),
-    ("bogged", 0.25),
-    ("parched", 0.25),
-    ("spider", 0.3),
-    ("cave_spider", 0.3),
-    ("creeper", 0.25),
-    ("witch", 0.25),
-    ("enderman", 0.3),
-    ("pillager", 0.35),
-    ("vindicator", 0.35),
-    ("silverfish", 0.25),
-    ("phantom", 0.0),
+const STRONGER: [(&str, f64); 28] = [
+    ("minecraft:zombie", 0.23),
+    ("minecraft:husk", 0.23),
+    ("minecraft:drowned", 0.23),
+    ("minecraft:zombie_villager", 0.23),
+    ("minecraft:skeleton", 0.25),
+    ("minecraft:stray", 0.25),
+    ("minecraft:bogged", 0.25),
+    ("minecraft:parched", 0.25),
+    ("minecraft:spider", 0.3),
+    ("minecraft:cave_spider", 0.3),
+    ("minecraft:creeper", 0.25),
+    ("minecraft:witch", 0.25),
+    ("minecraft:enderman", 0.3),
+    ("minecraft:pillager", 0.35),
+    ("minecraft:vindicator", 0.35),
+    ("minecraft:silverfish", 0.25),
+    ("minecraft:phantom", 0.0),
+    // (Of Unique Mobs, which puts them in the place of spiders, creepers, zombies and skeletons.)
+    ("uniquemobs:mosscrawl", 0.3),
+    ("uniquemobs:glowspin", 0.32),
+    ("uniquemobs:dunestalk", 0.3),
+    ("uniquemobs:rimecrawl", 0.3),
+    ("uniquemobs:briarfuse", 0.25),
+    ("uniquemobs:rimefuse", 0.25),
+    ("uniquemobs:emberfuse", 0.23),
+    ("uniquemobs:stormfuse", 0.27),
+    ("uniquemobs:splitfuse", 0.22),
+    ("uniquemobs:gravecrawl", 0.31),
+    ("uniquemobs:rattler", 0.27),
 ];
 /// What there may be one more of when such a monster is beaten.
 const SPOILS: [&str; 10] = ["rotten_flesh", "bone", "arrow", "string", "gunpowder", "spider_eye", "ender_pearl", "redstone", "glowstone_dust", "phantom_membrane"];
@@ -199,6 +211,18 @@ impl Nightfall {
         (self.dice >> 11) as f64 / (1u64 << 53) as f64
     }
 
+    /// A monster came by itself, or a plugin put it where one did.
+    fn came(&self, e: &Entity) {
+        if !self.red || e.location.dimension != Dimension::Overworld || self.cfg.red.strength == 0.0 {
+            return;
+        }
+        let Some((_, speed)) = STRONGER.iter().find(|s| e.kind == s.0) else { return };
+        let by = self.cfg.red.strength * self.peril_at(&e.location).min(1.5);
+        if let Err(why) = self.strengthen(e, *speed, by) {
+            warn!("a {} stays as it is: {why}", e.kind);
+        }
+    }
+
     fn strengthen(&self, e: &Entity, speed: f64, by: f64) -> Result<(), Error> {
         let health = e.max_health as f64 * (1.0 + 0.5 * by);
         server::set_attribute(e.id, "minecraft:max_health", health)?;
@@ -312,6 +336,11 @@ impl Plugin for Nightfall {
         match topic.as_str() {
             peril::TOPIC => self.peril.hear(&payload),
             peril::RED_ASK => self.tell_others(true),
+            peril::RED_CAME => {
+                if let Some(e) = payload.parse().ok().and_then(server::get_entity) {
+                    self.came(&e);
+                }
+            }
             "testbench:tests?" => LOOK_TESTS.iter().for_each(|t| say("testbench:test", t)),
             _ => {}
         }
@@ -320,16 +349,8 @@ impl Plugin for Nightfall {
     // ---------- under a red moon ----------
 
     fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
-        if !self.red || entity.location.dimension != Dimension::Overworld || self.cfg.red.strength == 0.0 {
-            return Outcome::Allow;
-        }
-        let Some((_, speed)) = STRONGER.iter().find(|s| entity.kind.strip_prefix("minecraft:") == Some(s.0)) else { return Outcome::Allow };
-        if !matches!(server::spawn_reason(entity.id).as_deref(), Some("natural" | "reinforcement" | "jockey" | "patrol")) {
-            return Outcome::Allow;
-        }
-        let by = self.cfg.red.strength * self.peril_at(&entity.location).min(1.5);
-        if let Err(e) = self.strengthen(&entity, *speed, by) {
-            warn!("a {} stays as it is: {e}", entity.kind);
+        if self.red && matches!(server::spawn_reason(entity.id).as_deref(), Some("natural" | "reinforcement" | "jockey" | "patrol")) {
+            self.came(&entity);
         }
         Outcome::Allow
     }

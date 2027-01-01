@@ -80,7 +80,7 @@ def hold(op, item):
 def altar(op, name):
     """An altar before the player. Gives the place of its lodestone."""
     r = " ".join(op.run(f"emberdeep altar {name}", 0.3))
-    m = re.search(r"stands at (-?\d+) (-?\d+) (-?\d+)", r)
+    m = re.search(r" at (-?\d+),? (-?\d+),? (-?\d+)", r)
     return tuple(map(int, m.groups())) if m else print(r)
 
 
@@ -148,7 +148,7 @@ def altars(op):
     op.pump(0.6)
     expect("pale_sigil" not in data(op, "@s", "Inventory"), "the altar takes the sigil")
     op.pump(3.2)
-    expect(health_of(op, "evoker") and raw(op, "The ice is listening"), "the boss comes and says its line")
+    expect(health_of(op, "evoker") and (raw(op, "The ice is listening") or raw(op, "Pale Abbot")), "the boss comes and says its line")
     op.run("gamemode spectator @s", 0.1)
     op.pump(24)
     here = op.run("execute if entity @e[type=evoker]", 0.3)
@@ -222,7 +222,7 @@ def bosses(op):
         op.run("attribute @s minecraft:max_health base set 20", 0.1)
     op.seen.clear()
     op.run("emberdeep journal", 0.6)
-    expect(raw(op, "Beaten: 1") and raw(op, "Places found"), "the journal counts them")
+    expect(raw(op, "Defeated: 1") and raw(op, "Biomes discovered"), "the journal counts them")
 
 
 def gear(op):

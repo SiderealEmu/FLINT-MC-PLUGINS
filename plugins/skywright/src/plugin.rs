@@ -607,6 +607,8 @@ pub struct Skywright {
     /// Where the server put a ship's entities away before she could be taken out of the
     /// world: they come back there with their chunk, and belong to no ship any more.
     lost: Vec<Location>,
+    /// The wind of the plugin Tempest, if it is there.
+    winds: winds::Winds,
     tick: u64,
 }
 
@@ -1069,6 +1071,9 @@ impl Skywright {
         let was = ship.motion;
         let mut m = was;
         let mut used = flight::steer(&ship.rig, &mut m, helm, hot, drives);
+        if helm.throttle != 0.0 && ship.dimension == Dimension::Overworld && let Some(wind) = self.winds.at(was.pos[0], was.pos[2], self.tick) {
+            flight::blow(&ship.rig, &mut m, helm, drives, wind);
+        }
         let on_wheels = ship.rig.wheels > 0.0 && (ship.landed || ship.step.is_some());
         if (ship.landed || ship.step.is_some()) && (helm.climb <= 0.0 || m.vel[1] <= 0.0) {
             // On the ground with nobody asking to climb: the fires are banked.
@@ -1836,6 +1841,7 @@ impl Plugin for Skywright {
             .register()?;
         // Of all the changes of blocks only these parts' matter.
         // (Asked about before they happen, which is rare enough: the world does not change them by itself.)
+        server::publish(winds::ASK, "");
         server::hear_changes(&[ChangeRule::before(store::KEPT).with_turns(), ChangeRule::after(store::KEPT).with_turns()])?;
         server::follow_blocks(&store::KEPT, false)?;
         server::schedule(1, 1);
@@ -1916,6 +1922,11 @@ impl Plugin for Skywright {
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         match topic.as_str() {
             "create:speed" => self.shaft_turns(&payload),
+            winds::TOPIC if from == "tempest" => {
+                if let Err(e) = self.winds.hear(&payload, self.tick) {
+                    warn!("{topic}: {e}");
+                }
+            }
             "testbench:tests?" => server::publish("testbench:test", LOOK),
             "skywright:cast_off" => match course::order(&payload) {
                 Some(o) => {

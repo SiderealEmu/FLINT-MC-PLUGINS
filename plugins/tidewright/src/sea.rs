@@ -364,6 +364,9 @@ pub fn strain(hull: &Hull, up: f64) -> (usize, Option<Cell>, f64) {
     (n, worst, f64::min(leak, 0.6))
 }
 
+/// The pull of sails in a dead calm.
+const CALM: f64 = 0.35;
+
 /// How deep her weakest block lets her go, and which kind that is.
 pub fn depth_limit(hull: &Hull) -> Option<(f64, String)> {
     let weak = hull.skin.iter().map(|c| &hull.blocks[c]).filter(|s| blocks::is_tight(s) && !blocks::is_canvas(s));
@@ -378,6 +381,17 @@ pub fn wind(time: f64, rain: bool) -> [f64; 2] {
     [angle.sin() * hard, -angle.cos() * hard]
 }
 
+/// What sails get from the wind of the plugin Tempest, whose strength goes from 0 over 0.3 on a usual day to 1. A breath
+/// of air is always left, or a ship without oars would lie becalmed for good.
+pub fn breeze(wind: [f64; 2]) -> [f64; 2] {
+    let strong = wind[0].hypot(wind[1]);
+    if strong < 1e-6 {
+        return [0.0, -CALM];
+    }
+    let hard = if strong < 0.3 { CALM + (1.0 - CALM) * strong / 0.3 } else { 1.0 + (strong.min(1.0) - 0.3) / 0.7 * 0.8 };
+    wind.map(|v| v / strong * hard)
+}
+
 /// Eight points of the compass, for a way that is not nothing.
 pub fn compass(v: [f64; 2]) -> &'static str {
     const POINTS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -389,6 +403,14 @@ pub fn compass(v: [f64; 2]) -> &'static str {
 mod tests {
     use super::*;
     use crate::hull::tests::shell;
+
+    #[test]
+    fn sails_pull_as_hard_as_the_wind_blows() {
+        let hard = |s: f64| breeze([0.6 * s, -0.8 * s]);
+        let long = |v: [f64; 2]| v[0].hypot(v[1]);
+        assert!([(0.0, 0.35), (0.15, 0.675), (0.3, 1.0), (1.0, 1.8), (3.0, 1.8)].iter().all(|(s, l)| (long(hard(*s)) - l).abs() < 1e-9));
+        assert_eq!(compass(hard(0.5)), compass([0.6, -0.8]));
+    }
 
     fn sub(of: &str, tanks: i32) -> Hull {
         let mut b = shell([-2, 0, -4], [2, 4, 4], of);

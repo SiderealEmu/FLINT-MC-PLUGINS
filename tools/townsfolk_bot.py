@@ -156,7 +156,7 @@ def journal(op):
     expect(raw(op, "Sunmarket"), "/townsfolk shows the kinds")
     op.close()
     said = " ".join(op.run("townsfolk locate oakstead", 5))
-    expect("Looking" in said, "and locate answers")
+    expect("Searching" in said, "and locate answers")
 
 
 def main():

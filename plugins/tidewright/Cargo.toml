@@ -1,6 +1,6 @@
 [package]
 name = "tidewright"
-version = "0.1.17"
+version = "0.1.18"
 edition = "2024"
 description = "Tidewright: build boats and submarines out of blocks and drive them with Create's power"
 authors = ["Flint MC plugins"]
@@ -17,3 +17,4 @@ feats = { package = "feats-now", path = "../../shared/now/feats" }
 dims = { package = "dims-now", path = "../../shared/now/dims" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 panels = { path = "../../shared/panels" }
+winds = { path = "../../shared/winds" }

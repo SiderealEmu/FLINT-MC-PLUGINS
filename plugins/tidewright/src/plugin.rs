@@ -116,6 +116,8 @@ pub struct Tidewright {
     /// may turn up.
     returning: Vec<(i32, String, [f64; 3], u64)>,
     contacts: HashMap<i32, usize>,
+    /// The wind of the plugin Tempest, if it is there.
+    winds: winds::Winds,
     tick: u64,
 }
 
@@ -230,7 +232,7 @@ impl Tidewright {
         }
         let uuid = server::get_player(who).map(|p| p.uuid).unwrap_or_default();
         if found.iter().any(|(c, _)| !claims::player(&uuid, helm.offset(c[0], c[1], c[2]))) {
-            return Err("Part of her is on somebody else's land. Whose it is must let you build there.".into());
+            return Err("Part of this ship is on someone else's claimed land. You need build permission from the owner.".into());
         }
         let left = hull::left_behind(&found, |c| server::get_block(helm.offset(c[0], c[1], c[2])));
         let mid: Cell = std::array::from_fn(|i| {
@@ -538,8 +540,8 @@ impl Tidewright {
         if !self.ships.iter().any(|s| s.awake) {
             return;
         }
-        // (Only canvas feels it.)
-        let wind = if self.ships.iter().any(|s| s.awake && !s.rig.canvas.is_empty()) {
+        // (Only canvas feels it. Tempest's wind is another one at each place.)
+        let own = if self.ships.iter().any(|s| s.awake && !s.rig.canvas.is_empty()) {
             sea::wind(server::game_time() as f64, server::get_weather() != Weather::Clear)
         } else {
             [0.0; 2]
@@ -548,7 +550,11 @@ impl Tidewright {
         let hulls: Vec<Obstacle> = if self.ships.iter().filter(|s| s.awake).count() > 1 { self.ships.iter().map(Ship::obstacle).collect() } else { Vec::new() };
         let mut gone = Vec::new();
         for (i, s) in self.ships.iter_mut().enumerate().filter(|(_, s)| s.awake && !s.docking) {
-            let blows = if s.dimension == Dimension::Overworld { wind } else { [0.0; 2] };
+            let blows = match s.dimension {
+                Dimension::Overworld if s.rig.canvas.is_empty() => [0.0; 2],
+                Dimension::Overworld => self.winds.at(s.m.pos[0], s.m.pos[2], self.tick).map_or(own, sea::breeze),
+                _ => [0.0; 2],
+            };
             if !s.sail(self.tick, &players, &mut self.known, &hulls, blows) {
                 gone.push(i);
                 continue;
@@ -831,6 +837,7 @@ impl Plugin for Tidewright {
             server::hear_on(event, &[blocks::HELM])?;
         }
         server::schedule(1, 1);
+        server::publish(winds::ASK, "");
         info!("Tidewright is ready");
         Ok(Tidewright::default())
     }
@@ -855,6 +862,11 @@ impl Plugin for Tidewright {
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         if from == "create" {
             self.answer(&topic, &payload);
+        }
+        if from == "tempest" && topic == winds::TOPIC {
+            if let Err(e) = self.winds.hear(&payload, self.tick) {
+                warn!("{topic}: {e}");
+            }
         }
         if from == "groundswell" && topic == "groundswell:lift" {
             let mut words = payload.split(' ');
