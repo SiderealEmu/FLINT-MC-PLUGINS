@@ -358,7 +358,7 @@ def bows(p):
 def famous(p):
     """What some of the famous ones do besides."""
     text = " ".join(p.run("armsmaster give nonsense"))
-    p.expect("no such weapon" in text, f"a weapon nobody knows ({text})")
+    p.expect("Unknown weapon" in text, f"a weapon nobody knows ({text})")
     for perk, effect in (("Fire", "Fire"), ("Venom", "poison"), ("Frost", "slowness")):
         m = re.search(r'"(\w+)" "(%s)" "[^"]+", Perk::%s\b' % ("|".join(KINDS), perk), ARMS)
         p.clear()
