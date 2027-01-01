@@ -84,9 +84,13 @@ class Angler:
             bar, (op, j) = d[:16], rvi(d, 16)
             if op == 0:
                 title, j = text(d, j)
-                self.bar[bar] = [bare(title), struct.unpack(">f", d[j:j + 4])[0]]
+                # (Skills shows one of its own after a catch.)
+                if not re.match(r"[A-Z]\w+ \d+", bare(title)):
+                    self.bar[bar] = [bare(title), struct.unpack(">f", d[j:j + 4])[0]]
             elif op == 1:
                 self.bar.pop(bar, None)
+            elif bar not in self.bar:
+                pass
             elif op == 2:
                 self.bar[bar][1] = struct.unpack(">f", d[j:j + 4])[0]
             elif op == 3:
@@ -160,6 +164,7 @@ def bites(a):
         a.pump(0.4)
         if a.bar:
             secs, words, said = a.fight()
+            a.pump(0.5)  # The rod stays still for a moment after a fight.
             kinds.append(("fought", said[-1:] or ["nothing"], round(secs)))
         else:
             a.pump(0.6)
@@ -210,7 +215,8 @@ def fights(a):
     print(round(secs), words, said[-1:])
     expect(any("The Duke" in s and "Trophy" in s for s in said), f"a legend is landed in {secs:.0f} s")
     a.pump(1.5)
-    expect("Trophy The Duke" in a.cmd("data get entity AnglerOp Inventory"), "a trophy has its name")
+    has = a.cmd("data get entity AnglerOp Inventory")
+    expect("Trophy The Duke" in has, f"a trophy has its name ({has[-400:]})")
 
 
 def log(a):

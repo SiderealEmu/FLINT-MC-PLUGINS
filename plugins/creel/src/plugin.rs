@@ -21,6 +21,9 @@ const ROD: &str = "minecraft:fishing_rod";
 /// The two bars of a fight.
 const BARS: [&str; 2] = ["creel_line", "creel_fish"];
 
+/// How long the rod stays still after a fight, in ticks.
+const STILL: u64 = 12;
+
 /// Tells the others (Whatsit) whose screen is needed for a fight now.
 fn fighting(player: i32, on: bool) {
     server::publish("creel:fight", &format!("{player} {}", if on { "on" } else { "off" }));
@@ -79,6 +82,8 @@ pub struct Creel {
     records: Records,
     /// By the player's id.
     lines: HashMap<i32, Line>,
+    /// Until when the rod stays still after a fight: whoever still clicks doesn't mean to cast.
+    still: HashMap<i32, u64>,
     task: Option<u32>,
     panels: Panels,
     /// What each card and button on a player's screen does, and which page it is.
@@ -150,6 +155,7 @@ impl Plugin for Creel {
             logs: HashMap::new(),
             records: storage::get("records").map_or_else(Records::default, |r| Records::read(&r)),
             lines: HashMap::new(),
+            still: HashMap::new(),
             task: None,
             panels: Panels::default(),
             open: HashMap::new(),
@@ -166,6 +172,7 @@ impl Plugin for Creel {
 
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.let_go(player.id);
+        self.still.remove(&player.id);
         self.logs.remove(&player.uuid);
         self.panels.forget(player.id);
         self.open.remove(&player.id);
@@ -205,6 +212,12 @@ impl Plugin for Creel {
             return self.uses(&player, &item.id);
         }
         let now = server::current_tick();
+        if let Some(until) = self.still.get(&player.id) {
+            if now < *until {
+                return Outcome::Cancel;
+            }
+            self.still.remove(&player.id);
+        }
         let Some(line) = self.lines.get_mut(&player.id).filter(|l| l.hand == hand) else { return Outcome::Allow };
         if let Some(b) = &mut line.battle {
             if player.sneaking {
@@ -626,6 +639,7 @@ impl Creel {
         let (bobber, hand_) = (line.bobber, line.hand);
         let Some(b) = line.battle.take() else { return };
         fighting(p.id, false);
+        self.still.insert(p.id, server::current_tick() + STILL);
         if let Some(m) = b.mob {
             server::remove_entity(m);
         }
@@ -665,11 +679,12 @@ impl Creel {
         self.tell_others(p, &at, b.fish, b.cm, true);
     }
 
-    /// An item flies from the water to who caught it, as in the game.
+    /// An item flies from the water to who caught it. (The game's own throw falls short from as near
+    /// as a fight ends.)
     fn throws(&self, p: &Player, from: &Location, s: ItemStack) {
-        let (dx, dy, dz) = (p.location.x - from.x, p.location.y - from.y, p.location.z - from.z);
+        let v = throw(p.location.x - from.x, p.location.y + 0.5 - from.y, p.location.z - from.z);
         match server::drop_item(&s, *from) {
-            Ok(i) => server::set_velocity(i, Vec3::new(dx * 0.1, dy * 0.1 + (dx * dx + dy * dy + dz * dz).sqrt().sqrt() * 0.08, dz * 0.1)),
+            Ok(i) => server::set_velocity(i, v),
             Err(e) => warn!("{} has no place in the world: {e}", s.id),
         }
     }
@@ -825,6 +840,20 @@ impl Creel {
     }
 }
 
+/// How fast an item has to start to be that far away after `FLIGHT` ticks: it falls by 0.04 more each
+/// tick, and keeps 0.98 of its speed.
+fn throw(dx: f64, dy: f64, dz: f64) -> Vec3 {
+    const FLIGHT: i32 = 14;
+    let way = (1.0 - 0.98f64.powi(FLIGHT)) / 0.02;
+    let (mut speed, mut fallen) = (0.0, 0.0);
+    for _ in 0..FLIGHT {
+        speed -= 0.04;
+        fallen -= speed;
+        speed *= 0.98;
+    }
+    Vec3::new(dx / way, (dy + fallen) / way, dz / way)
+}
+
 /// The fish one sees under the hook.
 fn body(f: &Fish, cm: u16, at: &Location) -> (Option<i32>, f64) {
     // How long and how high the game's own are, in centimetres and blocks.
@@ -877,6 +906,20 @@ mod tests {
     #[test]
     fn angles_turn_round() {
         assert_eq!((turned(190.0), turned(-190.0), turned(10.0)), (-170.0, 170.0, 10.0));
+    }
+
+    #[test]
+    fn a_catch_reaches_the_hands() {
+        for to in [(2.8, 0.6, 0.0), (-1.0, 5.0, 12.0)] {
+            let v = throw(to.0, to.1, to.2);
+            let (mut vx, mut vy, mut x, mut y) = (v.x, v.y, 0.0, 0.0);
+            for _ in 0..14 {
+                vy -= 0.04;
+                (x, y) = (x + vx, y + vy);
+                (vx, vy) = (vx * 0.98, vy * 0.98);
+            }
+            assert!((x - to.0).abs() < 0.01 && (y - to.1).abs() < 0.01, "{x} {y}");
+        }
     }
 
     #[test]
