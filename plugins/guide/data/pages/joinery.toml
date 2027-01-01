@@ -1,0 +1,23 @@
+name = "Joinery"
+summary = "Chairs, tables, sofas, shelves, cabinets and lamps to craft"
+about = """
+Real furniture for your house, in every wood and every color. Tables and sofas that stand side by side become one piece, and tables and shelves show what you put on them.
+"""
+adds = [
+  "Chairs and stools in twelve woods, and sofas in sixteen colors, all to sit on",
+  "Tables that grow into one long table, with legs at the corners only",
+  "Put food, a book or anything else on a table, for everyone to see",
+  "Display shelves with room for four things",
+  "Tall cabinets that hold as much as two chests",
+  "Table, floor, hanging and wall lamps, switched by a click or by redstone",
+]
+start = """
+Craft a chair from planks and sticks: planks in the left column, a seat of three planks, two sticks below.
+Sit: interact with a chair, stool or sofa. Sneak to stand up.
+Table: interact with its top while you hold something that is not a block. An empty hand takes it back.
+Shelf: interact with the place where you want the thing to stand.
+Sofa: interact with a dye to change its color.
+Lamp: interact with it to switch it off and on.
+Every recipe is in the recipe book and the Compendium.
+"""
+owner = "Putting things on tables and the joining of tables and sofas can be switched off in plugins/joinery/config.toml."

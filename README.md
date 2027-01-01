@@ -39,6 +39,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`homegrown`](plugins/homegrown) | Farming with more to it: 15 new crops and 18 dishes, crops that grow in their season only, soil that tires, greenhouses, sprinklers, and an almanac that says why something does not grow | 2 |
 | [`homestead`](plugins/homestead) | Land of your own: click two corners with a golden shovel, and nobody else changes anything there, opens your chests or harms your animals unless you let them | 1 |
 | [`horizons`](plugins/horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet | 9 |
+| [`joinery`](plugins/joinery) | Furniture to craft: chairs, stools, tables and sofas that join up, shelves and tables that show what you put on them, cabinets, and lamps to click on and off | 2 |
 | [`landmarks`](plugins/landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 2 |
 | [`lastlight`](plugins/lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 3 |
 | [`maps`](plugins/maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 7 |
