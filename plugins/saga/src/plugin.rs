@@ -1232,6 +1232,8 @@ impl Saga {
                 }
             }
             Some(Stands::House(name)) => self.finished(&name),
+            // Whoever stood on ground that is gone is put down again.
+            Some(Stands::Land) => self.unshow(),
             Some(Stands::Plot | Stands::Site) | None => {}
         }
     }
@@ -1789,6 +1791,10 @@ impl Saga {
                 self.raise_stone();
                 Ok("§aMoved the Hearth to your location. Houses will generate nearby.".into())
             }
+            Some("hearth") if word(1) == Some("level") => {
+                self.village.level()?;
+                Ok("§aThe land round the Hearth is being leveled and its paths laid anew. This takes under a minute; nothing players built or changed is touched.".into())
+            }
             Some("hearth") => match self.village.plaza() {
                 Some(b) => Ok(format!("§7The Hearth is at {} {} {}. Use /saga hearth here to move it (the old one remains).", b.x, b.y, b.z)),
                 None => Ok("§7The Hearth hasn't been built yet.".into()),
@@ -1883,7 +1889,7 @@ impl Saga {
                 Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len(), "peril": peril }).to_string())
             }
             Some("works") => Ok(serde_json::Value::Array(self.village.report()).to_string()),
-            _ => Err("§7Usage: /saga [journal|lantern|begin|hearth [here]|where <place>|goto <quest> [player]|step [player]|skip [player]|talk <npc>|reset [player]|status [player]|done [player]|shows|works|check|reload]".into()),
+            _ => Err("§7Usage: /saga [journal|lantern|begin|hearth [here|level]|where <place>|goto <quest> [player]|step [player]|skip [player]|talk <npc>|reset [player]|status [player]|done [player]|shows|works|check|reload]".into()),
         }
     }
 }
@@ -2162,7 +2168,7 @@ impl Plugin for Saga {
             (2, Some("goto")) if admin => self.story.quests.iter().map(|q| q.id.clone()).collect(),
             (2, Some("talk")) if admin => self.story.people.iter().map(|p| p.id.clone()).collect(),
             (2, Some("where")) if admin => self.story.sites.iter().map(|s| s.id.clone()).chain(self.places.known.keys().cloned()).collect(),
-            (2, Some("hearth")) if admin => vec!["here".into()],
+            (2, Some("hearth")) if admin => vec!["here".into(), "level".into()],
             _ if admin => server::online_players().into_iter().map(|p| p.name).collect(),
             _ => Vec::new(),
         };

@@ -335,6 +335,8 @@ impl Works {
         if over {
             self.sites.remove(h.name);
             clear_props(b, w);
+            let (from, to) = b.bounds();
+            land::whiten(d, (from.x, from.z), (to.x, to.z), &|_, _| true);
             // What the signs say, what the chests hold, and whatever was knocked off.
             if let Err(e) = b.place() {
                 flint_plugin::log(flint_plugin::LogLevel::Warn, &format!("{} is not quite finished: {e}", h.name));

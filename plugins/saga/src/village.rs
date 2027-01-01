@@ -5,6 +5,7 @@
 use crate::config::Config;
 use crate::content;
 use crate::land::{self, Built, Ground, Survey, Watch};
+use crate::shape::{self, Plan, Shape};
 use crate::story::Story;
 use crate::taken::{self, Land, Taken};
 use crate::works::{self, HOUSES, House, Toil, Work, Works, house};
@@ -25,14 +26,23 @@ pub struct Kept {
     pub sites: BTreeMap<String, Built>,
     /// Those of the houses that are not finished.
     pub works: BTreeMap<String, Work>,
+    /// The blocks of the bridges on the paths.
+    pub bridges: Vec<[i32; 3]>,
+    /// The land of the village still has to be shaped. (Not said of a village from before.)
+    pub rough: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Job {
     /// Looks at one place after the other for the village.
     Look { spots: Vec<(i32, i32)>, next: usize, best: Option<(i32, i32, i32, f64)> },
-    /// Fells the trees round the fire, from this column on.
-    Clear(usize),
+    /// Shapes the land, for what is there and for all houses to come, or only for this one. Whether
+    /// the owner asked for it, in a village that stands already.
+    Shape(Option<Built>, bool),
+    /// Stakes the plot of a house, or puts the house there, and lays the path to it.
+    Plot(Built, bool),
+    /// Lays the path to a house again.
+    Way(String),
     /// Puts something up, one step after the other.
     Raise(Raised, Built, u8),
     /// A house, how many of its plots were taken, and whether it is put there finished: for a
@@ -69,6 +79,7 @@ pub struct Village {
     /// Whether the land for the first job is there, and what is known of it.
     ready: bool,
     land: Survey,
+    shape: Shape,
     /// What is still to be laid of the building that goes up.
     laying: Option<VecDeque<(BlockPos, String)>>,
 }
@@ -88,7 +99,7 @@ const SITES: usize = 96;
 const NEVER: f64 = 1000.0;
 
 /// How far from the fire no tree is left standing.
-const CLEAR: i32 = 34;
+const CLEAR: f64 = 34.0;
 
 /// The try that goes back to the best place there was.
 const LAST: usize = usize::MAX;
@@ -99,14 +110,19 @@ pub enum Stands {
     House(String),
     /// Its stakes are in the ground.
     Plot,
+    /// The land the owner wanted shaped is done; and its people have to be put down again.
+    Land,
     Site,
 }
 
 impl Village {
     pub fn load() -> Village {
         let kept = storage::get("village").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
+        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), shape: Shape::default(), laying: None };
         v.doubted = v.plaza().is_some();
+        if v.kept.rough {
+            v.jobs.push_back(Job::Shape(None, false));
+        }
         // A village from before this was written down: all land there is now counts as old.
         if let Some((x, z)) = v.plaza().map(|p| (p.x, p.z)).filter(|_| !v.taken.known)
             && let Err(e) = v.taken.remember(x, z, &taken::there(&[(x, z)]), false)
@@ -154,6 +170,9 @@ impl Village {
 
     /// Whether a block belongs to the village's own buildings.
     pub fn owns(&self, at: &BlockPos) -> bool {
+        if at.dimension == Dimension::Overworld && self.kept.bridges.contains(&[at.x, at.y, at.z]) {
+            return true;
+        }
         // (Of a building site also what lies before it.)
         self.kept.houses.iter().any(|(n, b)| b.holds(at, if self.kept.works.contains_key(n) { 4 } else { 0 })) || self.kept.sites.values().any(|b| b.holds(at, 0))
     }
@@ -279,6 +298,7 @@ impl Village {
         self.ready = false;
         self.laying = None;
         self.land.clear();
+        self.shape = Shape::default();
     }
 
     fn drop_jobs(&mut self) {
@@ -299,9 +319,46 @@ impl Village {
         log(LogLevel::Info, &format!("the Hearth stands at {x} {y} {z}"));
         self.kept.houses.insert("plaza".into(), b);
         storage::set("seed", server::get_server_info().seed.to_string())?;
+        self.kept.rough = true;
         self.save();
-        self.jobs.push_front(Job::Clear(0));
+        self.jobs.push_front(Job::Shape(None, false));
         Ok(())
+    }
+
+    /// Has the land of a village that stands already shaped, and its paths laid anew.
+    pub fn level(&mut self) -> Result<(), String> {
+        if self.plaza().is_none() || self.doubted {
+            return Err("The Hearth hasn't been built yet.".into());
+        }
+        if self.jobs.iter().any(|j| matches!(j, Job::Shape(None, _) | Job::Way(_))) {
+            return Err("The land is already being shaped.".into());
+        }
+        self.jobs.push_back(Job::Shape(None, true));
+        Ok(())
+    }
+
+    /// Lays the path to a house.
+    fn lay_path(&mut self, b: &Built) {
+        let Some((from, to)) = self.plaza().and_then(|p| shape::way(p, b)) else { return };
+        let laid = land::path(&from, &to, &|x, z| self.free(x, z, 1) && !self.ours(x, z, 0));
+        self.kept.bridges.extend(laid);
+    }
+
+    /// Everything that is known of the village for shaping its land. `only`: for one house to come.
+    fn shape_on(&mut self, only: Option<&Built>, again: bool, watch: &Watch) -> bool {
+        let Some(home) = self.plaza().cloned() else { return true };
+        let (sites, stand): (Vec<_>, Vec<_>) = self.kept.houses.iter().filter(|h| h.0 != "plaza").partition(|h| self.kept.works.contains_key(h.0));
+        let all = |v: Vec<(&String, &Built)>| v.into_iter().map(|h| h.1.clone()).collect::<Vec<Built>>();
+        let (sites, stand) = (all(sites), all(stand));
+        let come = match only {
+            Some(b) => vec![vec![b.clone()]],
+            None => HOUSES.iter().filter(|h| !self.kept.houses.contains_key(h.name) && !self.homeless.contains(h.name)).map(|h| (0..LOOKS).filter_map(|t| self.plot(h.name, t)).map(|(x, z, turn)| Built::new(h.name, Dimension::Overworld.block(x, home.y, z), turn)).collect()).collect(),
+        };
+        let taken = &self.taken;
+        // What lies in the village's way belongs to somebody, or was there before.
+        let free = |x: i32, z: i32| taken.free(x, z, 0) && !taken.touched(x, z, 2);
+        let plan = Plan { home: &home, stand, sites, come, fell: if only.is_some() { 0.0 } else { CLEAR }, again, free: &free };
+        self.shape.work(&plan, watch)
     }
 
     /// Has the plot of a house staked out, if it is not there yet. `whole`: the house itself.
@@ -434,10 +491,7 @@ impl Village {
 
     /// Whether one of our own buildings is there.
     fn ours(&self, x: i32, z: i32, half: i32) -> bool {
-        self.kept.houses.values().chain(self.kept.sites.values()).any(|b| {
-            let (from, to) = b.bounds();
-            from.x - half <= x && x <= to.x + half && from.z - half <= z && z <= to.z + half
-        })
+        self.kept.houses.values().chain(self.kept.sites.values()).any(|b| b.reaches(x, z, half))
     }
 
     /// The next plot from this try on that is free.
@@ -497,9 +551,14 @@ impl Village {
                 let &(x, z) = spots.get(*next).or(spots.last())?;
                 (x, z, HALF)
             }
-            Job::Clear(_) => {
+            Job::Shape(..) => {
                 let p = self.plaza()?;
-                (p.x, p.z, CLEAR)
+                (p.x, p.z, shape::REACH)
+            }
+            Job::Plot(b, _) => (b.x, b.z, 24),
+            Job::Way(_) => {
+                let p = self.plaza()?;
+                (p.x, p.z, HALF)
             }
             Job::Raise(_, b, _) => (b.x, b.z, 24),
             Job::House(name, tries, _) => {
@@ -539,14 +598,14 @@ impl Village {
             Job::Look { next, spots, .. } => *next >= spots.len() || self.land.read(over, look(HALF - 2, 4, HALF - 4), &watch),
             Job::House(..) => self.land.read(over, look(10, 1, 7), &watch),
             Job::Site { id, .. } => self.land.read(over, look(story.site(id).map_or(16, |s| half_of(&s.build)), 1, 8), &watch),
-            Job::Clear(_) | Job::Raise(..) => true,
+            Job::Shape(..) | Job::Plot(..) | Job::Way(_) | Job::Raise(..) => true,
         };
         if !known {
             return None;
         }
         let out = self.finish(story, job, x, z, &watch);
         // The same land goes on being needed.
-        if !matches!(self.jobs.front(), Some(Job::Clear(_) | Job::Raise(..))) {
+        if !matches!(self.jobs.front(), Some(Job::Shape(..) | Job::Plot(..) | Job::Way(_) | Job::Raise(..))) {
             self.let_go();
         }
         out
@@ -600,6 +659,10 @@ impl Village {
                     }
                 }
                 self.laying = None;
+                if step + 1 == Built::STEPS && what != Raised::Hearth {
+                    let (from, to) = b.bounds();
+                    land::whiten(over, (from.x, from.z), (to.x, to.z), &|_, _| true);
+                }
                 if let Err(e) = b.build_step(step) {
                     log(LogLevel::Warn, &format!("{} cannot be built: {e}", b.plan));
                     if what == Raised::Hearth {
@@ -628,11 +691,50 @@ impl Village {
                 self.save();
                 Some(stands)
             }
-            Job::Clear(from) => {
-                if let Some(next) = land::clearing(over, x, z, CLEAR as f64, CLEAR as f64 - 5.0, from, &|x, z| self.taken.free(x, z, 0), watch) {
-                    self.jobs.push_front(Job::Clear(next));
+            Job::Shape(only, again) => {
+                if !self.shape_on(only.as_ref(), again, watch) {
+                    self.jobs.push_front(Job::Shape(only, again));
+                    return None;
+                }
+                let changed = std::mem::take(&mut self.shape).changed;
+                if only.is_some() {
+                    return None;
+                }
+                log(LogLevel::Info, &format!("the land round the Hearth is shaped: {changed} blocks"));
+                self.kept.rough = false;
+                if again {
+                    self.kept.bridges.clear();
+                    let all: Vec<String> = self.kept.houses.keys().filter(|n| *n != "plaza").cloned().collect();
+                    all.into_iter().for_each(|n| self.jobs.push_front(Job::Way(n)));
+                }
+                self.save();
+                again.then_some(Stands::Land)
+            }
+            Job::Way(name) => {
+                if let Some(b) = self.kept.houses.get(&name).cloned() {
+                    self.lay_path(&b);
+                    self.save();
                 }
                 None
+            }
+            Job::Plot(b, whole) => {
+                // (Somebody may have come by while the land was shaped.)
+                if !self.free(b.x, b.z, 14) {
+                    self.jobs.push_front(Job::House(b.plan.clone(), 0, whole));
+                    return None;
+                }
+                let name = b.plan.clone();
+                if whole {
+                    self.lay_path(&b);
+                    self.jobs.push_front(Job::Raise(Raised::House(name), b, 0));
+                    return None;
+                }
+                let w = self.works.stake(house(&name)?, &b);
+                self.kept.works.insert(name.clone(), w);
+                self.lay_path(&b);
+                self.kept.houses.insert(name, b);
+                self.save();
+                Some(Stands::Plot)
             }
             Job::House(name, tries, whole) => {
                 let (_, _, turn) = self.plot(&name, tries)?;
@@ -652,25 +754,14 @@ impl Village {
                     self.jobs.push_front(Job::House(name, next, whole));
                     return None;
                 }
-                let b = Built::new(&name, over.block(x, y.clamp(home.y - 9, home.y + 9), z), turn);
-                if !whole {
-                    let w = self.works.stake(house(&name)?, &b);
-                    self.kept.works.insert(name.clone(), w);
-                }
-                // From the edge of the plaza to the door.
-                if let Some(door) = b.spot("guest") {
-                    let m = home.middle();
-                    let far = land::flat(&m, &door).max(1.0);
-                    let edge = |r: f64, l: &Location| m.offset((l.x - m.x) / far * r, 0.0, (l.z - m.z) / far * r);
-                    land::path(&edge(8.6, &door), &edge((far - 5.0).max(9.0), &door), &|x, z| if self.taken.chosen { !self.taken.touched(x, z, 1) } else { self.taken.free(x, z, 1) });
-                }
-                if whole {
-                    self.jobs.push_front(Job::Raise(Raised::House(name), b, 0));
-                    return None;
-                }
-                self.kept.houses.insert(name, b);
-                self.save();
-                Some(Stands::Plot)
+                let up = shape::climb(land::flat(&home.middle(), &over.at(x as f64 + 0.5, 0.0, z as f64 + 0.5)));
+                let b = Built::new(&name, over.block(x, y.clamp(home.y - up, home.y + up), z), turn);
+                let others: Vec<Built> = self.kept.houses.iter().filter(|h| h.0 != "plaza").map(|h| h.1.clone()).collect();
+                let b = Built { y: shape::beside(&b, &others), ..b };
+                // The ground is made ready for it first, as far as it is not yet.
+                self.jobs.push_front(Job::Plot(b.clone(), whole));
+                self.jobs.push_front(Job::Shape(Some(b), false));
+                None
             }
             Job::Site { id, tries, mut best } => {
                 let s = story.site(&id)?;
@@ -720,7 +811,7 @@ mod tests {
 
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
+        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), shape: Shape::default(), laying: None };
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES

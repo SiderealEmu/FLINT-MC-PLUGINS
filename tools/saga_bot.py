@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm), snow. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm), snow, level. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -1070,7 +1070,33 @@ def snow(p):
         expect(lies(x + 5, z + 4) and lies(x - 1, z + 6), f"{when}: the rest of it stays")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm, "snow": snow}
+def level(p):
+    """The owner has the land of the village shaped: what a player put there stays, and the plaza."""
+    x, y, z = p.hearth()
+    p.run("gamemode creative")
+    p.run("item replace entity SagaOp weapon.mainhand with minecraft:cobblestone 64")
+    p.tp(x + 14.5, y + 30, z - 13.5, 2.0)
+    # A heap in the way of everything, on a pillar that nothing natural has.
+    top = y + 9
+    p.run(f"fill {x + 14} {y - 3} {z - 14} {x + 14} {top} {z - 14} minecraft:dirt", 0.3)
+    p.tp(x + 15.5, top + 1, z - 13.5, 0.8)
+    p.op.use_on(x + 14, top, z - 14)
+    p.op.pump(0.6)
+    there = lambda dy, what: "passed" in p.run(f"execute if block {x + 14} {top + dy} {z - 14} {what}", 0.3).lower()
+    expect(there(1, "minecraft:cobblestone"), "a player builds near the fire")
+    said = p.run("saga hearth level", 0.5)
+    expect("leveled" in said, f"the owner has the land shaped ({said[:80]!r})")
+    for _ in range(60):
+        p.op.pump(1.0)
+        said = p.run("saga hearth level", 0.3)
+        if "already" not in said:
+            break
+    expect("leveled" in said, f"it is done after a while ({said[:80]!r})")
+    expect(there(1, "minecraft:cobblestone") and there(0, "minecraft:dirt") and there(-4, "minecraft:dirt"), "what the player built stands as it was")
+    expect("passed" in p.run(f"execute if block {x} {y + 1} {z} minecraft:campfire", 0.3).lower(), "and so does the fire")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm, "snow": snow, "level": level}
 
 
 def main():
