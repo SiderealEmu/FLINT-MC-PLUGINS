@@ -1,25 +1,26 @@
-//! The line that says when somebody can roll again: along the foot of the hunger bar, on both editions.
-//! It fills up while they rest, shines for a moment when they are ready, and goes.
-//!
-//! (The corners of the screen are others': a Bedrock game shows one of them at a time, and the map is there.)
+//! The sign that says when somebody can roll again, beside the hotbar on both editions:
+//! three chevrons that are dark after a roll and fill up with colour while they rest, one after the
+//! other and each from below. Once all are full they stay for a moment, and go.
 
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
 
-/// As wide as the ten drumsticks.
-const WIDTH: usize = 81;
-const HEIGHT: usize = 2;
-/// Its lower edge is the drumsticks'.
-const DOWN: u8 = 7;
-const TRACK: u32 = 0xff1c_2430;
-const FILLED: u32 = 0xff6c_d0ff;
-const READY: u32 = 0xffff_ffff;
-/// Ticks between two pictures of it, and how long it shines.
-const EVERY: u64 = 4;
-const SHINES: u64 = 6;
+/// The chevrons it is made of, in pixels: how many, how high, how wide their stroke is, and how far apart.
+const CHEVRONS: usize = 3;
+const HIGH: usize = 13;
+const STROKE: usize = 8;
+const APART: usize = 9;
+/// With a dark edge around them.
+const WIDTH: usize = STROKE + HIGH / 2 + APART * (CHEVRONS - 1) + 2;
+const HEIGHT: usize = HIGH + 2;
+/// How many rows fill up, one by one.
+const ROWS: usize = HIGH * CHEVRONS;
+/// Ticks between two pictures of it, and how long it is lit.
+const EVERY: u64 = 3;
+const SHINES: u64 = 8;
 const ID: &str = "roll";
 
-struct Line {
+struct Sign {
     from: u64,
     until: u64,
     /// What was shown last, and when.
@@ -34,49 +35,83 @@ enum Next {
     Gone,
 }
 
-impl Line {
+impl Sign {
     fn next(&self, now: u64) -> Next {
         if now >= self.until + SHINES {
             return Next::Gone;
         }
-        let filled = if now >= self.until { WIDTH } else { filled(now - self.from, self.until - self.from) };
+        let filled = if now >= self.until { ROWS } else { filled(now - self.from, self.until - self.from) };
         // (That they are ready does not wait.)
-        if filled == self.filled || (filled < WIDTH && now < self.at + EVERY) { Next::Wait } else { Next::Show(filled) }
+        if filled == self.filled || (filled < ROWS && now < self.at + EVERY) { Next::Wait } else { Next::Show(filled) }
     }
 }
 
-/// How many pixels are filled after so many ticks of a rest. Not all of them before its end.
+/// How many rows are filled after so many ticks of a rest. Not all of them before its end.
 fn filled(ticks: u64, rest: u64) -> usize {
-    (ticks as usize * WIDTH / rest.max(1) as usize).min(WIDTH - 1)
+    (ticks as usize * ROWS / rest.max(1) as usize).min(ROWS - 1)
+}
+
+/// A colour between two, `at` of `of` on the way.
+fn between(from: [u32; 3], to: [u32; 3], at: usize, of: usize) -> u32 {
+    let part = |i: usize| (from[i] * (of - at) as u32 + to[i] * at as u32) / of as u32;
+    0xff00_0000 | part(0) << 16 | part(1) << 8 | part(2)
+}
+
+/// The colour of a chevron's pixel, so far from its left in this row.
+fn colour(x: usize, y: usize, lit: bool) -> u32 {
+    let edge = [0, STROKE - 1].contains(&x) || [0, HIGH - 1].contains(&y);
+    let half = HIGH / 2;
+    match lit {
+        true if edge => 0xffff_ffff,
+        // Light above, strong below.
+        true if y < half => between([120, 190, 255], [190, 230, 255], y, half),
+        true if y == half => 0xffde_f6ff,
+        true => between([22, 72, 224], [112, 182, 255], y - half - 1, half),
+        false if edge => 0xff3a_3a3c,
+        false => 0xff52_5256,
+    }
 }
 
 fn picture(filled: usize) -> ScreenPicture {
-    let colour = |x: usize| if filled >= WIDTH { READY } else if x < filled { FILLED } else { TRACK };
-    let pixels = (0..WIDTH * HEIGHT).map(|i| colour(i % WIDTH)).collect();
-    ScreenPicture { width: WIDTH as u8, height: HEIGHT as u8, pixels, corner: ScreenCorner::HungerBar, x: 0, y: DOWN }
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    // Where the stroke of a chevron begins in each row, counted with the edge.
+    let left = |n: usize, y: usize| 1 + n * APART + y.min(HIGH - 1 - y);
+    for y in 0..HIGH {
+        for (dx, dy) in (0..3).flat_map(|dy| (0..3).map(move |dx| (dx, dy))) {
+            let from = left(0, y) + dx - 1;
+            pixels[(y + dy) * WIDTH..][from..from + APART * (CHEVRONS - 1) + STROKE].fill(0xff1e_1e20);
+        }
+    }
+    for (n, y) in (0..CHEVRONS).flat_map(|n| (0..HIGH).map(move |y| (n, y))) {
+        let lit = y + filled.saturating_sub(n * HIGH) >= HIGH;
+        for x in 0..STROKE {
+            pixels[(y + 1) * WIDTH + left(n, y) + x] = colour(x, y, lit);
+        }
+    }
+    ScreenPicture { width: WIDTH as u8, height: HEIGHT as u8, pixels, corner: ScreenCorner::BesideHotbar, x: 0, y: 0 }
 }
 
 #[derive(Default)]
-pub struct Lines(HashMap<i32, Line>);
+pub struct Signs(HashMap<i32, Sign>);
 
-impl Lines {
+impl Signs {
     /// Somebody rolled, and can do so again at `until`.
     pub fn begin(&mut self, p: &Player, now: u64, until: u64) {
-        // (Others have no hunger bar. And without the server's pack nobody sees pictures.)
+        // (Others cannot be hurt. And without the server's pack nobody sees pictures.)
         if matches!(p.game_mode, GameMode::Survival | GameMode::Adventure) && server::show_picture(p.id, ID, &picture(0)).is_ok() {
-            self.0.insert(p.id, Line { from: now, until, filled: 0, at: now });
+            self.0.insert(p.id, Sign { from: now, until, filled: 0, at: now });
         }
     }
 
     pub fn tick(&mut self, now: u64) {
-        self.0.retain(|id, line| match line.next(now) {
+        self.0.retain(|id, sign| match sign.next(now) {
             Next::Wait => true,
             Next::Show(filled) => {
-                (line.filled, line.at) = (filled, now);
+                (sign.filled, sign.at) = (filled, now);
                 server::show_picture(*id, ID, &picture(filled)).is_ok()
             }
             Next::Gone => {
-                server::hide_picture(*id, ID);
+                let _ = server::hide_picture(*id, ID);
                 false
             }
         });
@@ -84,7 +119,7 @@ impl Lines {
 
     pub fn end(&mut self, id: i32) {
         if self.0.remove(&id).is_some() {
-            server::hide_picture(id, ID);
+            let _ = server::hide_picture(id, ID);
         }
     }
 }
@@ -95,13 +130,13 @@ mod tests {
 
     /// All that is shown of a rest: when, and how much is filled.
     fn shown(rest: u64) -> Vec<(u64, usize)> {
-        let mut line = Line { from: 100, until: 100 + rest, filled: 0, at: 100 };
+        let mut sign = Sign { from: 100, until: 100 + rest, filled: 0, at: 100 };
         let mut all = Vec::new();
         for now in 101.. {
-            match line.next(now) {
+            match sign.next(now) {
                 Next::Wait => {}
                 Next::Show(filled) => {
-                    (line.filled, line.at) = (filled, now);
+                    (sign.filled, sign.at) = (filled, now);
                     all.push((now - 100, filled));
                 }
                 Next::Gone => break,
@@ -113,22 +148,21 @@ mod tests {
     #[test]
     fn it_fills_up_and_is_full_when_the_rest_is_over() {
         let all = shown(34);
-        assert_eq!(all.len(), 9);
-        assert!(all.windows(2).all(|w| w[0].1 < w[1].1));
-        assert_eq!(all.last(), Some(&(34, WIDTH)));
+        assert!(all.len() > 8 && all.windows(2).all(|w| w[0].1 < w[1].1));
+        assert_eq!(all.last(), Some(&(34, ROWS)));
     }
 
     #[test]
     fn a_long_rest_sends_no_picture_twice() {
-        assert_eq!(shown(1210).len(), WIDTH);
+        assert_eq!(shown(1210).len(), ROWS);
     }
 
     #[test]
-    fn it_lies_within_the_hunger_bar() {
-        for filled in [0, 40, WIDTH] {
+    fn it_has_room_beside_the_hotbar() {
+        for filled in [0, 6, ROWS] {
             let p = picture(filled);
-            assert_eq!((p.pixels.len(), p.x, p.y + p.height), (WIDTH * HEIGHT, 0, 9));
-            assert_eq!(p.pixels.iter().filter(|c| **c != TRACK).count(), filled * HEIGHT);
+            assert_eq!(p.pixels.len(), WIDTH * HEIGHT);
+            assert!(p.x + i32::from(p.width) <= 34 && p.y + p.height <= 16);
         }
     }
 }

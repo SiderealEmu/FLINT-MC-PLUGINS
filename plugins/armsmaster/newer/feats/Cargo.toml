@@ -1,0 +1,17 @@
+# `feats` once more, for the newer Flint interface (0.161) that armsmaster is built with, which has a place beside the
+# hotbar. To be dropped when shared/now/feats is at 0.161 or later.
+[package]
+name = "feats-161"
+version = "0.1.0"
+edition = "2024"
+description = "feats, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "feats"
+path = "../../../../shared/feats/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "24dd2db734c368a5b21a45f96d5c0f048d6c0f45" }
+serde_json = "1"

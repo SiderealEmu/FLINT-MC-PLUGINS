@@ -358,7 +358,7 @@ def bows(p):
 def famous(p):
     """What some of the famous ones do besides."""
     text = " ".join(p.run("armsmaster give nonsense"))
-    p.expect("no such weapon" in text, f"a weapon nobody knows ({text})")
+    p.expect("Unknown weapon" in text, f"a weapon nobody knows ({text})")
     for perk, effect in (("Fire", "Fire"), ("Venom", "poison"), ("Frost", "slowness")):
         m = re.search(r'"(\w+)" "(%s)" "[^"]+", Perk::%s\b' % ("|".join(KINDS), perk), ARMS)
         p.clear()
@@ -451,7 +451,7 @@ def bosses(p):
 
 def orders(p):
     p.run("clear")
-    p.expect(any("has it now" in s for s in p.run("armsmaster give stormtongue")), "/armsmaster give gives")
+    p.expect(any("Gave " in s and "to Am_orders" in s for s in p.run("armsmaster give stormtongue")), "/armsmaster give gives")
     told = " ".join(p.run("data get entity @s Inventory", 0.4))
     p.expect("armsmaster:stormtongue" in told and "lore" in told, "with words that say what it does")
     p.run("clear")
@@ -461,16 +461,16 @@ def orders(p):
     p.expect("lore" in told, "one from elsewhere soon has them too")
     p.op.events.clear()
     p.run("armsmaster", 0.6)
-    p.expect(p.op.opened(), "/armsmaster opens the armoury")
+    p.expect(plugin_bot.dialog(p.op), "/armsmaster opens the armoury")
     p.op.close()
-    p.expect(any("Read config" in s for s in p.run("armsmaster reload")), "/armsmaster reload")
+    p.expect(any("Reloaded config" in s for s in p.run("armsmaster reload")), "/armsmaster reload")
     tab = plugin_bot.suggestions(p.op, "armsmaster give iron_c", 9)
     p.expect(tab and "iron_claymore" in str(tab), f"names are completed ({str(tab)[:80]})")
     p.run("recipe take @s armsmaster:iron_claymore")
     got = [r for r in p.run("recipe give @s armsmaster:iron_claymore")]
     p.expect(any("nlocked" in r for r in got), f"there is a recipe for it ({got})")
     guest = plugin_bot.join("Am_guest", OUT)
-    p.expect(any("only look" in c for c in guest.run("armsmaster give stormtongue")), "others may only look")
+    p.expect(any("have permission" in c for c in guest.run("armsmaster give stormtongue")), "others may only look")
 
 
 def play(part, host, port, out):

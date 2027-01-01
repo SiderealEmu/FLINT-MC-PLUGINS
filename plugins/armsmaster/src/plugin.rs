@@ -80,27 +80,24 @@ impl Plugin for Armsmaster {
         Ok(Armsmaster { fight: Fight::new(config, rng), beat: 0, panels: Panels::default(), shows: HashMap::new() })
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.panels.forget(player.id);
         self.fight.gone(player.id);
-        Outcome::Allow
     }
 
-    fn on_death(&mut self, player: Player, _message: String) -> Outcome {
+    fn on_death(&mut self, player: Player, _message: String) {
         self.fight.gone(player.id);
         let _ = server::stop_animation(player.id);
-        Outcome::Allow
     }
 
     // ---------- fighting ----------
 
-    fn on_blow(&mut self, player: Player, swing: Blow) -> Outcome {
+    fn on_blow(&mut self, player: Player, swing: Blow) {
         if player.game_mode != GameMode::Spectator
             && let Some(a) = player.held_item.as_ref().and_then(|i| arm(&i.id))
         {
             self.fight.swing(&player, a, &swing);
         }
-        Outcome::Allow
     }
 
     fn on_block_hit(&mut self, player: Player, _pos: BlockPos, _block: String, _face: Direction) -> Outcome {
@@ -120,21 +117,19 @@ impl Plugin for Armsmaster {
         self.fight.hurt(&player, amount, &cause, attacker)
     }
 
-    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) -> Outcome {
+    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) {
         self.fight.sneaks(&player, sneaking);
-        Outcome::Allow
     }
 
-    fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) -> Outcome {
-        let Some(p) = killer.and_then(server::get_player) else { return Outcome::Allow };
+    fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) {
+        let Some(p) = killer.and_then(server::get_player) else { return };
         self.fight.fallen(&entity, &p);
         if let Some(w) = loot::left_by(&entity.kind, entity.name.as_deref(), self.fight.rules.loot.bosses, &mut self.fight.rng) {
             match server::drop_item(&arms::stack(&w), entity.location.offset(0.0, 0.5, 0.0)) {
-                Ok(_) => server::play_sound("minecraft:block.amethyst_block.resonate", entity.location, 1.0, 0.8, None),
+                Ok(_) => _ = server::play_sound("minecraft:block.amethyst_block.resonate", entity.location, 1.0, 0.8, None),
                 Err(e) => log(LogLevel::Warn, &format!("{w} cannot be dropped: {e}")),
             }
         }
-        Outcome::Allow
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
@@ -144,11 +139,11 @@ impl Plugin for Armsmaster {
         }
         if bow(&item.id).is_some() {
             let empty = player.game_mode != GameMode::Creative && !has_arrow(&player);
-            let used = block.map(server::get_block).as_deref().is_some_and(has_a_use);
+            let used = block.map(server::block).as_deref().is_some_and(has_a_use);
             return if empty && !used { Outcome::Cancel } else { Outcome::Allow };
         }
         let Some(a) = arm(&item.id).filter(|_| hand == Hand::MainHand && self.fight.rules.blows.specials) else { return Outcome::Allow };
-        if block.map(server::get_block).as_deref().is_some_and(has_a_use) || server::item_cooldown(player.id, &item.id) > 0 {
+        if block.map(server::block).as_deref().is_some_and(has_a_use) || server::item_cooldown(player.id, &item.id) > 0 {
             return Outcome::Allow;
         }
         // With a shield in the other hand the button is the shield's, unless they sneak.
@@ -164,11 +159,10 @@ impl Plugin for Armsmaster {
         Outcome::Cancel
     }
 
-    fn on_item_release(&mut self, player: Player, item: ItemStack, hand: Hand, ticks: u32, _finished: bool) -> Outcome {
+    fn on_item_release(&mut self, player: Player, item: ItemStack, hand: Hand, ticks: u32, _finished: bool) {
         if let Some(b) = bow(&item.id) {
             self.fight.loose(&player, b, &item, hand, ticks);
         }
-        Outcome::Allow
     }
 
     fn on_projectile_hit(&mut self, projectile: Entity, shooter: Option<i32>, hit: ProjectileHit) -> Outcome {
@@ -181,7 +175,7 @@ impl Plugin for Armsmaster {
         Outcome::Allow
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         self.fight.tick();
         self.beat += 1;
         if self.beat.is_multiple_of(5) {
@@ -191,16 +185,14 @@ impl Plugin for Armsmaster {
                 players.iter().for_each(tell);
             }
         }
-        Outcome::Allow
     }
 
     // ---------- the armoury ----------
 
-    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) {
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.pressed(&player, press);
         }
-        Outcome::Allow
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
