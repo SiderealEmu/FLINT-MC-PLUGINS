@@ -2,6 +2,7 @@
 //! goes again with `/animals away test`.
 
 use crate::habits::{self, Beast, Food, Kind};
+use crate::land;
 use crate::life::What;
 use crate::plugin::TEST;
 use crate::sky::Sky;
@@ -102,7 +103,9 @@ impl Wild {
                 _ => {}
             }
             let at = if matches!(kind, Kind::Reeds | Kind::Lodge) { self.shore(at).unwrap_or(at) } else { at };
+            // (Who lives in many lands is shown in the green ones.)
             let lands = habits::named(&who).map_or(0, |b| b.lands());
+            let lands = if lands & land::PLAIN != 0 { land::PLAIN } else { lands };
             // (Whatever lies before the player counts as ground here.)
             let Some(home) = self.homes.make(kind, &who, at, lands, now as u32, true) else { return format!("§cThere is no room for a {what} here: it needs open, natural land.") };
             let sq = self.homes.add_test(home.clone());
