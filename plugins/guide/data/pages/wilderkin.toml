@@ -1,9 +1,11 @@
 name = "Wilderkin"
-summary = "82 wildlife species to discover, tame, and ride"
+summary = "82 wildlife species that hunt, graze, and raise their young"
 about = """
-Populates every biome with wildlife: deer and boars in forests, elephants and lions on savannas, penguins on ice, and birds almost everywhere. Most animals are peaceful, some are territorial and warn you before attacking, a few are predators, and rare legendary creatures roam hidden corners of the world.
+Populates every biome with wildlife: deer and boars in forests, elephants and lions on savannas, penguins on ice, and birds almost everywhere. Most animals are peaceful, some are territorial and warn you before attacking, a few are predators, and rare legendary creatures roam hidden corners of the world. Animals live their own lives: wolves hunt rabbits, deer graze, bears fish, and many have a cave, burrow, or nest to go home to.
 """
 adds = [
+  "Caves, dens, burrows, nests, and beaver lodges with animal families inside",
+  "Animals that hunt, graze, drink, fish, play, and fight over their herd",
   "Biome-appropriate wildlife that spawns naturally by time of day and season",
   "Tamable companions that follow, stay, defend you, and bring gifts",
   "11 rideable animals, including a flying mount",
@@ -16,9 +18,10 @@ Interact with an animal empty-handed to learn its favorite food, then hold that 
 Feed an animal until hearts appear to tame it. Interact with a companion to toggle follow, stay, or wander; sneak-interact to pet it.
 Use a saddle on large mounts, a stick to trigger tricks, and a grooming brush to collect fur, plumes, or quills.
 If a boar paws the ground or a snake rattles, back away slowly. Holding a torch at night deters predators.
+Watch from a distance to see animals hunt or feed their young. If you find a cave with a bear in it, sneak.
 Run /animals to open your Field Guide, or craft it with a book, feather, and wheat seeds.
 """
-owner = "Configure spawn density, predators, food stealing, legendary creatures, and disabled species in plugins/wilderkin/config.toml. Use /animals bring <name> [count] [friend|baby] to spawn animals and /animals away to despawn them."
+owner = "Configure spawn density, animal homes, hunting, grazing, predators, food stealing, legendary creatures, and disabled species in plugins/wilderkin/config.toml. Use /animals bring <name> [count] [friend|baby] to spawn animals /animals scene <what> to see a home or behavior right away, and /animals away to despawn them."
 [[open]]
 name = "Field Guide"
 about = "Animals you have discovered"

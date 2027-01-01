@@ -5,7 +5,7 @@ spawn_protection = 0), and ops.json names MobOp at level 4:
 
     python3 tools/wilderkin_bot.py <flint tools folder> <host> <port> <outdir> [parts]
 
-Parts, with commas: friends care moods myths wild looks. Each may have a server of its own, side by side.
+Parts, with commas: friends care moods myths wild life homes looks. Each may have a server of its own, side by side.
 The part looks plays the look tests and needs testbench.wasm on the server too.
 """
 
@@ -110,7 +110,7 @@ class Game:
         said = ""
         for _ in range(8):
             said = self.click()
-            if "friend" in said:
+            if "companion" in said:
                 break
         self.run("clear @s", 0.15)
         return "is now your companion" in said
@@ -129,9 +129,9 @@ def friends(g):
     expect("likes nearly anything" in said, f"an empty hand tells what it likes ({said})")
     g.hold("minecraft:sweet_berries", 16)
     said = g.click()
-    expect("is getting used to you" in said, f"it eats out of the hand ({said})")
+    expect("is warming up to you" in said, f"it eats out of the hand ({said})")
     for _ in range(8):
-        if "friend" in said:
+        if "companion" in said:
             break
         said = g.click()
     expect("is now your companion" in said, f"until it is a friend ({said})")
@@ -162,12 +162,12 @@ def friends(g):
     expect(g.until(9, lambda: (g.far() or 99) < 7), "a friend follows")
     g.hold("wilderkin:whistle")
     said = g.use(sneak=True)
-    expect("stays where it is" in said, f"the whistle, sneaking: stay ({said})")
+    expect("companion to stay" in said, f"the whistle, sneaking: stay ({said})")
     g.run(f"tp @s -8.5 {Y} 8.5", 0.2)
     g.op.pump(3)
     expect((g.far() or 0) > 14, f"it stays ({g.far()})")
     said = g.use()
-    expect("on its way" in said and g.until(10, lambda: (g.far() or 99) < 7), f"the whistle again: it comes ({said})")
+    expect("Called 1" in said and g.until(10, lambda: (g.far() or 99) < 7), f"the whistle again: it comes ({said})")
 
     # Two of a kind.
     g.fresh()
@@ -181,7 +181,7 @@ def friends(g):
     g.ids = first
     g.op.pump(0.2)
     b = g.click()
-    expect("company" in a and "young one" in b, f"doe and stag have a young one ({a}; {b})")
+    expect("ready to breed" in a and "had a baby" in b, f"doe and stag have a young one ({a}; {b})")
     expect("data: -" in g.say("execute as @e[distance=..20,type=!player] run data get entity @s Age", 0.4), "which is small")
 
 
@@ -195,14 +195,14 @@ def care(g):
     said = g.click()
     expect(g.lies("wilderkin:soft_fur"), f"brushing gives fur ({said})")
     said = g.click()
-    expect("Shiny" in said, f"but only now and then ({said})")
+    expect("Already groomed" in said, f"but only now and then ({said})")
 
     g.fresh()
     g.bring("rattlesnk")
     g.op.pump(2)
     g.hold("minecraft:glass_bottle")
     said = g.click()
-    expect("to be your friend" in said and not g.has("wilderkin:venom"), f"no venom from a stranger ({said})")
+    expect("Tame this snake" in said and not g.has("wilderkin:venom"), f"no venom from a stranger ({said})")
     g.fresh("creative")
     expect(g.tame("rattlesnk"), "a rattlesnake for a friend")
     g.hold("minecraft:glass_bottle")
@@ -239,9 +239,8 @@ def care(g):
 
     # The field notes.
     g.hold("wilderkin:field_notes")
-    n = len(g.op.opened())
     g.use(0.8)
-    expect(len(g.op.opened()) > n, "the field notes open")
+    expect(Page(g.op).look().every(), "the field notes open")
     g.op.close()
     g.fresh()
     g.bring("bison", away=8)
@@ -250,7 +249,7 @@ def care(g):
     g.op.use_item(0, 6)
     g.op.pump(0.5)
     said = re.sub("§.", "", " ".join(bars(g.op)))
-    expect("New in your field notes: Bison" in said, f"one seen through a spyglass goes into them ({said})")
+    expect("Logged in Field Notes: Bison" in said, f"one seen through a spyglass goes into them ({said})")
 
 
 def moods(g):
@@ -369,6 +368,95 @@ def wild(g):
     g.run("difficulty normal")
 
 
+def places_of(g, kind):
+    r = g.say(f"execute as @e[type={kind}] run data get entity @s Pos", 0.2)
+    return [tuple(map(float, m)) for m in re.findall(r"\[(-?[\d.E-]+)d, ?(-?[\d.E-]+)d, ?(-?[\d.E-]+)d\]", r)]
+
+
+def block(g, at, what):
+    return "passed" in g.say(f"execute if block {at} {what}", 0.1).lower()
+
+
+def life(g):
+    """Hunting, fighting, grazing, fishing: as `/animals scene` shows them."""
+    op = g.op
+    g.run("time set noon")
+    g.run("gamerule mob_griefing true")
+
+    def scene(what):
+        g.run("animals away test", 0.3)
+        g.fresh("creative")
+        return g.say(f"animals scene {what}", 0.3)
+
+    expect("hunt" in scene("hunt"), "a wolf goes after a rabbit")
+    gone = lambda: not places_of(g, "minecraft:rabbit")
+    expect(g.until(26, gone), "it catches the rabbit")
+    lies = lambda: re.findall(r"rabbit", g.say("execute as @e[type=item] run data get entity @s Item.id", 0.2))
+    expect(lies(), "whose meat lies there")
+    expect(g.until(20, lambda: not lies()), "and is eaten")
+    expect(len(places_of(g, "minecraft:wolf")) == 1, "the wolf is still there")
+
+    scene("escape")
+    g.op.pump(26)
+    expect(len(places_of(g, "minecraft:rabbit")) == 1, "another rabbit gets away")
+
+    scene("hunt lynx")
+    g.run("data merge entity @e[type=rabbit,limit=1] {CustomName:\"Bun\"}", 0.1)
+    g.op.pump(22)
+    expect(len(places_of(g, "minecraft:rabbit")) == 1, "one with a name is never killed")
+
+    scene("duel")
+
+    def close():
+        at = places_of(g, "wilderkin:stag")
+        return len(at) == 2 and ((at[0][0] - at[1][0]) ** 2 + (at[0][2] - at[1][2]) ** 2) ** 0.5
+    expect(g.until(8, lambda: 1.4 < (close() or 0) < 4), f"two stags face each other ({close()})")
+    g.op.pump(4)
+    expect(1.4 < (close() or 0) < 4, f"and keep that distance while they fight ({close()})")
+    expect(g.until(14, lambda: (close() or 0) > 6), f"until one gives way ({close()})")
+    health = re.findall(r"([\d.]+)f", g.say("execute as @e[type=wilderkin:stag] run data get entity @s Health", 0.2))
+    expect(len(health) == 2 and all(float(h) == 16 for h in health), f"neither is hurt ({health})")
+
+    scene("graze")
+    count = lambda: sum(block(g, f"{x} {Y} {z}", "short_grass") for x in range(-6, 7) for z in range(4, 17))
+    before = count()
+    expect(g.until(12, lambda: count() < before, 2), f"does eat the grass off ({before} tufts)")
+
+    scene("fish bear")
+    got = lambda: "salmon" in g.say("execute as @e[type=item] run data get entity @s Item.id", 0.1)
+    expect(g.until(24, got), "a bear gets a fish out of the water")
+    expect(g.until(12, lambda: not got()), "and eats it")
+    g.run("animals away test", 0.3)
+    expect(block(g, f"0 {Y - 1} 13", "grass_block"), "the land is as before")
+
+
+def homes(g):
+    """Each kind of home stands, has somebody in it, and is gone again."""
+    g.run("time set noon")
+    for kind, who in (("cave", "wilderkin:bear"), ("den", "minecraft:wolf"), ("nest", "wilderkin:robin"), ("reeds", "wilderkin:duck"), ("burrow", "minecraft:rabbit"), ("lodge", "wilderkin:beaver")):
+        g.run("animals away test", 0.3)
+        g.fresh("creative")
+        g.run(f"fill -14 {Y} 14 14 {Y + 9} 30 air")
+        said = g.say(f"animals scene {kind}", 0.6)
+        expect(kind in said and "no room" not in said, f"there is a {kind}")
+        # (Those of burrows and lodges are inside, and come out when nobody is near.)
+        if kind in ("burrow", "lodge"):
+            g.run("tp @s 0.5 -60 -12.5", 0.3)
+        expect(g.until(60, lambda: places_of(g, who), 1.0), f"with a {who} ({places_of(g, who)[:3]})")
+        if kind == "cave":
+            bears = places_of(g, who)
+            expect(any(13 < b[2] < 19 and abs(b[0]) < 4 for b in bears), f"that lies in it ({bears})")
+        if kind == "burrow":
+            fox = (places_of(g, who) or [(0, 0, 0)])[0]
+            g.run("gamemode survival @s")
+            g.run(f"tp @s {fox[0]:.1f} {Y} {fox[2] - 2:.1f}", 0.2)
+            n = len(places_of(g, who))
+            expect(g.until(12, lambda: len(places_of(g, who)) < n), "which runs into its hole from who comes near")
+    g.run("animals away test", 0.4)
+    expect(not any(places_of(g, w) for w in ("wilderkin:bear", "minecraft:rabbit", "wilderkin:beaver")), "all are gone after the test")
+    expect(block(g, f"0 {Y} 11", "air"), "and so are their homes")
+
+
 def looks(g):
     """The look tests, started from the Tests item's list and ended from far away."""
     op = g.op
@@ -401,7 +489,7 @@ def looks(g):
     g.fresh("creative")
     g.run("animals bring otter 1 friend", 0.5)
     ten = "elephant giraffe stag boar bear zebra lion flamingo peacock unicorn".split()
-    start("Wilderkin: animals")
+    start("Wilderkin: Wildlife Showcase")
     at = all_of(ten)
     expect(len(at) == 10, f"ten animals come ({len(at)})")
     near = min((((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for i, a in enumerate(at) for b in at[:i]), default=0)
@@ -410,14 +498,14 @@ def looks(g):
     expect(len(all_of(ten)) == 10, "they stay while the player is far away")
     g.run("execute in the_nether run tp @s 0 100 0", 2.0)
     m = bench()
-    m.pick("Stop all", 1.5)
+    m.pick("Stop All", 1.5)
     expect(not all_of(ten), f"Stop has them gone, from another dimension too ({len(all_of(ten))})")
     expect("no force" in g.say("execute in overworld run forceload query", 0.4).lower(), "and keeps no land loaded")
     g.run(f"execute in overworld run tp @s 0.5 {Y} 0.5 0 20", 2.0)
     expect(len(places("otter")) == 1, "somebody's friend is left alone")
 
     g.fresh("survival")
-    start("Wilderkin: friends")
+    start("Wilderkin: Taming & Mounts")
     expect([len(places(k)) for k in ("doe", "zebra", "griffin")] == [1, 1, 1], "a doe, a zebra and a griffin come")
     inv = g.data("Inventory", "@s")
     expect(all(i in inv for i in ("wilderkin:animal_treat", "minecraft:saddle", "minecraft:stick", "wilderkin:whistle", "wilderkin:field_notes")), "with all it takes in the bag")
@@ -435,7 +523,7 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")  # it died the last time
         op.pump(1.0)
-    parts = {"friends": friends, "care": care, "moods": moods, "myths": myths, "wild": wild, "looks": looks}
+    parts = {"friends": friends, "care": care, "moods": moods, "myths": myths, "wild": wild, "life": life, "homes": homes, "looks": looks}
     for part in sys.argv[5].split(",") if len(sys.argv) > 5 else parts:
         parts[part](g)
     print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
