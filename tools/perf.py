@@ -67,7 +67,7 @@ import time
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OPS = [f"Perf{i}" for i in range(6)]
+OPS = [f"Perf{i}" for i in range(10)]
 G = -60  # the first block above a flat world's ground
 MINUTE = 1200
 TICKS = 1100  # that the clock of `/plugins times` remembers: 1,000 to 1,200
@@ -524,6 +524,29 @@ def bulwark(s):
         for slot, item in (("armor.head", "diamond_helmet"), ("armor.chest", "iron_chestplate"), ("armor.legs", "golden_leggings"), ("armor.feet", "leather_boots"), ("weapon.offhand", "bow"), ("hotbar.8", "arrow 40")):
             b.run(f"item replace entity @s {slot} with {item}", 0.1)
         s.go_on(b, says("item replace entity @s armor.head with diamond_helmet[damage=40]", "item replace entity @s armor.head with diamond_helmet[damage=41]"))
+
+
+def creel(s):
+    """Everybody walks and builds, and eight fish: strong ones are always on their hooks, and they reel."""
+    everyday(s)
+    s.con(f"fill -12 {G - 3} -12 12 {G - 1} 12 water")
+    for i in range(8):
+        x, z = [(-9, -14), (-3, -14), (3, -14), (9, -14), (-9, 14), (-3, 14), (3, 14), (9, 14)][i]
+        b = survivor(s, x, z)
+        b.run("item replace entity @s weapon.mainhand with fishing_rod[unbreakable={}]", 0.3)
+        way = 0.0 if z < 0 else 180.0
+        b.use_item(way, 5.0)
+        b.pump(2.0)
+
+        def play(b, way=way, rounds=[0]):
+            # (In again and out, in case the last one got away.)
+            if rounds[0] % 20 == 0:
+                b.run("fish hook pike 100", 0.5)
+            rounds[0] += 1
+            b.use_item(way, 5.0)
+            b.pump(0.9)
+
+        s.go_on(b, play)
 
 
 def homestead(s):
@@ -1211,6 +1234,7 @@ SCENES = {
     "caldera": (caldera, {"settings": {"caldera": "minutes = 60.0\namount = 4.0\n"}}, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
+    "creel": (creel, {"settings": {"creel": "[fight]\nstrength = 1.5\n"}}, []),
     "cumulus": (everyday, FLAT, []),
     "daybreak": (everyday, FLAT, []),
     "emberdeep": (emberdeep, FLAT, []),

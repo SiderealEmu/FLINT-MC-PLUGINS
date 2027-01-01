@@ -22,6 +22,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`caldera`](plugins/caldera) | Volcanoes that sleep and wake: an eruption that grows until a great blast, smoke over all the land, a flying rock as large as a house, and lava that finds its way down the mountain and burns what is in it | 5 |
 | [`compendium`](plugins/compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
 | [`create`](plugins/create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
+| [`creel`](plugins/creel) | A fishing overhaul: 80 kinds of fish that each have their waters, times and weather, a fight to reel the strong ones in, bait and tackle, and a log to fill | 3 |
 | [`cumulus`](plugins/cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions | 2 |
 | [`daybreak`](plugins/daybreak) | Prettier graphics for both editions: light, shadows, water, reflections and leaves that shake in the wind, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
 | [`earshot`](plugins/earshot) | Sounds that know the walls around you: faint behind stone, from the corner when they come round it, with an echo in caves and halls, on both editions | 3 |
