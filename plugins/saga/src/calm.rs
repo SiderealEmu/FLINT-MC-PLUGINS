@@ -11,6 +11,8 @@ const BY_CHAPTER: [u32; 11] = [25, 45, 65, 85, 100, 115, 130, 145, 160, 180, 200
 /// How many monsters the game has around a player, and how far from them it puts any.
 const MOST: f64 = 70.0;
 const AROUND: f64 = 128.0;
+/// Players this near each other are looked around once for all of them.
+const TOGETHER: f64 = 32.0;
 /// Those that a beginner should hardly meet: they burst, poison, fly or come in a band.
 const NASTY: [&str; 6] = ["creeper", "cave_spider", "enderman", "witch", "phantom", "pillager"];
 
@@ -57,11 +59,16 @@ impl Calm {
 
     /// Where everybody is, and how many monsters are around the beginners among them.
     pub fn look(&mut self, players: &[Player], monster: impl Fn(&Entity) -> bool) {
-        self.here.clear();
-        for p in players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator) {
-            let peril = self.peril(&p.uuid);
-            let room = if peril < peril::USUAL { MOST * peril - server::entities_near(p.location, AROUND).iter().filter(|e| monster(e)).count() as f64 } else { f64::INFINITY };
-            self.here.push(Around { at: p.location, peril, room });
+        let there = players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator);
+        self.here = there.map(|p| Around { at: p.location, peril: self.peril(&p.uuid), room: f64::INFINITY }).collect();
+        let beginners: Vec<Location> = self.here.iter().filter(|a| a.peril < peril::USUAL).map(|a| a.at).collect();
+        let groups: Vec<(Location, f64, Vec<Location>)> = crowd::groups(&beginners, TOGETHER)
+            .into_iter()
+            .map(|(at, far)| (at, far, server::entities_near(at, AROUND + far + 0.01).iter().filter(|e| monster(e)).map(|e| e.location).collect()))
+            .collect();
+        for a in self.here.iter_mut().filter(|a| a.peril < peril::USUAL) {
+            let Some((.., monsters)) = groups.iter().find(|(at, far, _)| at.distance(&a.at) <= *far) else { continue };
+            a.room = MOST * a.peril - monsters.iter().filter(|m| m.distance(&a.at) <= AROUND).count() as f64;
         }
     }
 
