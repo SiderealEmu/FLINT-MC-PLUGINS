@@ -71,6 +71,7 @@ measured on, are in the project's files under `performance/baseline/`.
    a hundred kilobytes at a time should be built for that or newer, as Horizons is: 0.49 to 0.21 ms a tick, together with fewer copies of its own.
    Many middling lists are as bad: Maps hands over some eight pictures of 20 KB a tick, and took 1.75 ms before and 1.23 after.
    `closely` shows it as "functions without a name".
+   Many small calls add up as well: the Guide asks some hundred times how far a player is with an advancement, and 0.157 alone took a page from 0.28 to 0.24 ms.
 
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
    next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question

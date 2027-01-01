@@ -113,8 +113,17 @@ fn pens() -> String {
 }
 
 fn pen(by: i32) -> String {
+    pen_then(by, "")
+}
+
+/// Moves the pen, and then these letters.
+fn pen_then(by: i32, letters: &str) -> String {
     let first = if by > 0 { 0xF000 } else { 0xF010 };
-    (0..10).filter(|n| by.unsigned_abs() >> n & 1 == 1).filter_map(|n| char::from_u32(first + n)).collect()
+    // (A letter that moves the pen takes three bytes.)
+    let mut out = String::with_capacity(3 * by.unsigned_abs().count_ones() as usize + letters.len());
+    out.extend((0..10).filter(|n| by.unsigned_abs() >> n & 1 == 1).filter_map(|n| char::from_u32(first + n)));
+    out.push_str(letters);
+    out
 }
 
 /// The files all plugins bring: the words at each height, and the boards of items.
@@ -211,7 +220,15 @@ fn letter(c: char, small: bool) -> (char, i32) {
 }
 
 fn width(text: &str, small: bool) -> i32 {
-    plain(text).chars().map(|c| letter(c, small).1).sum::<i32>() - 1
+    let (mut wide, mut chars) = (-1, text.chars());
+    while let Some(c) = chars.next() {
+        if c == '§' {
+            chars.next();
+        } else {
+            wide += letter(c, small).1;
+        }
+    }
+    wide
 }
 
 /// The text, cut where it gets wider than there is room.
@@ -243,7 +260,8 @@ pub fn wrap(text: &str, room: i32) -> Vec<String> {
     for paragraph in text.lines() {
         let (mut line, mut wide, mut empty) = (format!("§{colour}"), 0, true);
         for word in paragraph.split(' ') {
-            let more = width(word, false) + 1;
+            let takes = width(word, false);
+            let more = takes + 1;
             if !empty && wide + 4 + more > room {
                 lines.push(std::mem::replace(&mut line, format!("§{colour}")));
                 (wide, empty) = (0, true);
@@ -252,7 +270,11 @@ pub fn wrap(text: &str, room: i32) -> Vec<String> {
                 line.push(' ');
                 wide += 4;
             }
-            line += &fit(word, false, room);
+            if takes <= room {
+                line += word;
+            } else {
+                line += &fit(word, false, room);
+            }
             wide += more;
             empty = false;
             if let Some(c) = word.rfind('§').and_then(|at| word[at..].chars().nth(1)).filter(|c| c.is_ascii_hexdigit() || *c == 'r') {
@@ -275,10 +297,25 @@ struct Canvas<'a> {
     /// What can be clicked or has something to say: its place, the button and the words.
     hits: Vec<([i32; 4], Option<u32>, String)>,
     items: Vec<String>,
+    /// What `big` said of a kind of place with so much room.
+    large: Vec<(Style, i32, bool)>,
 }
 
 fn hex(c: &str) -> String {
-    format!("#{c}")
+    ["#", c].concat()
+}
+
+/// A piece with the texts it is given. (`DrawnPiece::font` and its like copy theirs, and a screen has some
+/// hundred pieces.)
+fn piece(text: String, font: String, colour: Option<String>) -> DrawnPiece {
+    DrawnPiece { text, font: Some(font), color: colour, button: None, hint: None }
+}
+
+/// The font of words that begin so far below the top of a line.
+fn letters(small: bool, below: i32) -> String {
+    let mut font = String::from(if small { "flint_panels:s" } else { "flint_panels:t" });
+    font.push(char::from(b'0' + below as u8));
+    font
 }
 
 /// A letter that nobody sees, a little wider than the screen. The game looks for what is under the
@@ -287,9 +324,9 @@ pub const CLEAR: char = '\u{E0FF}';
 
 impl Canvas<'_> {
     /// Writes letters that begin at `x` and move the pen by `wide`.
-    fn put(&mut self, line: usize, x: i32, font: &str, colour: &str, letters: &str, wide: i32) {
+    fn put(&mut self, line: usize, x: i32, font: String, colour: &str, letters: &str, wide: i32) {
         let by = x - self.at[line];
-        self.lines[line].push(DrawnPiece::new(&(pen(by) + letters)).font(font).color(&hex(colour)));
+        self.lines[line].push(piece(pen_then(by, letters), font, Some(hex(colour))));
         self.at[line] = x + wide;
     }
 
@@ -300,10 +337,10 @@ impl Canvas<'_> {
 
     fn back(&mut self, kind: &str) {
         for (c, wide) in self.look.whole(kind) {
-            let font = format!("flint_panels:look/{}", self.look.name);
+            let font = self.look.font();
             let x = self.at[0];
             // (The halves are 168 wide, and the letter moves the pen one further than what is painted.)
-            self.put(0, if x == 0 { 0 } else { WIDE / 2 }, &font, "ffffff", &char::from_u32(c).unwrap_or(' ').to_string(), wide);
+            self.put(0, if x == 0 { 0 } else { WIDE / 2 }, font, "ffffff", &char::from_u32(c).unwrap_or(' ').to_string(), wide);
         }
     }
 
@@ -311,19 +348,19 @@ impl Canvas<'_> {
     fn sheet(&mut self, sheet: &str, tone: usize, [x, y]: [i32; 2], wide: i32) {
         let (line, below) = self.line_of(y);
         let Some(c) = self.look.letter(sheet, tone, below).and_then(char::from_u32) else { return };
-        self.put(line, x, &format!("flint_panels:look/{}", self.look.name), "ffffff", &c.to_string(), wide + 1);
+        self.put(line, x, self.look.font(), "ffffff", &c.to_string(), wide + 1);
     }
 
     fn icon(&mut self, id: &str, [x, y]: [i32; 2]) {
         let Some((plugin, name)) = id.split_once(':') else { return };
         let (line, below) = self.line_of(y);
         let c = char::from_u32(0xE000 + below as u32).unwrap_or(' ').to_string();
-        self.put(line, x, &format!("{plugin}:panel/{name}"), "ffffff", &c, ICON);
+        self.put(line, x, [plugin, ":panel/", name].concat(), "ffffff", &c, ICON);
     }
 
     fn write(&mut self, [x, y]: [i32; 2], text: &str, small: bool, ink: Ink) {
         let (line, below) = self.line_of(y);
-        let font = format!("flint_panels:{}{below}", if small { 's' } else { 't' });
+        let font = letters(small, below);
         let mut x = x;
         for (words, colour) in self.look.pieces(text, ink) {
             let (mut out, mut wide) = (String::new(), 0);
@@ -331,7 +368,7 @@ impl Canvas<'_> {
                 out.push(c);
                 wide += w;
             }
-            self.put(line, x, &font, colour, &out, wide);
+            self.put(line, x, font.clone(), colour, &out, wide);
             x += wide;
         }
     }
@@ -345,7 +382,7 @@ impl Canvas<'_> {
             _ => "ffd75a",
         };
         let (line, below) = self.line_of(y);
-        let font = format!("flint_panels:s{below}");
+        let font = letters(true, below);
         // (`_` of the small letters is 3 wide; the pen goes one back after each.)
         let (_, wide) = letter('-', true);
         let step = wide - 1;
@@ -353,7 +390,7 @@ impl Canvas<'_> {
         let on = (all as f32 * full).round() as i32;
         for (from, to, c) in [(0, on, colour), (on, all, "3a3a3a")] {
             if to > from {
-                self.put(line, x + from * step, &font, c, &format!("-{}", pen(-1)).repeat((to - from) as usize), (to - from) * step);
+                self.put(line, x + from * step, font.clone(), c, &format!("-{}", pen(-1)).repeat((to - from) as usize), (to - from) * step);
             }
         }
     }
@@ -375,15 +412,27 @@ fn hint(c: &Card, cut: bool) -> String {
     if cut || !c.about.is_empty() {
         lines.push(format!("§f{}", c.name));
     }
-    let value = plain(&c.value);
-    if cut && !value.is_empty() && !c.about.iter().any(|a| plain(a).contains(&value)) {
-        lines.push(format!("§7{}", c.value));
+    if cut {
+        let value = plain(&c.value);
+        if !value.is_empty() && !c.about.iter().any(|a| plain(a).contains(&value)) {
+            lines.push(format!("§7{}", c.value));
+        }
     }
     lines.extend(c.about.iter().cloned());
     crate::clip(&lines.join("\n"), crate::LINE)
 }
 
 impl Canvas<'_> {
+    /// `big`, asked once for all places that are alike.
+    fn large(&mut self, sheet: &Sheet, style: Style, room: i32) -> bool {
+        if let Some(known) = self.large.iter().find(|l| (l.0, l.1) == (style, room)) {
+            return known.2;
+        }
+        let large = big(sheet, style, room);
+        self.large.push((style, room, large));
+        large
+    }
+
     fn place(&mut self, sheet: &Sheet, p: &Place, spot: &Spot, row: usize, button: Option<u32>) {
         let c = &spot.card;
         let [x, y, w, h] = p.at;
@@ -420,7 +469,7 @@ impl Canvas<'_> {
                     };
                 let room = w - if near { 20 } else if pictured { 22 } else { 6 };
                 let left = x + w - room - if near { 1 } else { 2 };
-                let large = big(sheet, p.style, room);
+                let large = self.large(sheet, p.style, room);
                 let name = fitted(&c.name, !large, room);
                 if let Some(full) = c.bar {
                     let value = fitted(&c.value, true, room / 2 - 2);
@@ -452,7 +501,7 @@ impl Canvas<'_> {
                 let told = fitted(&c.value, true, w / 3);
                 let value = width(&told, true);
                 let room = w - 24 - value;
-                let large = big(sheet, p.style, room);
+                let large = self.large(sheet, p.style, room);
                 self.write([x + 20, y + if large { 5 } else { 6 }], &fitted(&c.name, !large, room), !large, Ink::Words);
                 self.write([x + w - value, y + 7], &told, true, Ink::Quiet);
             }
@@ -500,13 +549,13 @@ impl Canvas<'_> {
             for line in ((y + LINE / 2) / LINE).clamp(0, last)..=((y + h - 1 - LINE / 2) / LINE).clamp(0, last) {
                 let line = line as usize;
                 if !std::mem::replace(&mut clear[line], true) {
-                    self.put(line, 0, font, "ffffff", &CLEAR.to_string(), 1);
+                    self.put(line, 0, font.into(), "ffffff", &CLEAR.to_string(), 1);
                 }
                 let by = x - self.at[line];
                 if by != 0 {
-                    self.lines[line].push(DrawnPiece::new(&pen(by)).font(font));
+                    self.lines[line].push(piece(pen(by), font.into(), None));
                 }
-                let mut area = DrawnPiece::new(&pen(w)).font(font);
+                let mut area = piece(pen(w), font.into(), None);
                 area.button = button;
                 area.hint = (!told.is_empty()).then(|| told.clone());
                 self.lines[line].push(area);
@@ -514,7 +563,7 @@ impl Canvas<'_> {
             }
         }
         for (line, at) in self.lines.iter_mut().zip(&self.at) {
-            line.push(DrawnPiece::new(&pen(WIDE - at)).font(font));
+            line.push(piece(pen(WIDE - at), font.into(), None));
         }
         (self.lines, self.items)
     }
@@ -526,7 +575,7 @@ pub fn draw(sheet: &Sheet, plugin: &str) -> (Form, Vec<Hit>) {
     let kind = sheet.kind;
     let count = (HIGH / LINE) as usize;
     let places = kind.places.iter().map(|p| p.item + 1).max().unwrap_or(0) as usize;
-    let mut c = Canvas { look, lines: vec![Vec::new(); count], at: vec![0; count], hits: Vec::new(), items: vec![String::new(); places] };
+    let mut c = Canvas { look, lines: vec![Vec::new(); count], at: vec![0; count], hits: Vec::new(), items: vec![String::new(); places], large: Vec::new() };
     c.back(kind.back);
     let title = |c: &mut Canvas, room: i32| {
         let words = fit(&sheet.title, false, room);
@@ -551,13 +600,12 @@ pub fn draw(sheet: &Sheet, plugin: &str) -> (Form, Vec<Hit>) {
             c.write([x, y + LINE * n as i32], line, false, Ink::Words);
         }
     }
-    let mut form = Form::menu(&plain(&sheet.title), &sheet.said());
-    let mut hits = Vec::new();
+    let (mut names, mut hits) = (Vec::new(), Vec::new());
     for (n, (spot, p)) in sheet.spots.iter().zip(kind.places).enumerate() {
         let Some(spot) = spot else { continue };
         let button = spot.hit.map(|hit| {
             let name = if spot.card.value.is_empty() { spot.card.name.clone() } else { format!("{}: {}", spot.card.name, spot.card.value) };
-            form = std::mem::replace(&mut form, Form::menu("", "")).button(&crate::clip(&name, crate::LINE));
+            names.push(crate::clip(&name, crate::LINE));
             hits.push(hit);
             hits.len() as u32 - 1
         });
@@ -591,6 +639,7 @@ pub fn draw(sheet: &Sheet, plugin: &str) -> (Form, Vec<Hit>) {
         };
         drawn = drawn.items(&format!("{plugin}:{board}"), items);
     }
+    let mut form = names.iter().fold(Form::menu(&plain(&sheet.title), &sheet.said()), |f, n| f.button(n));
     if hits.is_empty() {
         form = form.button("Close");
         hits.push(Hit::Press(crate::Press::Closed));
@@ -605,7 +654,7 @@ fn close(look: &Look) -> Vec<DrawnPiece> {
     let from = -(wide - takes) / 2;
     let face = char::from_u32(CLOSE).unwrap_or(' ');
     vec![
-        DrawnPiece::new(&format!("{}{face}{}", pen(from), pen(-(from + wide + 1)))).font(&format!("flint_panels:look/{}", look.name)),
+        DrawnPiece::new(&format!("{}{face}{}", pen(from), pen(-(from + wide + 1)))).font(&look.font()),
         DrawnPiece::new(words).font("flint_panels:t0").color(&hex(look.inks[Ink::OnBox as usize])),
     ]
 }
