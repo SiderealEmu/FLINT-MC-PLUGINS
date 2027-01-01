@@ -15,7 +15,7 @@ pub const STAKES: &str = "saga:stakes";
 /// The title of the board at the side of the screen.
 pub const BOARD: &str = "§6The Long Quiet";
 /// Bedrock puts a line's score beside it. This hides the scores under that title, and no others.
-const BOARD_UI: &str = include_str!("../assets/ui/scoreboards.json");
+const BOARD_UI: &str = include_str!("../../../shared/sidebar/scoreboards.json");
 
 macro_rules! pictures {
     ($dir:literal: $($name:literal)*) => {

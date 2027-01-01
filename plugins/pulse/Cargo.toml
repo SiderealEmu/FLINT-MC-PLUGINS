@@ -1,0 +1,15 @@
+[package]
+name = "pulse"
+version = "0.1.0"
+edition = "2024"
+description = "Shows the server's real tick rate live, with players, ping, and entities"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "881660dde66869aeffcde899edb92edac91c973e" }
+impact = { path = "../../shared/impact" }
+panels = { package = "panels-160", path = "../bulwark/newer/panels" }

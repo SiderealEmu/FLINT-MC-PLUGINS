@@ -286,7 +286,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "essentials"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims-now",
  "fastrand",
@@ -978,6 +978,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulse"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.160.0",
+ "impact",
+ "panels-160",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1011,7 +1020,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.34"
+version = "0.1.35"
 dependencies = [
  "claims",
  "crowd-now",
