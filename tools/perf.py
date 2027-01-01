@@ -526,6 +526,18 @@ def bulwark(s):
         s.go_on(b, says("item replace entity @s armor.head with diamond_helmet[damage=40]", "item replace entity @s armor.head with diamond_helmet[damage=41]"))
 
 
+def haversack(s):
+    """Everybody walks and builds, and ten wear a backpack with a magnet, a pouch and a lunch box, among things that drop."""
+    everyday(s)
+    for _ in range(10):
+        b = s.player()
+        b.run("give @s haversack:diamond_backpack", 0.2)
+        b.run("backpack on", 0.3)
+        for upgrade in ("magnet", "collector", "lunch_box"):
+            b.run(f"backpack fit {upgrade}", 0.1)
+        s.go_on(b, says("summon item ~3 ~ ~ {Item:{id:\"minecraft:cobblestone\",count:4}}", "clear @s cobblestone"))
+
+
 def creel(s):
     """Everybody walks and builds, and eight fish: strong ones are always on their hooks, and they reel."""
     everyday(s)
@@ -1298,6 +1310,7 @@ SCENES = {
     "nightfall": (nightfall, FLAT, []),
     "homestead": (homestead, FLAT, []),
     "bulwark": (bulwark, FLAT, ["maps"]),
+    "haversack": (haversack, FLAT, []),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),

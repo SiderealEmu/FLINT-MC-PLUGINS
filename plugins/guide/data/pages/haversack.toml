@@ -1,0 +1,25 @@
+name = "Haversack"
+summary = "Backpacks to wear, upgrade and dye"
+about = """
+Four backpacks, from leather to netherite. Everybody sees the one you wear on your back, and it takes no armor slot: a chestplate goes with it. Each has room for upgrades, and a dye gives it another color.
+What is in a backpack stays in it when it is dropped, put into a chest or made into a better one.
+"""
+adds = [
+  "Leather, iron, diamond and netherite backpacks with 18, 27, 36 and 45 slots",
+  "Five upgrades: magnet, collector's pouch, quick strap, lunch box and folding workbench",
+  "Seventeen colors",
+]
+start = """
+Make a leather backpack from six leather, two string and a chest in the middle.
+Use it to put it on. Then stand still and sneak twice to open it, or type /backpack.
+Sneak and use a backpack in your hand to look inside without putting it on.
+Below its slots are buttons to sort it, for upgrades and the color, and to take it off.
+For a better backpack, craft the one you have together with iron and leather, then diamonds and leather. A smithing table makes the netherite one.
+A backpack does not fit into a backpack. When you die, it goes where your other things go.
+"""
+owner = "config.toml sets whether a worn backpack stays on after death, whether sneaking twice opens it, and which upgrades work. /backpack list <player> and /backpack restore <number> bring a lost one back with all that was in it (permission haversack.admin)."
+
+[[open]]
+name = "Backpack"
+about = "Open the one on your back"
+command = "backpack"

@@ -1,0 +1,8 @@
+{
+	"credit": "A backpack's cloth, for the back of a player.",
+	"elements": [
+		{"from": [4.25, 0.75, 11], "to": [11.75, 9.5, 14.5], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "south": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "east": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "west": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "up": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "down": {"uv": [0, 0, 16, 16], "texture": "#cloth"}}},
+		{"from": [4, 8.25, 10.9], "to": [12, 11.25, 15], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "south": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "east": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "west": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "up": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "down": {"uv": [0, 0, 16, 16], "texture": "#cloth"}}},
+		{"from": [5.25, 1.25, 14.5], "to": [10.75, 5.25, 16], "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "east": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "west": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "up": {"uv": [0, 0, 16, 16], "texture": "#cloth"}, "down": {"uv": [0, 0, 16, 16], "texture": "#cloth"}}}
+	]
+}

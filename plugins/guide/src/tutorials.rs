@@ -40,7 +40,7 @@ macro_rules! bundled {
     };
 }
 bundled![
-    "armsmaster", "compendium", "create", "emberdeep", "essentials", "fathoms", "landmarks", "lastlight", "maps", "saga", "skills", "skywright", "tidewright", "uniquemobs", "waystones",
+    "armsmaster", "compendium", "create", "emberdeep", "essentials", "fathoms", "haversack", "landmarks", "lastlight", "maps", "saga", "skills", "skywright", "tidewright", "uniquemobs", "waystones",
 ];
 
 /// All lessons, by the plugin's id.

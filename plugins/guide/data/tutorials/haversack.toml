@@ -1,0 +1,10 @@
+[[lesson]]
+name = "Backpacks"
+about = "Wear one, open it and upgrade it"
+items = ["leather_backpack", "iron_backpack", "diamond_backpack", "netherite_backpack", "magnet", "collector", "strap", "lunch_box", "workbench"]
+[[lesson.step]]
+scene = "haversack_wear"
+text = "Use a backpack to put it on. Stand still and sneak twice to open it."
+[[lesson.step]]
+scene = "haversack_kit"
+text = "Its upgrades button has places for upgrades and for a dye. The magnet pulls things toward you."

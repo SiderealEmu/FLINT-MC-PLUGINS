@@ -1,0 +1,326 @@
+# flint --test-plugin <haversack.wasm> plugins/haversack/tests
+
+before every test
+  Alex joins as an operator in survival at 0 -60 0
+
+test What is in a worn backpack is there after a restart, and back in the hand
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex selects haversack:leather_backpack
+  Alex uses
+  Alex has no haversack:leather_backpack
+  Alex runs /backpack
+  Alex sees "Upgrades and color" in the menu
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex sees "Diamond" in the menu
+  Alex closes
+  Alex has no minecraft:diamond
+  the server restarts
+  Alex joins
+  Alex runs /backpack
+  Alex sees "Diamond" in the menu
+  Alex clicks "Take off"
+  Alex has 1 haversack:leather_backpack
+  Alex selects haversack:leather_backpack
+  Alex sneaks
+  Alex uses
+  Alex sees "Diamond" in the menu
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
+test It stays through a live update
+  console runs /give Alex haversack:iron_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  the server is updated
+  Alex runs /backpack
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
+test A backpack does not go into a backpack
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  console runs /give Alex haversack:iron_backpack
+  Alex runs /backpack
+  Alex clicks haversack:iron_backpack in the inventory with shift
+  Alex sees "A backpack does not fit into a backpack" in the action bar
+  Alex has 1 haversack:iron_backpack
+  Alex closes
+  Alex selects haversack:iron_backpack
+  Alex sneaks
+  Alex uses
+  Alex sees "Upgrades and color" in the menu
+  Alex clicks haversack:iron_backpack in the inventory with shift
+  Alex sees "A backpack does not fit into a backpack" in the action bar
+  Alex has 1 haversack:iron_backpack
+
+test Nor in a shulker box
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  console runs /setblock 2 -60 0 minecraft:shulker_box
+  console runs /item replace block 2 -60 0 container.0 with haversack:iron_backpack
+  console runs /loot give Alex mine 2 -60 0
+  Alex runs /backpack
+  Alex clicks minecraft:shulker_box in the inventory with shift
+  Alex sees "A backpack does not fit into a backpack" in the action bar
+  Alex has 1 minecraft:shulker_box
+
+test It falls with the rest when they die, and holds what it held
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  console runs /kill Alex
+  Alex is dead
+  check entity @e[type=item,nbt={Item:{components:{"minecraft:custom_data":{"flint:item":"haversack:leather_backpack"}}}}]
+  console runs /tp @e[type=item] 20 -60 20
+  Alex respawns
+  Alex runs /backpack
+  Alex sees "You wear no backpack" in the action bar
+  console runs /tp @e[type=item] Alex
+  Alex has 1 haversack:leather_backpack
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
+test It stays on with keep_inventory
+  console runs /gamerule keep_inventory true
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  console runs /kill Alex
+  Alex is dead
+  check not entity @e[type=item]
+  Alex respawns
+  Alex runs /backpack
+  Alex sees "Upgrades and color" in the menu
+
+test A full inventory keeps it on the back
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  console runs /give Alex minecraft:stone 2304
+  Alex runs /backpack off
+  Alex sees "Your inventory is full"
+  Alex runs /backpack
+  Alex sees "Upgrades and color" in the menu
+
+# (A Bedrock player of the tests takes the result without giving what it costs, so only Java here.)
+test A better one is the same one
+  Steve joins on java in survival at 1 -60 0
+  console runs /give Steve haversack:leather_backpack
+  console runs /give Steve minecraft:diamond 5
+  Steve runs /backpack on
+  Steve runs /backpack
+  Steve clicks minecraft:diamond in the inventory with shift
+  Steve closes
+  Steve runs /backpack off
+  console runs /setblock 2 -60 0 minecraft:crafting_table
+  console runs /give Steve minecraft:iron_ingot 6
+  console runs /give Steve minecraft:leather 2
+  Steve uses 2 -60 0
+  Steve clicks haversack:leather_backpack in the inventory
+  Steve clicks slot 5
+  Steve clicks minecraft:leather in the inventory
+  Steve clicks slot 2 with the right button
+  Steve clicks slot 8 with the right button
+  Steve clicks minecraft:iron_ingot in the inventory
+  Steve clicks slot 1 with the right button
+  Steve clicks slot 3 with the right button
+  Steve clicks slot 4 with the right button
+  Steve clicks slot 6 with the right button
+  Steve clicks slot 7 with the right button
+  Steve clicks slot 9 with the right button
+  Steve clicks slot 0 with shift
+  Steve closes
+  Steve has 1 haversack:iron_backpack
+  Steve has no haversack:leather_backpack
+  Steve runs /backpack on
+  Steve runs /backpack
+  Steve clicks "Diamond" with shift
+  Steve has 5 minecraft:diamond
+
+test A crafter keeps it the same one too
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  Alex runs /backpack off
+  console runs /setblock 2 -60 0 minecraft:crafter[orientation=up_north]{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:1},{Slot:1b,id:"minecraft:leather",count:1},{Slot:2b,id:"minecraft:iron_ingot",count:1},{Slot:3b,id:"minecraft:iron_ingot",count:1},{Slot:5b,id:"minecraft:iron_ingot",count:1},{Slot:6b,id:"minecraft:iron_ingot",count:1},{Slot:7b,id:"minecraft:leather",count:1},{Slot:8b,id:"minecraft:iron_ingot",count:1}]}
+  console runs /item replace block 2 -60 0 container.4 from entity Alex hotbar.0
+  console runs /clear Alex
+  console runs /setblock 2 -60 1 minecraft:redstone_block
+  wait 1 second
+  console runs /tp @e[type=item] Alex
+  Alex has 1 haversack:iron_backpack
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
+test Two packs of a kind are two packs
+  console runs /give Alex haversack:leather_backpack 1
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  console runs /give Alex haversack:leather_backpack 1
+  Alex selects haversack:leather_backpack
+  Alex sneaks
+  Alex uses
+  Alex sees "Upgrades and color" in the menu
+  Alex does not see "Diamond" in the menu
+
+test Two who look into one pack see the same things
+  Steve joins in survival at 1 -60 0
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  Alex runs /backpack list Alex
+  Alex sees "leather, 1 slots used"
+
+test Closed when the pack leaves the hands
+  console runs /give Alex haversack:leather_backpack
+  Alex selects haversack:leather_backpack
+  Alex sneaks
+  Alex uses
+  Alex sees "Upgrades and color" in the menu
+  console runs /clear Alex haversack:leather_backpack
+  wait 5 ticks
+  console runs /give Alex minecraft:stone
+  Alex does not see "Sort" in the menu
+
+test Upgrades and a color
+  console runs /give Alex haversack:iron_backpack
+  console runs /give Alex haversack:workbench
+  console runs /give Alex minecraft:red_dye 3
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks "Upgrades and color"
+  Alex sees "Upgrades" in the menu
+  Alex clicks haversack:workbench in the inventory with shift
+  Alex clicks minecraft:red_dye in the inventory with shift
+  Alex has no haversack:workbench
+  Alex has 2 minecraft:red_dye
+  Alex clicks "Back"
+  Alex sees "Crafting table" in the menu
+  Alex sees "1 of 2 upgrades" in the menu
+
+test The strap refills the hand, and the lunch box feeds
+  console runs /give Alex haversack:iron_backpack
+  console runs /give Alex haversack:strap
+  console runs /give Alex haversack:lunch_box
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks "Upgrades and color"
+  Alex clicks haversack:strap in the inventory with shift
+  Alex clicks haversack:lunch_box in the inventory with shift
+  Alex clicks "Back"
+  console runs /give Alex minecraft:bread 3
+  console runs /give Alex minecraft:dirt 4
+  Alex clicks minecraft:bread in the inventory with shift
+  Alex clicks minecraft:dirt in the inventory with shift
+  Alex closes
+  Alex has no minecraft:dirt
+  console runs /give Alex minecraft:dirt 1
+  Alex selects minecraft:dirt
+  Alex uses 2 -61 0
+  check block 2 -60 0 minecraft:dirt
+  Alex holds minecraft:dirt
+  Alex has 4 minecraft:dirt
+  console runs /effect give Alex minecraft:hunger 5 100
+  wait 8 seconds
+  Alex runs /backpack
+  Alex sees "Bread" in the menu
+  Alex clicks "Bread" with shift
+  Alex has 2 minecraft:bread
+
+test The magnet and the pouch bring things in
+  console runs /give Alex haversack:iron_backpack
+  console runs /give Alex haversack:magnet
+  console runs /give Alex haversack:collector
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks "Upgrades and color"
+  Alex clicks haversack:magnet in the inventory with shift
+  Alex clicks haversack:collector in the inventory with shift
+  Alex clicks "Back"
+  console runs /give Alex minecraft:cobblestone 10
+  Alex clicks minecraft:cobblestone in the inventory with shift
+  Alex closes
+  console runs /summon minecraft:item 4 -60 0 {Item:{id:"minecraft:cobblestone",count:7}}
+  console runs /summon minecraft:item 4 -60 1 {Item:{id:"minecraft:diamond",count:2}}
+  wait 4 seconds
+  check not entity @e[type=item]
+  Alex has 2 minecraft:diamond
+  Alex has no minecraft:cobblestone
+  Alex runs /backpack
+  Alex clicks "Cobblestone" with shift
+  Alex has 17 minecraft:cobblestone
+
+test An operator fits an upgrade
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  Alex runs /backpack fit magnet
+  Alex sees "It has the Magnet now."
+  Alex runs /backpack fit strap
+  Alex sees "It has no room for another upgrade"
+  Alex runs /backpack
+  Alex sees "1 of 1 upgrades" in the menu
+
+test Sorting keeps all there is
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  console runs /give Alex minecraft:stone 10
+  console runs /give Alex minecraft:diamond 3
+  Alex runs /backpack
+  Alex clicks minecraft:stone in the inventory with shift
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex clicks "Sort"
+  Alex clicks "Stone" with shift
+  Alex clicks "Diamond" with shift
+  Alex has 10 minecraft:stone
+  Alex has 3 minecraft:diamond
+
+test It stays on while the server is updated
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  the server is updated
+  Alex runs /backpack
+  Alex clicks "Diamond" with shift
+  Alex has 5 minecraft:diamond
+
+test A lost one comes back
+  console runs /give Alex haversack:leather_backpack
+  console runs /give Alex minecraft:diamond 5
+  Alex runs /backpack on
+  Alex runs /backpack
+  Alex clicks minecraft:diamond in the inventory with shift
+  Alex closes
+  Alex runs /backpack list Alex
+  Alex sees "leather, 1 slots used"
+
+test A pack item from a command does not stay on the ground
+  console runs /give Alex haversack:leather_backpack
+  wait 2 seconds
+  check not entity @e[type=item]
+
+test Players cannot hand them out
+  Steve joins in survival
+  Steve runs /backpack give netherite_backpack
+  Steve sees "Usage: /backpack [on | off]"
+  Steve has no haversack:netherite_backpack

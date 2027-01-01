@@ -2643,6 +2643,15 @@ fathoms:oyster_bed_top blocks/fathoms/oyster_bed_top
 fathoms:pearl_block blocks/fathoms/pearl_block
 gravestones:gravestone blocks/gravestones/gravestone
 groundswell:foam blocks/groundswell/foam
+haversack:collector items/haversack/collector
+haversack:diamond_backpack items/haversack/diamond_backpack
+haversack:iron_backpack items/haversack/iron_backpack
+haversack:leather_backpack items/haversack/leather_backpack
+haversack:lunch_box items/haversack/lunch_box
+haversack:magnet items/haversack/magnet
+haversack:netherite_backpack items/haversack/netherite_backpack
+haversack:strap items/haversack/strap
+haversack:workbench items/haversack/workbench
 homegrown:cabbage_seeds items/homegrown/cabbage_seeds
 homegrown:chili_seeds items/homegrown/chili_seeds
 homegrown:coffee_seeds items/homegrown/coffee_seeds

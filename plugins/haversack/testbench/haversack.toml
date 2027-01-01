@@ -1,0 +1,37 @@
+id = "haversack"
+name = "Haversack: a backpack on your back"
+about = "How the backpacks sit on you, and their screens"
+look = "You wear a diamond backpack. Look at yourself from the outside: walk, sneak, swim and turn on the spot. Then stand still and sneak twice to open it. The button with the pouch has the upgrades and a place for a dye. Your inventory has the other backpacks, all upgrades and some dyes."
+start = [
+  "gamemode survival @p",
+  "give @p haversack:diamond_backpack",
+  "/backpack on",
+  "give @p haversack:leather_backpack",
+  "give @p haversack:iron_backpack",
+  "give @p haversack:netherite_backpack",
+  "give @p haversack:magnet",
+  "give @p haversack:collector",
+  "give @p haversack:strap",
+  "give @p haversack:lunch_box",
+  "give @p haversack:workbench",
+  "give @p minecraft:red_dye",
+  "give @p minecraft:light_blue_dye",
+  "give @p minecraft:bread 16",
+]
+stop = []
+[[ask]]
+name = "The pack on your back"
+about = "Does it sit right while you walk, turn, sneak and swim?"
+answers = ["Yes", "It lags behind", "Wrong place or size", "Nothing shows"]
+[[ask]]
+name = "Looking down"
+about = "From your own eyes, look straight down. Is the pack in the way?"
+answers = ["No", "I see a little of it", "Yes, it blocks the view"]
+[[ask]]
+name = "Opening it"
+about = "Does sneaking twice while you stand still open it?"
+answers = ["Yes", "Sometimes", "It opens when I don't want it", "No"]
+[[ask]]
+name = "The screen"
+about = "Are the buttons below the slots clear, and do the upgrades go into their places?"
+answers = ["Yes", "Hard to tell", "Something is stuck", "Something else"]
