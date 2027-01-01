@@ -466,6 +466,22 @@ impl Haversack {
                 hand(&p, &ItemStack::new(&id, 1));
                 return Ok(format!("{} has it now.", p.name));
             }
+            // Into the one they wear.
+            ["fit", what] if admin => {
+                let p = sender.player().ok_or("Only players wear backpacks")?.clone();
+                let item = ItemStack::new(&format!("{ID}:{what}"), 1);
+                let u = Upgrade::of(&item.id).ok_or("There is no such upgrade. Tab lists them")?;
+                let pack = self.worn.get(&p.id).ok_or("You wear no backpack")?;
+                if pack.has(u) {
+                    return Err("It has that one already".into());
+                }
+                let place = kit(&pack.number);
+                let full: Vec<u32> = stash::items(&place)?.iter().map(|i| i.slot).collect();
+                let free = (FITTED..FITTED + pack.tier.places()).find(|s| !full.contains(s)).ok_or("It has no room for another upgrade")?;
+                stash::set(&place, free, Some(&item))?;
+                self.look_over(&p);
+                return Ok(format!("It has the {} now.", u.name()));
+            }
             ["list", name] if admin => {
                 let full = stash::names();
                 let mut any = Vec::new();
@@ -495,7 +511,7 @@ impl Haversack {
                 self.rules = Config::load().map_err(|e| format!("Nothing changed: {e}"))?;
                 return Ok("Read config.toml again.".into());
             }
-            _ if admin => return Err("Usage: /backpack [on | off | give <item> [player] | list <player> | restore <number> [player] | reload]".into()),
+            _ if admin => return Err("Usage: /backpack [on | off | give <item> [player] | fit <upgrade> | list <player> | restore <number> [player] | reload]".into()),
             _ => return Err("Usage: /backpack [on | off]".into()),
         }
         Ok(String::new())
@@ -786,8 +802,9 @@ impl Plugin for Haversack {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let players = || server::online_players().into_iter().map(|p| p.name).collect::<Vec<_>>();
         let (all, last): (Vec<String>, &str) = match args[..] {
-            [last] => (if admin { vec!["on", "off", "give", "list", "restore", "reload"] } else { vec!["on", "off"] }.into_iter().map(String::from).collect(), last),
+            [last] => (if admin { vec!["on", "off", "give", "fit", "list", "restore", "reload"] } else { vec!["on", "off"] }.into_iter().map(String::from).collect(), last),
             ["give", last] if admin => (things::items().into_iter().map(|i| i.name).collect(), last),
+            ["fit", last] if admin => (UPGRADES.map(|u| u.id().to_string()).to_vec(), last),
             ["give" | "restore", _, last] | ["list", last] if admin => (players(), last),
             _ => return Some(Vec::new()),
         };

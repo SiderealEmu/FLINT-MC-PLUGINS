@@ -268,6 +268,16 @@ test The magnet and the pouch bring things in
   Alex clicks "Cobblestone" with shift
   Alex has 17 minecraft:cobblestone
 
+test An operator fits an upgrade
+  console runs /give Alex haversack:leather_backpack
+  Alex runs /backpack on
+  Alex runs /backpack fit magnet
+  Alex sees "It has the Magnet now."
+  Alex runs /backpack fit strap
+  Alex sees "It has no room for another upgrade"
+  Alex runs /backpack
+  Alex sees "1 of 1 upgrades" in the menu
+
 test Sorting keeps all there is
   console runs /give Alex haversack:leather_backpack
   Alex runs /backpack on

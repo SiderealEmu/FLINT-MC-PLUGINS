@@ -34,7 +34,7 @@ colors it.
 
 ## For operators
 
-`/backpack give <item> [player]`, `list`, `restore` and `reload` need the permission `haversack.admin` (operators have it).
+`/backpack give <item> [player]`, `fit <upgrade>` (into the one you wear), `list`, `restore` and `reload` need the permission `haversack.admin` (operators have it).
 `plugins/haversack/config.toml` has the settings.
 
 ## Working on it

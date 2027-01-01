@@ -190,6 +190,11 @@ impl Look {
         out
     }
 
+    /// Its font for Java.
+    pub(crate) fn font(&self) -> String {
+        ["flint_panels:look/", self.name].concat()
+    }
+
     /// The letters of a picture of the whole screen, with how far each moves the pen.
     pub(crate) fn whole(&self, kind: &str) -> [(u32, i32); 2] {
         let n = self.back(kind);

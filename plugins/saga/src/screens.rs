@@ -18,6 +18,8 @@ pub enum View {
     Person(String),
     /// The name of the Quiet.
     Name,
+    /// Somebody would like to live with them: uuid and name.
+    Share(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -53,7 +55,7 @@ pub enum Tab {
 pub const TABS: [(Tab, &str, &str); 5] =
     [(Tab::Story, "saga:main", "Story"), (Tab::Side, "saga:gift", "Side Quests"), (Tab::Echoes, "saga:echo", "Echoes"), (Tab::People, "saga:talk", "People"), (Tab::Options, "flint_panels:gear", "Options")];
 
-pub const OPTIONS: [&str; 5] = ["board", "trail", "lantern", "home", "away"];
+pub const OPTIONS: [&str; 6] = ["board", "trail", "lantern", "home", "stakes", "away"];
 
 /// What is true of the player and the server, for the screens.
 pub struct Eyes<'a> {
@@ -256,6 +258,7 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
                 (Card::new("flint_panels:compass", "Lantern Guide Trail").value(on(!s.no_trail)).tone(tone(!s.no_trail)), None),
                 (Card::new("saga:main", "Replace Lantern").value("§7Get a new lantern if yours is lost").tone(Tone::Grey), None),
                 (Card::new("flint_panels:home", "Return to Hearth").value("§710 min cooldown, unavailable in combat").tone(Tone::Blue), None),
+                (Card::new("flint_panels:star", "Your Plot").value("§7Get stakes to mark out or move your plot").tone(Tone::Grey), None),
                 (Card::new("flint_panels:power", "Story Mode").value(if s.away { "§7Paused" } else { "§aActive" }).tone(tone(!s.away)), None),
             ]
         }
@@ -285,6 +288,13 @@ pub fn person(e: &Eyes, id: &str) -> Panel {
     let Some(who) = e.story.person(id) else { return Panel::new("", Body::Text(String::new())) };
     let mut p = Panel::new(&who.name, Body::Text(format!("§7{}§r\n\n{}", who.line, who.about)));
     p.foot = vec![foot("flint_panels:left", "Back", Tone::Grey)];
+    p
+}
+
+/// Somebody asks whether they may live there too.
+pub fn share(name: &str) -> Panel {
+    let mut p = Panel::new("Your House", Body::Text(format!("§6{name}§r would like to live here with you.\n\nThey could build, place and take away blocks on your plot, just as you can.")));
+    p.foot = vec![foot("flint_panels:star", "Welcome in", Tone::Green), foot("flint_panels:close", "Not now", Tone::Grey)];
     p
 }
 
@@ -381,7 +391,7 @@ mod tests {
                 bad.extend(panels::too_long(&ask(&e, &p.id, &picks)).into_iter().chain(panels::too_long(&person(&e, &p.id))));
             }
         }
-        bad.extend(panels::too_long(&name_it()));
+        bad.extend(panels::too_long(&name_it()).into_iter().chain(panels::too_long(&share(name))));
         assert!(bad.is_empty(), "{bad:#?}");
     }
 }

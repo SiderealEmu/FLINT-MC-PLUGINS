@@ -38,6 +38,8 @@ struct Viewer {
     said: u64,
     /// A boss is near, and its bar needs the place.
     boss: bool,
+    /// A fish is on their line, and its bars have the top of the screen.
+    fishing: bool,
 }
 
 pub struct Whatsit {
@@ -121,7 +123,7 @@ fn worth_naming(e: &Entity) -> bool {
 impl Viewer {
     fn load(p: &Player, first: Choice) -> Viewer {
         let choice = storage::get(&key(&p.uuid)).and_then(|s| Choice::from_text(&s)).unwrap_or(first);
-        Viewer { uuid: p.uuid.clone(), choice, shown: None, place: choice.place, missed: 0, said: 0, boss: false }
+        Viewer { uuid: p.uuid.clone(), choice, shown: None, place: choice.place, missed: 0, said: 0, boss: false, fishing: false }
     }
 
     fn hide(&mut self, id: i32) {
@@ -292,7 +294,7 @@ impl Whatsit {
             if p.edition == Edition::Bedrock && c.on && c.place == Place::Top && (self.turns + p.id as u64).is_multiple_of(5) {
                 v.boss = server::entities_near(p.location, BOSS_RANGE).iter().any(is_boss);
             }
-            let boss = v.boss && c.place == Place::Top;
+            let boss = (v.boss || v.fishing) && c.place == Place::Top;
             let line = if c.on && p.health > 0.0 && !boss { self.look(&p, &c) } else { None };
             let Some(v) = self.viewers.get_mut(&p.id) else { continue };
             match line {
@@ -358,6 +360,18 @@ impl Plugin for Whatsit {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.turn();
+        Outcome::Allow
+    }
+
+    /// `creel:fight` (`<player's entity id> on|off`): somebody fights a fish.
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == "creel:fight" {
+            let mut words = payload.split(' ');
+            let id: Option<i32> = words.next().and_then(|w| w.parse().ok());
+            if let Some(v) = id.and_then(|id| self.viewers.get_mut(&id)) {
+                v.fishing = words.next() == Some("on");
+            }
+        }
         Outcome::Allow
     }
 

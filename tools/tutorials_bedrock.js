@@ -73,7 +73,7 @@ async function main() {
   check('/tutorial lists the plugins', title() === 'flint:list:Tutorials' && labels().includes('Create'), [title(), labels()])
   save('tutorials')
   await pick('Create')
-  check('a plugin has lessons', title().startsWith('flint:lesson:Create') && labels().includes('First power'), [title(), labels()])
+  check('a plugin has lessons', title().startsWith('flint:lesson:Create') && labels().includes('Rotational Power'), [title(), labels()])
   save('lessons')
   // Every plugin with lessons, from its file's name, and all that `list.txt` says was drawn.
   const guide = `${__dirname}/../plugins/guide`
@@ -95,8 +95,8 @@ async function main() {
   check('Next goes through all of them', drawn.length > 0 && drawn.every(n => names.has(n)), drawn.filter(n => !names.has(n)))
   await run('/tutorial belts')
   read()
-  check('a lesson opens by its name', shown && title().startsWith('flint:lesson:Create') && /§e/.test(shown.buttons[labels().indexOf('Belts')].text), title())
-  await pick('All lessons')
+  check('a lesson opens by its name', shown && title().startsWith('flint:lesson:Create') && /§e/.test(shown.buttons[labels().indexOf('Mechanical Belts')].text), title())
+  await pick('All tutorials')
   check('and leads back to the list', title() === 'flint:list:Tutorials', title())
   c.close()
   process.exit(failed ? 1 : 0)
