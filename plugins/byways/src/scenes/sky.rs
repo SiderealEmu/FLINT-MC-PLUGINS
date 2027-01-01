@@ -292,8 +292,8 @@ pub async fn two_lights(s: Stage) -> bool {
         };
         let (who, true_) = (folk[k], k == honest);
         let text = if asked == 0 { "I know the safe path. Follow the other one and you'll end up knee-deep in mud." } else { "Ready to go? Fog's only getting thicker." };
-        // (Who walks over to the other one gets no answer here.)
-        let n = s.ask(who, text, &["Is that a lantern in your hand?", "Is it nighttime?", "Is the other one lying?", "Lead the way."]).await;
+        // (Who walks over to the other one, 12 blocks away, gets no answer here, but there.)
+        let n = s.ask_near(who, text, &["Is that a lantern in your hand?", "Is it nighttime?", "Is the other one lying?", "Lead the way."], 6.0, 10).await;
         asked += 1;
         match n {
             None => continue,
