@@ -567,9 +567,9 @@ dependencies = [
 name = "guide"
 version = "0.1.61"
 dependencies = [
- "flint-plugin 0.156.0",
+ "flint-plugin 0.157.0",
  "impact",
- "panels",
+ "panels-157",
  "serde",
  "serde_json",
  "toml",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.30"
+version = "0.1.32"
 dependencies = [
  "claims",
  "crowd-now",

@@ -44,6 +44,40 @@ done = [
 ]
 reward = ["minecraft:cooked_beef 8", "minecraft:shield 1", "xp 30"]
 
+# The player's own house: a plot they choose themselves (`plot`), and what has to be round them when they stand in
+# what they built there (`home <what>`, see src/homes.rs). Nothing waits for it.
+
+[[quest]]
+id = "own_house"
+title = "A Place of Your Own"
+chapter = 1
+aside = true
+giver = "maren"
+after = ["first_night"]
+minutes = 30
+about = "Everyone who stays at the Hearth gets a plot, and that includes me. Maren gave me a set of stakes. I can pick the ground and build whatever I like on it."
+offer = [
+  "Nell's been here ten minutes and she's already arguing about where the kitchen goes. So, um. What about you? You can't sleep by my fire forever. Well, you can. Your back won't thank you.",
+  "Here, take these stakes. Walk out past where the others are settling, find some ground you like, and knock them in. That bit's yours then, and nobody else builds on it.",
+  "I'm not telling you what to build. Walls, a roof, a door that shuts. A bed, and somewhere to keep your things. The rest is your business.",
+]
+yes = "I'd like that"
+during = "Found a spot yet? Hold the stakes and walk around, you'll see what fits. And if you hate it, pull them up and try somewhere else."
+gift = ["saga:stakes 1"]
+steps = [
+  ["plot | Pick a spot near the Hearth and tap the ground with your stakes"],
+  ["home room | Build walls and a roof on your plot, then step inside", "home door | Give it a door"],
+  ["home bed | Put a bed inside", "home chest | Put a chest or barrel inside", "home light | Put a light inside"],
+]
+say.voice1 = ["Four stakes in the grass. It doesn't look like much yet, but it's yours."]
+say.voice2 = ["The wind stops at the wall. You catch yourself wiping your boots at the door."]
+done = [
+  "I saw the light in your window from here. Took me a second to work out whose it was.",
+  "I've changed your page in the ledger. It used to say \"came out of the dark, no luggage.\" Now it says you live here.",
+  "Tobin's been stamping out a path to your door since this morning. Nell sent a cake. Don't tell her if it's dry, she'll only bake another one.",
+]
+reward = ["minecraft:cake 1", "minecraft:painting 2", "minecraft:lantern 2", "minecraft:flower_pot 2", "xp 60"]
+
 # Every house of the Hearth is built in a quest of its own: a plot with stakes, then what the
 # player brings, part by part (`build <house> <part>`, see src/works.rs). `?hearth:inn:1`: only
 # while nobody has brought that yet. `stood`: what is said when others have built it already.

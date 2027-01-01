@@ -310,7 +310,7 @@ impl Built {
     /// The same before it is there: from what its template has at the height of the ground.
     pub fn footings(&self) -> Vec<(BlockPos, String)> {
         let blocks = self.placing().and_then(|(at, how)| template::blocks(&format!("saga:{}", self.plan), at, how).ok()).unwrap_or_default();
-        let floor: std::collections::HashSet<(i32, i32)> = blocks.iter().filter(|(p, block)| p.y == self.y && !open(block)).map(|(p, _)| (p.x, p.z)).collect();
+        let floor: std::collections::HashSet<(i32, i32)> = blocks.iter().filter(|(p, block)| p.y == self.y && !open(block) && short(block) != "water").map(|(p, _)| (p.x, p.z)).collect();
         self.under(&|x, z| floor.contains(&(x, z)))
     }
 
@@ -325,8 +325,9 @@ impl Built {
     pub fn build_step(&self, step: u8) -> Result<(), String> {
         match step {
             0 => self.make_room(),
-            1 => self.place(),
-            _ => self.fill_under(),
+            // (Before it is there itself, or the gravel in its floor falls where the land is lower.)
+            1 => self.fill_under(),
+            _ => self.place(),
         }
     }
 
@@ -348,15 +349,10 @@ impl Built {
     }
 
     fn fill_under(&self) -> Result<(), String> {
-        let d = self.dim();
         if matches!(self.plan.as_str(), "unwritten" | "pond") {
             return Ok(());
         }
-        let floor = |x: i32, z: i32| {
-            let here = server::get_block(d.block(x, self.y, z));
-            !open(&here) && short(&here) != "water"
-        };
-        for (at, block) in self.under(&floor) {
+        for (at, block) in self.footings() {
             server::set_block(at, &block)?;
         }
         Ok(())

@@ -58,9 +58,13 @@ fn lines_of(kind: &Kind, text: &str) -> Vec<String> {
 pub fn pages(p: &Panel, java: bool) -> usize {
     match &p.body {
         Body::Rows(r) | Body::Wide(r) | Body::Dial(r) => r.len().div_ceil(per_page(&p.body, java)).max(1),
-        Body::Text(t) if java => lines_of(&layout::TEXT, t).len().div_ceil(text_lines(&layout::TEXT)).max(1),
+        Body::Text(t) if java => text_pages(&lines_of(&layout::TEXT, t)),
         _ => 1,
     }
+}
+
+fn text_pages(lines: &[String]) -> usize {
+    lines.len().div_ceil(text_lines(&layout::TEXT)).max(1)
 }
 
 fn text_lines(kind: &Kind) -> usize {
@@ -125,7 +129,8 @@ impl Sheet {
 /// A panel in its places. `page`: of a long list or text.
 pub fn lay(p: &Panel, look: &'static Look, page: usize, edition: Edition) -> Sheet {
     let java = edition == Edition::Java;
-    let of = pages(p, java);
+    // (Words are broken into lines below, and that tells how many pages there are.)
+    let of = if matches!(p.body, Body::Text(_)) { 1 } else { pages(p, java) };
     let mut out = Sheet::new(&layout::CARDS, look, &p.title);
     (out.right, out.note) = (p.right.clone(), p.note.clone());
     let per = per_page(&p.body, java);
@@ -151,7 +156,9 @@ pub fn lay(p: &Panel, look: &'static Look, page: usize, edition: Edition) -> She
             out.kind = &layout::TEXT;
             out.text = text.clone();
             let most = text_lines(out.kind);
-            out.lines = lines_of(out.kind, text).into_iter().skip(page * most).take(most).collect();
+            let lines = lines_of(out.kind, text);
+            let of = if java { text_pages(&lines) } else { 1 };
+            out.lines = lines.into_iter().skip(page * most).take(most).collect();
             out.spots = tabs(TABS);
             out.spots.extend(below(p, page, 1));
             // (The buttons below are its own, so its pages are turned beside the title.)
