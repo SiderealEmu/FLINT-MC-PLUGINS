@@ -53,7 +53,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`seamless`](plugins/seamless) | Glass, panes, bookshelves, sandstone, metal and polished stone without the lines between blocks: a wall of them looks like one piece | 1 |
 | [`seasons`](plugins/seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 4 |
 | [`skills`](plugins/skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
-| [`skywright`](plugins/skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
+| [`skywright`](plugins/skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 3 |
 | [`tempest`](plugins/tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer | 3 |
 | [`testbench`](plugins/testbench) | For operators: an item with a list of tests to start, look at and answer with buttons; other plugins can add theirs | – |
 | [`threshold`](plugins/threshold) | Portals you look through: the Nether shows behind its portals, and any two doorways can be linked, with everything on the other side in sight | 4 |
