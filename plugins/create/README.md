@@ -378,8 +378,8 @@ seventeen colours facing six ways would need more see-through block states than 
 holds for all plugins together (182). The other parts are still cubes with a picture of the part
 that turn the way Create's blocks do (`create:mechanical_drill[facing=up]`), and do not
 visibly rotate yet. Each gap is listed in
-[docs/API-GAPS.md](../../docs/API-GAPS.md), with the Flint feature that will fix it; the
-[roadmap](../../docs/ROADMAP.md) has the rest of Create.
+[API-GAPS.md](API-GAPS.md), with the Flint feature that will fix it; the
+[roadmap](ROADMAP.md) has the rest of Create.
 
 ## Code
 
