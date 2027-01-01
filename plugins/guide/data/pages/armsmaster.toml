@@ -13,7 +13,7 @@ adds = [
 start = """
 Run /armsmaster to browse all weapon types and their stats in the Armoury.
 Attack three times in rhythm to execute a combo. Use a weapon (right-click or left trigger) to activate its special move; if you're holding a shield in your offhand, sneak-use instead.
-Hold a movement direction and double-tap sneak to dodge roll.
+Hold a movement direction and double-tap sneak to dodge roll. A thin line along the hunger bar fills up until you can roll again.
 """
 owner = "Configure cleave damage, dodge roll settings, and chest loot rates in plugins/armsmaster/config.toml. Cleave attacks do not hit players unless PvP cleave is enabled. Java players can install the Flint companion mod for full third-person weapon animations; Bedrock works out of the box."
 [[open]]
