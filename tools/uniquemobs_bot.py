@@ -92,7 +92,7 @@ def main():
             d = data(op, mob)
             health = float(re.search(r"Health: ([\d.]+)f", d).group(1)) if "Health" in d else 0
             geared = d.count(f'"flint:item": "uniquemobs:{kind}_') == 4 or kind in ("broodmother", "walking_bomb", "dreadweave")
-            ok.append("is here" in r and "☠" in d and geared and health > 30 and any("☠" in t for t in title))
+            ok.append("Spawned" in r and "☠" in d and geared and health > 30 and any("☠" in t for t in title))
             if not ok[-1]:
                 print(kind, tier, r, health, geared, title)
             clear(op)
@@ -129,6 +129,11 @@ def main():
     op.run("data merge entity @e[type=zombie,limit=1] {CustomNameVisible:1b}", 0.3)
     expect("CustomNameVisible" in data(op, "zombie"), "(the name is on show now)")
     op.run("plugins reload", 6)
+    for _ in range(40):  # (With all plugins it takes some seconds.)
+        if "CustomNameVisible" not in data(op, "zombie"):
+            break
+        op.pump(1)
+    op.pump(2)
     expect("CustomNameVisible" not in data(op, "zombie"), "a mini-boss of an older version hides its name once it is found again")
     clear(op)
 
@@ -142,7 +147,7 @@ def main():
     items = " ".join(op.run("data get entity @s Inventory", 1.5))
     print("loot:", re.findall(r'"flint:item": "([\w:]+)"', items), sorted(set(re.findall(r'id: "([\w:]+)"', items))))
     expect("uniquemobs:butcher_" in items and "minecraft:diamond" in items, "a beaten Nightmare leaves a piece of its gear and diamonds")
-    expect(any("has beaten" in c for c in heard), "everyone hears of it")
+    expect(any(" defeated " in c for c in heard), "everyone hears of it")
     points = " ".join(op.run("xp query @s levels", 0.3))
     expect(int(re.search(r"has (\d+)", points).group(1)) >= 7, "it gives experience")
     op.pk.clear()

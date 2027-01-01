@@ -44,7 +44,13 @@ pub fn tool(id: Option<&str>) -> Tool {
         "fathoms:harpoon_gun" => return Tool::Crossbow,
         "lastlight:dawnbreaker" | "lastlight:prismblade" | "lastlight:unwriter" | "lastlight:herders_crook" => return Tool::Sword,
         "lastlight:starfall_bow" => return Tool::Bow,
-        "lastlight:star_pick" => return Tool::Pickaxe,
+        "lastlight:star_pick" | "emberdeep:smelters_pick" | "landmarks:kings_pick" => return Tool::Pickaxe,
+        "emberdeep:kingsbrand" | "emberdeep:ash_reaper" | "emberdeep:abbots_crook" => return Tool::Sword,
+        "emberdeep:foundry_maul" | "landmarks:stonefist" => return Tool::Axe,
+        "emberdeep:ember_bow" => return Tool::Bow,
+        "landmarks:hollow_edge" | "landmarks:sunlance" | "landmarks:frostfang" | "landmarks:thornwhip" | "landmarks:stormcaller" | "landmarks:tidecaller" | "landmarks:gladius" => {
+            return Tool::Sword;
+        }
         _ => {}
     }
     let id = id.rsplit(':').next().unwrap_or(id);
@@ -264,6 +270,7 @@ mod tests {
         assert_eq!(tool(Some("minecraft:wooden_spear")), Tool::Spear);
         assert_eq!(tool(Some("minecraft:dirt")), Tool::Other);
         assert_eq!((tool(Some("armsmaster:iron_doubleaxe")), tool(Some("armsmaster:netherite_katana")), tool(Some("armsmaster:thunderbox"))), (Tool::Axe, Tool::Sword, Tool::Crossbow));
+        assert_eq!((tool(Some("landmarks:stonefist")), tool(Some("landmarks:gladius")), tool(Some("emberdeep:ember_bow")), tool(Some("emberdeep:smelters_pick"))), (Tool::Axe, Tool::Sword, Tool::Bow, Tool::Pickaxe));
         assert_eq!(tool(None), Tool::Fist);
         assert_eq!((tier("minecraft:golden_pickaxe"), tier("minecraft:netherite_pickaxe"), tier("gems:ruby_pickaxe")), (0, 4, 4));
     }

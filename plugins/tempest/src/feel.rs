@@ -394,9 +394,11 @@ pub fn particle(name: &str, colour: u32, scale: f64, at: Location, to: Vec3, spe
     }
 }
 
-/// Whether they wear a piece of leather, which keeps the cold out as it does in powder snow.
+/// Whether they wear a piece of leather, which keeps the cold out as it does in powder snow, or Emberdeep's whole Rime
+/// armor, which no cold gets through.
 fn dressed(id: i32) -> bool {
-    server::inventory(id).iter().skip(36).take(4).flatten().any(|i| i.id.starts_with("minecraft:leather_"))
+    let worn: Vec<_> = server::inventory(id).into_iter().skip(36).take(4).flatten().collect();
+    worn.iter().any(|i| i.id.starts_with("minecraft:leather_")) || worn.iter().filter(|i| i.id.starts_with("emberdeep:rime_")).count() == 4
 }
 
 fn in_water(p: &Player) -> bool {

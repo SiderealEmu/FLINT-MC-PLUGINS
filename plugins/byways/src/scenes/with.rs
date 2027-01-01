@@ -510,7 +510,7 @@ pub async fn wet_floor(s: Stage) -> bool {
         n += 1;
         if s.is_there(ina) && n % 5 != 0 {
             s.swing(ina);
-            s.sound("block.sand.brush", &s.place(ina), 1.4, 0.8);
+            s.sound("item.brush.brushing.sand", &s.place(ina), 1.4, 0.8);
             s.dust("bubble", &s.place(ina).offset(0.0, 0.2, 0.0), 10, 0.5, 0.02);
         }
     });

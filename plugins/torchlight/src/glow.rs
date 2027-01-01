@@ -22,6 +22,10 @@ const ITEMS: &[(&str, u8)] = &[
     ("emberdeep:ember_shard", 7),
     ("fathoms:angler_light", 12),
     ("lastlight:star_shard", 7),
+    ("saga:lantern", 12),
+    ("landmarks:delvers_lamp", 14),
+    ("landmarks:sun_heart", 9),
+    ("wilderkin:phoenix_plume", 7),
 ];
 
 /// Mobs that glow by themselves, and what flies and burns.

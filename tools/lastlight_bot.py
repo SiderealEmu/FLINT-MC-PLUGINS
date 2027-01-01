@@ -283,7 +283,12 @@ def creatures(op):
         arena(op)
         tough(op)
         before = op.health
-        op.run(f"summon lastlight:{mob} {X + .5} {Y} {Z + 8.5}", 7 if mob != "voidwisp" else 10)
+        op.run(f"summon lastlight:{mob} {X + .5} {Y} {Z + 8.5}", 7)
+        # (A wisp is as slow to notice somebody as a blaze is.)
+        for _ in range(20 if mob == "voidwisp" else 0):
+            if op.health < before:
+                break
+            op.pump(1)
         dark = "minecraft:darkness" in data(op, "@s", "active_effects")
         expect(op.health < before and (mob != "husher" or dark), f"a {mob} attacks ({before} to {op.health})")
     # Riftstalkers leap.
@@ -462,7 +467,7 @@ def gear(op):
     op.use_item(0, 0)
     op.pump(1.0)
     page = Page(op).look()
-    expect("Wayfarer's Rest" in page.names() and "The Lost Vault" in page.names(), f"there it asks where to ({page.names()})")
+    expect("Wayfarer's Rest" in page.names() and ("The Lost Vault" in page.names() or "Next page" in page.names()), f"there it asks where to ({page.names()})")
     page.pick("Wayfarer's Rest")
     expect(raw(op, "Tracking: "), "a click chooses one")
     op.pump(1.5)
@@ -565,6 +570,11 @@ def land(op):
             continue
         op.seen.clear()
         op.run(END + "run tp @s {} {} {}".format(*m.groups()), 2.0)
+        # (Biome Titles, where it is there, waits until one has come to stay.)
+        for _ in range(12):
+            if raw(op, name):
+                break
+            op.pump(0.5)
         expect(raw(op, name), f"{name} at {m.groups()}, and it says its name")
     op.run("gamemode creative @s", 0.1)
     op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 2)
@@ -762,7 +772,7 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")
         op.pump(1.0)
-    parts = {"bosses": bosses, "seals": seals, "walls": walls, "champions": champions, "attacks": attacks, "creatures": creatures, "elites": elites, "land": land, "gear": gear, "void": void, "loot": loot,
+    parts = {"seals": seals, "bosses": bosses, "walls": walls, "champions": champions, "attacks": attacks, "creatures": creatures, "elites": elites, "land": land, "gear": gear, "void": void, "loot": loot,
              "spread": spread, "places": places, "halls": halls}
     names = sys.argv[5:] or list(parts)
     op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 3)

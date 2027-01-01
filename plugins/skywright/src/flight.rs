@@ -22,6 +22,9 @@ pub const SCREWS_PER_DRIVE: f64 = 4.0;
 const BURN: f64 = 0.25;
 pub const SPRING_FULL: f64 = 12_000.0;
 
+/// The share of her airscrews' push that the strongest wind adds or takes.
+const WIND: f64 = 0.45;
+
 const CLIMB: f64 = 0.25;
 const SINK: f64 = 0.22;
 /// The fastest a ship falls.
@@ -242,6 +245,22 @@ pub fn steer(rig: &Rig, m: &mut Motion, helm: Helm, hot: f64, drives: f64) -> Us
     used
 }
 
+/// After `steer`: a wind from behind helps her airscrews, one from ahead holds her up, by a fifth in the worst storm.
+/// It never pushes her off the way she points, so ships that fly by themselves still find their harbours, and one that
+/// hovers stays where she is.
+pub fn blow(rig: &Rig, m: &mut Motion, helm: Helm, drives: f64, wind: [f64; 2]) {
+    let wanted = rig.screws();
+    if wanted == 0.0 || helm.throttle == 0.0 {
+        return;
+    }
+    let power = (drives * SCREWS_PER_DRIVE / wanted).min(1.0);
+    let ahead = turned(rig.ahead, m.yaw);
+    let with = (wind[0] * ahead[0] + wind[1] * ahead[1]).clamp(-1.0, 1.0);
+    let push = helm.throttle.abs() * rig.along * SCREW_FORCE * power / rig.weight.max(1.0) * with * WIND;
+    m.vel[0] += push * ahead[0];
+    m.vel[2] += push * ahead[1];
+}
+
 /// One tick with the wheels on the ground, after `steer`: they pull or brake her along the way
 /// she points, keep her from sliding sideways and steer her. Returns the share of full drive
 /// this took.
@@ -408,6 +427,26 @@ mod tests {
         let mut m = still();
         fly(&rig, &mut m, ahead, 1.0, 0.0, 400);
         assert!(m.vel[2].abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_wind_helps_or_hinders_but_never_carries_her_off() {
+        let rig = Rig::of(&airship());
+        let ahead = Helm { throttle: 1.0, ..Helm::default() };
+        let speed = |helm: Helm, wind: [f64; 2]| {
+            let mut m = still();
+            for _ in 0..600 {
+                steer(&rig, &mut m, helm, 1.0, 1.0);
+                blow(&rig, &mut m, helm, 1.0, wind);
+            }
+            (-m.vel[2], m.vel[0])
+        };
+        // (Ahead is north.)
+        let (calm, with, against, aside) = (speed(ahead, [0.0; 2]), speed(ahead, [0.0, -1.0]), speed(ahead, [0.0, 1.0]), speed(ahead, [1.0, 0.0]));
+        assert!(with.0 > calm.0 * 1.1 && with.0 < calm.0 * 1.3, "{calm:?} {with:?}");
+        assert!(against.0 < calm.0 * 0.9 && against.0 > calm.0 * 0.65, "{calm:?} {against:?}");
+        assert!((aside.0 - calm.0).abs() < 1e-9 && aside.1.abs() < 1e-9);
+        assert!(speed(Helm::default(), [0.0, 1.0]).0.abs() < 1e-9);
     }
 
     #[test]

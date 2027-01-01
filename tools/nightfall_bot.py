@@ -55,7 +55,7 @@ def main():
 
     def many(more=""):
         # (All of them: what kinds come is chance, and on flat land slimes fill the room at first.)
-        return number(f"execute if entity @e[type=!player,type=!item,type=!experience_orb,distance=..140{more}]")
+        return number(f"execute if entity @e[type=!player,type=!item,type=!experience_orb,type=!item_display,type=!block_display,type=!text_display,type=!interaction,type=!mannequin,distance=..140{more}]")
 
     run("difficulty normal", "gamerule advance_time false", "gamerule natural_health_regeneration false", "gamemode creative", "kill @e[type=!player]", "nightfall auto", "time set 1000")
     expect("full" in run("nightfall").lower(), "/nightfall tells of tonight and the moon")

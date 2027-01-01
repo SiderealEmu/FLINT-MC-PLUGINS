@@ -50,7 +50,7 @@ def main():
     op.run("clear")
 
     def count(what):
-        r = " ".join(op.run(f"execute if entity @e[type=item_display,{what}]", 0.25))
+        r = " ".join(op.run(f"execute at @s if entity @e[type=item_display,distance=..30,{what}]", 0.25))
         m = re.search(r"Count: (\d+)", r)
         return int(m[1]) if m else 0
 

@@ -123,15 +123,15 @@ def main():
         for who in (bob, ann):
             go(who, 109, z)
             said = use(who, 107, 0, z)
-            page = Page(who).look() if "somebody else" not in said else None
+            page = Page(who).look() if "someone else" not in said else None
             if page and helm.startswith("sky") and who is bob:
-                page.pick("Cast off", 0.8)
+                page.pick("Launch", 0.8)
                 said = " | ".join(who.chat)
             name = helm.split(":")[0]
             if who is bob:
-                expect("somebody else's land" in said and is_(105, 0, z, "oak_planks"), f"{name}: Bob does not take planks off Ann's land ({said})")
+                expect("someone else's claimed land" in said and is_(105, 0, z, "oak_planks"), f"{name}: Bob does not take planks off Ann's land ({said})")
             else:
-                expect(page and "Cast off" in str(page.names()), f"{name}: Ann may ({said})")
+                expect(page and ("Launch" if name == "skywright" else "Cast Off") in page.names(), f"{name}: Ann may ({said})")
     print(f"{RESULTS.count(True)} of {len(RESULTS)} passed")
     sys.exit(0 if all(RESULTS) else 1)
 

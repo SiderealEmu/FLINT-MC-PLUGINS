@@ -389,7 +389,7 @@ def steam(c):
     op.run(f"setblock {x + 12} -1 {z + 4} tidewright:screw[facing=south]", 0.1)
     op.run(f"setblock {x + 7} 0 {z + 1} tidewright:helm[facing=south]", 0.1)
     op.run(f"setblock {x + 7} 0 {z + 3} barrel{{Items:[{{Slot:0b,id:\"minecraft:coal\",count:9}}]}}", 0.1)
-    op.run(f"give {NAME} coal 8", 0.2)
+    op.run(f"item replace entity {NAME} weapon.mainhand with coal 8", 0.2)
     op.run(f"tp {NAME} {x + 8}.5 0 {z + 1}.5", 0.8)
     for _ in range(2):
         op.use_on(x + 9, 0, z)

@@ -608,7 +608,7 @@ fn dig_vein(p: &Player, pos: BlockPos, block: &str) {
     while let Some(at) = next.pop_front() {
         for k in 0..27 {
             let q = at.offset(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1);
-            if (dug as usize) < VEIN && seen.insert((q.x, q.y, q.z)) && ore(&server::get_block(q)).as_ref() == Some(&own) && server::break_block(q, p.game_mode != GameMode::Creative) {
+            if (dug as usize) < VEIN && seen.insert((q.x, q.y, q.z)) && ore(&server::get_block(q)).as_ref() == Some(&own) && claims::player(&p.uuid, q) && server::break_block(q, p.game_mode != GameMode::Creative) {
                 dug += 1;
                 next.push_back(q);
             }

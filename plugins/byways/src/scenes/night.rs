@@ -140,7 +140,7 @@ pub async fn campfire(s: Stage) -> bool {
     let far = |s: &Stage, turn: f64, l: f64| s.round(turn, l);
     s.say(old, "Forty years I hunted this stretch. Deer, mostly. And one winter, something that wasn't.").await;
     s.wait(16).await;
-    s.sound("entity.wolf.howl", &far(&s, 150.0, 22.0), 2.0, 0.7);
+    s.sound("entity.wolf.whine", &far(&s, 150.0, 22.0), 2.0, 0.7);
     s.wait(40).await;
     s.say(old, "It never came close. That was the thing. You'd only hear it when you'd stopped walking.").await;
     let step = far(&s, 190.0, 11.0);
@@ -304,7 +304,7 @@ pub async fn star(s: Stage) -> bool {
             s.gift("diamond", 1);
             s.gift("glowstone", 6);
             s.learn(12);
-            server::set_weather(Weather::Rain, Some(2_400));
+            super::sky::rain(&l, 2.0);
         }
         _ => s.puff(body),
     }

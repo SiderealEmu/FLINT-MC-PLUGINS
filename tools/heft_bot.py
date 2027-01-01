@@ -55,7 +55,7 @@ def main():
         op.run(f'summon item {x} {y} {z} {{Item:{{id:"minecraft:{what}",count:{count}}},{more}}}', 0.05)
 
     def count(kind):
-        r = " ".join(op.run(f"execute if entity @e[type={kind}]", 0.3))
+        r = " ".join(op.run(f"execute at @s if entity @e[type={kind},distance=..30]", 0.3))
         m = re.search(r"Count: (\d+)", r)
         return int(m[1]) if m else 0
 
@@ -146,7 +146,11 @@ def main():
     op.run("kill @e[type=item_display]", 1.6)
     expect(count("item_display") == 1, "what is shown of it comes back when something takes it away")
 
-    op.run("plugins off heft", 1.5)
+    said = op.run("plugins off heft", 1.5)
+    for _ in range(40):  # (With all plugins it takes some seconds.)
+        if any("Stopped" in c for c in said):
+            break
+        said = op.run("plugins", 1.0) + op.chat
     r = "".join(op.run("data get entity @e[type=item,limit=1]", 0.4))
     expect("stick" in r and "seen_by" not in r and count("item_display") == 0, "without the plugin the game shows it as ever")
     op.run("plugins on heft", 1.5)

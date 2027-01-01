@@ -27,7 +27,7 @@ sink one by one, though she floats on the server.
 | Part | What it does |
 |---|---|
 | Oar | Rows, at the water line, while someone has the wheel (up to 8 count) |
-| Canvas, also black, red and blue | A sail. Pulls best with the wind, which turns slowly and freshens in rain. Create's sails work too |
+| Canvas, also black, red and blue | A sail. Pulls best with the wind, which turns slowly and freshens in rain. With [Tempest](../tempest) it is the wind of that place: storms drive her hard, a calm hardly at all. Create's sails work too |
 | Ship's Screw | Pushes as fast as its shaft turns it. The blades point out, the shaft goes into its back |
 | Rudder | Turns her faster while she moves (up to 3 count) |
 | Ballast Tank | Lets her dive (sprint) and rise (jump) |

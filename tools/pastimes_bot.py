@@ -302,7 +302,11 @@ def main():
     pos = number("Pos", "SitPal")
     expect(pos and abs(pos[1] - fy) < 0.1 and abs(pos[2] - 2.5) < 0.2, f"and comes back standing where they stood ({pos})")
     click(0, 0, 4)
-    op.run("plugins off pastimes", 1.5)
+    said = op.run("plugins off pastimes", 1.5)
+    for _ in range(40):  # (With all plugins it takes some seconds.)
+        if any("Stopped" in c for c in said):
+            break
+        said = op.run("plugins", 1.0) + op.chat
     pos = number("Pos")
     expect(not ok(f"if entity {SEAT}") and pos and abs(pos[1] - fy) < 0.1, f"without the plugin nobody is left sitting ({pos})")
     op.run("plugins on pastimes", 1.0)

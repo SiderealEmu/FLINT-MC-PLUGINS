@@ -768,6 +768,9 @@ impl UniqueMobs {
                         at = foot;
                     }
                     if let Ok(new) = server::spawn_entity(&CREATURES[i].kind(), at, None) {
+                        if self.peril.is_red() {
+                            server::publish(peril::RED_CAME, &new.to_string());
+                        }
                         if hides {
                             self.pack.hide(new, i, &at, now);
                         }
