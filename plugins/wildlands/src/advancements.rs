@@ -34,7 +34,7 @@ fn of(n: usize) -> &'static [Named] {
 
 pub fn all(choice: &Choice) -> Vec<Feat> {
     let there = |b: &Named| at(json!({"biomes": format!("wildlands:{}", b.id)}));
-    let mut v = vec![Feat::tab("minecraft:grass_block", "Wildlands", "Explore 94 new biomes across the world")];
+    let mut v = vec![Feat::tab("minecraft:grass_block", "Wildlands", "Explore 95 new biomes across the world")];
     for (n, (id, _, icon, one, every)) in LANDS.iter().enumerate() {
         let on: Vec<&Named> = of(n).iter().filter(|b| !choice.off.contains(b.id)).collect();
         if on.is_empty() {

@@ -47,7 +47,7 @@ const LAND: [[Table; 2]; 2] = [
             ["~frozen_steppe", "snowy_plains", "~snowy_birchwood", "~snowy_pinewood", "~snowy_pinewood"],
             ["~steppe", "~wildflower_prairie", "~mixed_woodland", "taiga", "~redwood_forest"],
             ["~prairie", "~wildflower_prairie", "~maple_forest", "~silver_birch_dell", "~ancient_oakwood"],
-            ["savanna", "~golden_savanna", "~olive_grove", "~rainforest", "~rainforest"],
+            ["~grass_sea", "~golden_savanna", "~olive_grove", "~rainforest", "~rainforest"],
             ["~dune_sea", "~dune_sea", "desert", "~cactus_garden", "~cactus_garden"],
         ],
     ],

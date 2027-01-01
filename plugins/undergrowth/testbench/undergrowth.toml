@@ -1,0 +1,45 @@
+id = "undergrowth"
+name = "Undergrowth: small plants"
+about = "Fuller grass, flowers, ferns, mushrooms and moss, and a thick meadow"
+look = "Ahead is a small garden: short grass, tall grass, ferns, flowers, mushrooms and moss from left to right. Behind it lies a thick meadow in four colors. Walk through it, turn round quickly, and watch whether the game stays smooth and the grass moves."
+start = [
+    "fill ~-12 ~-1 ~4 ~12 ~-1 ~30 grass_block",
+    "fill ~-12 ~ ~5 ~-9 ~ ~7 short_grass",
+    "fill ~-7 ~ ~5 ~-5 ~ ~7 tall_grass[half=lower] strict",
+    "fill ~-7 ~1 ~5 ~-5 ~1 ~7 tall_grass[half=upper] strict",
+    "fill ~-3 ~ ~5 ~-2 ~ ~7 fern",
+    "fill ~0 ~ ~5 ~0 ~ ~7 poppy",
+    "fill ~1 ~ ~5 ~1 ~ ~7 dandelion",
+    "fill ~2 ~ ~5 ~2 ~ ~7 cornflower",
+    "fill ~4 ~-1 ~5 ~6 ~-1 ~7 mycelium",
+    "fill ~4 ~ ~5 ~6 ~ ~5 brown_mushroom",
+    "fill ~4 ~ ~6 ~6 ~ ~7 red_mushroom",
+    "fill ~8 ~ ~5 ~11 ~ ~7 moss_carpet",
+    "fill ~-12 ~ ~11 ~12 ~ ~30 short_grass",
+    "fill ~-12 ~ ~11 ~-6 ~ ~30 undergrowth:sungrass",
+    "fill ~6 ~ ~11 ~8 ~ ~30 undergrowth:silvergrass",
+    "fill ~9 ~ ~11 ~12 ~ ~30 undergrowth:duskgrass",
+]
+stop = [
+    "fill ~-12 ~ ~5 ~12 ~1 ~30 air strict",
+]
+[[ask]]
+name = "The plants"
+about = "Do several plants stand on each block, without boxes or black and purple squares?"
+answers = ["Yes", "Only one on each", "Some look broken", "Some are missing"]
+[[ask]]
+name = "The wind"
+about = "Does the grass move gently?"
+answers = ["Yes", "Not at all", "Too much", "It jumps"]
+[[ask]]
+name = "Rows"
+about = "Does the big meadow look natural, or do the plants stand in lines?"
+answers = ["Natural", "Lines, but fine", "Lines, it looks bad"]
+[[ask]]
+name = "Smoothness"
+about = "Does the game stay smooth when you turn round in the meadow?"
+answers = ["Yes", "A little slower", "Much slower"]
+[[ask]]
+name = "How much"
+about = "Is this the amount of plants you want?"
+answers = ["Just right", "More", "Less"]

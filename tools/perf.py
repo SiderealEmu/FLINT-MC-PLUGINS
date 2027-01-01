@@ -1226,7 +1226,7 @@ def together(s):
 
 
 # Those that change the land a world is made of, and in which dimension.
-GROUND = {p: "minecraft:overworld" for p in ("fathoms", "landmarks", "pangaea", "townsfolk", "wildlands")} | {"emberdeep": "minecraft:the_nether", "lastlight": "minecraft:the_end"}
+GROUND = {p: "minecraft:overworld" for p in ("fathoms", "landmarks", "pangaea", "townsfolk", "undergrowth", "wildlands")} | {"emberdeep": "minecraft:the_nether", "lastlight": "minecraft:the_end"}
 FLAT, LAND, WATER = {}, {"level": "normal"}, {"layers": SEA, "settings": {"groundswell": "sea_level = -1\n"}}
 # What each plugin's scene is, the world it is in and which other plugins it needs.
 SCENES = {
@@ -1249,6 +1249,7 @@ SCENES = {
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "joinery": (joinery, FLAT, []),
+    "undergrowth": (None, LAND, []),
     "heft": (heft, FLAT, []),
     "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
