@@ -4,6 +4,7 @@
 
 use crate::config::Config;
 use crate::content;
+use crate::homes::{self, Home, Room};
 use crate::land::{self, Built, Ground, Survey, Watch};
 use crate::story::Story;
 use crate::taken::{self, Land, Taken};
@@ -11,6 +12,7 @@ use crate::works::{self, HOUSES, House, Toil, Work, Works, house};
 use flint_plugin::prelude::*;
 use flint_plugin::{ChunkPos, LogLevel, log, storage};
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// How far the houses are from the fire.
@@ -25,6 +27,8 @@ pub struct Kept {
     pub sites: BTreeMap<String, Built>,
     /// Those of the houses that are not finished.
     pub works: BTreeMap<String, Work>,
+    /// The players' own plots, by the uuid of whoever it belongs to.
+    pub homes: BTreeMap<String, Home>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +75,11 @@ pub struct Village {
     land: Survey,
     /// What is still to be laid of the building that goes up.
     laying: Option<VecDeque<(BlockPos, String)>>,
+    /// What players have put down in and round the village's own buildings, and who.
+    placed: BTreeMap<(i32, i32, i32), String>,
+    moved: bool,
+    /// Which blocks a building is made of.
+    made: RefCell<HashMap<String, (Built, HashSet<(i32, i32, i32)>)>>,
 }
 
 /// A house looks at so many plots for even ground, unless one is better than this.
@@ -105,8 +114,15 @@ pub enum Stands {
 impl Village {
     pub fn load() -> Village {
         let kept = storage::get("village").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
+        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None, placed: BTreeMap::new(), moved: false, made: RefCell::default() };
         v.doubted = v.plaza().is_some();
+        for l in storage::get("placed").unwrap_or_default().lines() {
+            if let [x, y, z, who] = l.split(' ').collect::<Vec<_>>()[..]
+                && let (Ok(x), Ok(y), Ok(z)) = (x.parse(), y.parse(), z.parse())
+            {
+                v.placed.insert((x, y, z), who.into());
+            }
+        }
         // A village from before this was written down: all land there is now counts as old.
         if let Some((x, z)) = v.plaza().map(|p| (p.x, p.z)).filter(|_| !v.taken.known)
             && let Err(e) = v.taken.remember(x, z, &taken::there(&[(x, z)]), false)
@@ -119,6 +135,14 @@ impl Village {
     pub fn save(&self) {
         if let Err(e) = serde_json::to_string(&self.kept).map_err(|e| e.to_string()).and_then(|t| storage::set("village", t)) {
             log(LogLevel::Error, &format!("the village cannot be saved: {e}"));
+        }
+    }
+
+    /// Writes down what players have put down, if that is new.
+    pub fn save_placed(&mut self) {
+        if std::mem::take(&mut self.moved) {
+            let all: Vec<String> = self.placed.iter().map(|((x, y, z), who)| format!("{x} {y} {z} {who}")).collect();
+            let _ = storage::set("placed", all.join("\n"));
         }
     }
 
@@ -156,6 +180,177 @@ impl Village {
     pub fn owns(&self, at: &BlockPos) -> bool {
         // (Of a building site also what lies before it.)
         self.kept.houses.iter().any(|(n, b)| b.holds(at, if self.kept.works.contains_key(n) { 4 } else { 0 })) || self.kept.sites.values().any(|b| b.holds(at, 0))
+    }
+
+    /// Whether players have to leave this block as it is: what the village is made of, the ground under it, and
+    /// where its people stand and work. In between they may put down things of their own, and take them away again.
+    /// `put`: the block that is to go there; none: the one there is to go. `spots`: where something of the
+    /// story has its place.
+    pub fn keeps(&self, who: &str, at: &BlockPos, put: Option<&str>, spots: &dyn Fn() -> Vec<Location>) -> bool {
+        if !self.owns(at) {
+            return false;
+        }
+        if self.kept.sites.values().any(|b| b.holds(at, 0)) {
+            return true;
+        }
+        for (name, b) in &self.kept.houses {
+            let inside = b.holds(at, 0);
+            if let Some(w) = self.kept.works.get(name) {
+                // The builder walks round it, and the players come to its front.
+                if b.holds(at, 1) || b.holds(at, 4) && (w.uses(at) || land::flat(&w.front(b.dim()), &at.center()) < 2.0) {
+                    return true;
+                }
+            } else if inside && !self.leaves_free(name, b, at) {
+                return true;
+            }
+        }
+        match put {
+            Some(block) => matches!(land::short(block), "water" | "lava" | "fire" | "soul_fire" | "tnt") || spots().iter().any(|l| land::flat(l, &at.center()) < 0.95 && (-1.5..3.0).contains(&(at.y as f64 - l.y))),
+            None => match self.placed.get(&(at.x, at.y, at.z)) {
+                Some(by) => by != who,
+                // Nobody of the village put it there, but the stone and the board are not in the plan either.
+                None => spots().iter().any(|l| land::flat(l, &at.center()) < 1.6),
+            },
+        }
+    }
+
+    /// Whether a block in a finished building's place is none of its own: over the ground, and in a house under its roof.
+    fn leaves_free(&self, name: &str, b: &Built, at: &BlockPos) -> bool {
+        if at.y <= b.y {
+            return false;
+        }
+        let mut made = self.made.borrow_mut();
+        if made.get(name).is_none_or(|m| m.0 != *b) {
+            let all = b.placing().and_then(|(p, how)| flint_plugin::template::blocks(&format!("saga:{}", b.plan), p, how).ok()).unwrap_or_default();
+            made.insert(name.into(), (b.clone(), all.iter().filter(|(_, block)| !matches!(land::short(block), "air" | "cave_air" | "structure_void")).map(|(p, _)| (p.x, p.y, p.z)).collect()));
+        }
+        let Some((_, blocks)) = made.get(name) else { return false };
+        // (What cannot be read is all kept.)
+        !blocks.is_empty() && !blocks.contains(&(at.x, at.y, at.z)) && (name == "plaza" || (at.y + 1..at.y + 24).any(|y| blocks.contains(&(at.x, y, at.z))))
+    }
+
+    /// A player has put something down among the village's own.
+    pub fn put_down(&mut self, who: &str, at: &BlockPos) {
+        self.placed.insert((at.x, at.y, at.z), who.into());
+        self.moved = true;
+    }
+
+    /// And taken it away again.
+    pub fn took_up(&mut self, at: &BlockPos) {
+        self.moved |= self.placed.remove(&(at.x, at.y, at.z)).is_some();
+    }
+
+    /// The plot somebody lives on, and whose it is.
+    pub fn home_of(&self, who: &str) -> Option<(&String, &Home)> {
+        self.kept.homes.get_key_value(who).or_else(|| self.kept.homes.iter().find(|(_, h)| h.with.iter().any(|w| w.0 == who)))
+    }
+
+    /// The plot a block is on, and whose it is.
+    pub fn home_at(&self, at: &BlockPos) -> Option<(&String, &Home)> {
+        self.kept.homes.iter().find(|(_, h)| h.holds(at))
+    }
+
+    /// Why no plot can have its middle here. None: it can.
+    pub fn no_home(&self, who: &str, at: &BlockPos) -> Option<String> {
+        let Some(p) = self.plaza().filter(|p| p.dim() == at.dimension) else { return Some("Your plot has to be near the Hearth.".into()) };
+        let far = land::flat(&p.middle(), &at.center());
+        if far > homes::FAR {
+            return Some(format!("That's {} blocks from the fire. Pick a spot within {}.", far as i32, homes::FAR as i32));
+        }
+        let meets = |b: &Built, more: i32| {
+            let (from, to) = b.bounds();
+            let m = homes::HALF + 1 + more;
+            (from.x - m..=to.x + m).contains(&at.x) && (from.z - m..=to.z + m).contains(&at.z)
+        };
+        if far < homes::NEAR || self.kept.houses.iter().any(|(n, b)| meets(b, if self.kept.works.contains_key(n) { 3 } else { 0 })) || self.kept.sites.values().any(|b| meets(b, 0)) {
+            return Some("That's too close to the Hearth's own buildings. A few steps further out.".into());
+        }
+        // (Those who are still to come have their first choice kept for them.)
+        let to_come = HOUSES.iter().filter(|h| !self.kept.houses.contains_key(h.name) && !self.homeless.contains(h.name));
+        if to_come.filter_map(|h| self.plot(h.name, 0).map(|(x, z, turn)| Built::new(h.name, at.dimension.block(x, p.y, z), turn))).any(|b| meets(&b, 0)) {
+            return Some("This ground is kept for somebody who is still to come. Try a bit further along.".into());
+        }
+        let mine = |w: &str| w == who;
+        if let Some((_, h)) = self.kept.homes.iter().find(|(w, h)| !mine(w) && h.covers(at.x, at.z, homes::HALF)) {
+            return Some(format!("That's too close to {}'s plot.", h.name));
+        }
+        if land::ground(at.dimension, at.x, at.z).is_none_or(|g| g.wet) {
+            return Some("You can't build a house on water.".into());
+        }
+        if land::columns(at.x, at.z, homes::HALF, homes::HALF as usize).any(|(x, z)| !claims::player(who, at.dimension.block(x, at.y, z))) {
+            return Some("Part of that land is claimed by somebody else.".into());
+        }
+        None
+    }
+
+    /// Marks out a plot for somebody, and gives up the one they had.
+    pub fn settle_home(&mut self, who: &str, name: &str, at: &BlockPos) {
+        let before = self.leave_home(who);
+        let y = land::ground(at.dimension, at.x, at.z).map_or(at.y, |g| g.y);
+        let mut h = Home { name: name.into(), x: at.x, y, z: at.z, with: before.map(|h| h.with).unwrap_or_default(), props: Vec::new() };
+        h.stake();
+        self.kept.homes.insert(who.into(), h);
+        self.save();
+    }
+
+    /// Somebody gives up their plot, or moves out of somebody else's. What they built stays, and nothing of
+    /// the village goes there.
+    fn leave_home(&mut self, who: &str) -> Option<Home> {
+        for h in self.kept.homes.values_mut() {
+            h.with.retain(|w| w.0 != who);
+        }
+        let mut h = self.kept.homes.remove(who)?;
+        h.unstake(false);
+        for (x, z) in land::columns(h.x, h.z, homes::HALF, 4) {
+            self.taken.touch(&Dimension::Overworld.block(x, h.y, z));
+        }
+        Some(h)
+    }
+
+    /// Somebody comes to live with somebody.
+    pub fn share_home(&mut self, owner: &str, who: &str, name: &str) {
+        if !self.kept.homes.contains_key(owner) {
+            return;
+        }
+        self.leave_home(who);
+        if let Some(h) = self.kept.homes.get_mut(owner) {
+            h.with.push((who.into(), name.into()));
+        }
+        self.save();
+    }
+
+    /// Somebody has to leave again. False: no such person lives there.
+    pub fn send_off(&mut self, owner: &str, name: &str) -> bool {
+        let Some(h) = self.kept.homes.get_mut(owner) else { return false };
+        let n = h.with.len();
+        h.with.retain(|w| !w.1.eq_ignore_ascii_case(name));
+        let gone = h.with.len() < n;
+        if gone {
+            self.save();
+        }
+        gone
+    }
+
+    /// Their house stands: all stakes but the corners go, and a path leads there from the fire.
+    pub fn move_in(&mut self, who: &str) {
+        let Some(owner) = self.home_of(who).map(|(o, _)| o.clone()) else { return };
+        let Some(h) = self.kept.homes.get_mut(&owner).filter(|h| h.props.len() > 8) else { return };
+        h.unstake(true);
+        let to = h.middle();
+        if let Some(m) = self.plaza().map(|b| b.middle()) {
+            let far = land::flat(&m, &to).max(1.0);
+            let edge = |r: f64| m.offset((to.x - m.x) / far * r, 0.0, (to.z - m.z) / far * r);
+            // (As far as the rim of the plot.)
+            let rim = homes::HALF as f64 * far / (to.x - m.x).abs().max((to.z - m.z).abs()).max(1.0);
+            land::path(&edge(8.6), &edge((far - rim).max(9.0)), &|x, z| self.free(x, z, 1) && !self.ours(x, z, 1));
+        }
+        self.save();
+    }
+
+    /// What is round somebody, if they are at home.
+    pub fn room_of(&self, p: &Player) -> Option<Room> {
+        let (_, h) = self.home_of(&p.uuid)?;
+        h.holds(&p.location.block()).then(|| homes::look_round(p, h))
     }
 
     pub fn near(&self, l: &Location, blocks: f64) -> bool {
@@ -211,6 +406,8 @@ impl Village {
     pub fn forget(&mut self) {
         self.drop_jobs();
         self.kept = Kept::default();
+        self.placed.clear();
+        self.moved = true;
         self.works.forget();
         self.homeless.clear();
         self.sure.clear();
@@ -260,7 +457,8 @@ impl Village {
             return Err("This area looks built on, wooded, or uneven (the plaza is 17x17 and clears existing blocks). Run /saga hearth here anyway to force placement.".into());
         }
         self.drop_jobs();
-        self.kept = Kept::default();
+        // (The players' own houses stay theirs.)
+        self.kept = Kept { homes: std::mem::take(&mut self.kept.homes), ..Kept::default() };
         self.works.forget();
         self.homeless.clear();
         self.doubted = false;
@@ -432,12 +630,12 @@ impl Village {
         if self.taken.chosen { !self.taken.touched(x, z, half) } else { self.taken.free(x, z, half) }
     }
 
-    /// Whether one of our own buildings is there.
+    /// Whether one of our own buildings or a player's plot is there.
     fn ours(&self, x: i32, z: i32, half: i32) -> bool {
         self.kept.houses.values().chain(self.kept.sites.values()).any(|b| {
             let (from, to) = b.bounds();
             from.x - half <= x && x <= to.x + half && from.z - half <= z && z <= to.z + half
-        })
+        }) || self.kept.homes.values().any(|h| h.covers(x, z, half))
     }
 
     /// The next plot from this try on that is free.
@@ -636,7 +834,7 @@ impl Village {
             }
             Job::House(name, tries, whole) => {
                 let (_, _, turn) = self.plot(&name, tries)?;
-                if !self.free(x, z, 14) || land::settled(&self.land, over, x, z, 10, 1, 12) || self.taken.old(x, z, 14) && land::suspicious(&self.land, over, x, z, 10) {
+                if !self.free(x, z, 14) || self.ours(x, z, 9) || land::settled(&self.land, over, x, z, 10, 1, 12) || self.taken.old(x, z, 14) && land::suspicious(&self.land, over, x, z, 10) {
                     self.jobs.push_front(Job::House(name, if tries >= THIS { LOOKS } else { tries + 1 }, whole));
                     return None;
                 }
@@ -662,7 +860,7 @@ impl Village {
                     let m = home.middle();
                     let far = land::flat(&m, &door).max(1.0);
                     let edge = |r: f64, l: &Location| m.offset((l.x - m.x) / far * r, 0.0, (l.z - m.z) / far * r);
-                    land::path(&edge(8.6, &door), &edge((far - 5.0).max(9.0), &door), &|x, z| if self.taken.chosen { !self.taken.touched(x, z, 1) } else { self.taken.free(x, z, 1) });
+                    land::path(&edge(8.6, &door), &edge((far - 5.0).max(9.0), &door), &|x, z| self.free(x, z, 1) && !self.kept.homes.values().any(|h| h.covers(x, z, 1)));
                 }
                 if whole {
                     self.jobs.push_front(Job::Raise(Raised::House(name), b, 0));
@@ -677,7 +875,7 @@ impl Village {
                 let judged = land::judge(&self.land, over, x, z, 8);
                 if let Some((y, bad)) = judged {
                     let half = half_of(&s.build);
-                    let taken = !self.free(x, z, 22) || land::settled(&self.land, over, x, z, half, 1, 12) || self.taken.old(x, z, 22) && land::suspicious(&self.land, over, x, z, half);
+                    let taken = !self.free(x, z, 22) || self.ours(x, z, 16) || land::settled(&self.land, over, x, z, half, 1, 12) || self.taken.old(x, z, 22) && land::suspicious(&self.land, over, x, z, half);
                     let bad = if taken { NEVER } else { bad };
                     if !taken && best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
@@ -720,7 +918,7 @@ mod tests {
 
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
+        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None, placed: BTreeMap::new(), moved: false, made: RefCell::default() };
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES
