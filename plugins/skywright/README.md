@@ -35,7 +35,9 @@ ship touches a building, put **chocks** between them.
 | Use the helm, or swap hands | Menu: dock, rename |
 
 With [Tempest](../tempest) beside it, a wind from behind makes her faster and one from ahead slower, by about a fifth in
-the worst storm. It never blows her off course.
+the worst storm. While somebody is at the helm a storm also pushes her sideways, off her course, the more the lighter she is:
+point her into the wind to hold your place. A ship that hovers by herself stays where she is, and so do the winds of fair
+weather let her be.
 
 With no key held the ship keeps its height. `/ship dock` also puts it down, square to the
 world, at the nearest place it fits. Chests keep their contents throughout.

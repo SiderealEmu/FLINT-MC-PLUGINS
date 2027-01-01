@@ -17,6 +17,8 @@ never = []
 fog = true
 # Say above the hotbar when something worse than rain begins.
 tell = true
+# Show storms on the maps, when the Maps plugin is there.
+maps = true
 # Single leaves that fly off the trees near players in strong wind.
 leaves = true
 
@@ -115,6 +117,7 @@ pub struct Config {
     pub never: Vec<Kind>,
     pub fog: bool,
     pub tell: bool,
+    pub maps: bool,
     pub leaves: bool,
     pub feel: Feel,
     pub tornado: Tornado,
@@ -122,7 +125,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { minutes_between: 9.0, never: Vec::new(), fog: true, tell: true, leaves: true, feel: Feel::default(), tornado: Tornado::default() }
+        Config { minutes_between: 9.0, never: Vec::new(), fog: true, tell: true, maps: true, leaves: true, feel: Feel::default(), tornado: Tornado::default() }
     }
 }
 

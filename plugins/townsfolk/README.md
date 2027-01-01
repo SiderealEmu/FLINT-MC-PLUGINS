@@ -58,6 +58,10 @@ Every kind but the floating and the underground one has a pillager camp in its o
 - They have names and trades ("Maud, farmer"). Bedrock shows it over the head one looks at;
   on Java it comes above the hotbar, or in Whatsit, if that plugin is there.
 - They say something now and then when a player is near.
+- With [Tempest](../tempest) they go home in heavy rain, thunder, hail, blizzards, sandstorms, gales and tornadoes, and with
+  [Nightfall](../nightfall) before a red moon rises. They stay by their beds until it is over. So do the game's own villagers.
+  Without Tempest the game's thunder sends them in. Somebody without a bed within 48 blocks stays out, and guards keep their
+  watch. `shelter = false` in the config ends it.
 - Besides the usual offers they sell a few things of their own village.
 - A child of a village grows up as one of its people.
 - Guards stand in the bigger villages. They go for monsters and leave players alone.
@@ -73,7 +77,7 @@ Every kind but the floating and the underground one has a pillager camp in its o
 | `/townsfolk reload` | operators | Reads the settings again |
 
 Settings are in `config.toml` in the plugin's folder, with comments: how many villages there
-are, how often each size and kind is picked, and switches for names, talk, goods, titles and
+are, how often each size and kind is picked, and switches for names, talk, shelter, goods, titles and
 map markers. Those under `[villages]` and `[kinds]` count from the next start of the server.
 
 ## For other plugins

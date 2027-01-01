@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.24"
+version = "0.1.25"
 dependencies = [
  "claims",
  "crowd-now",
@@ -146,6 +146,7 @@ dependencies = [
  "flint-plugin 0.156.0",
  "impact",
  "panels",
+ "winds",
  "worlds-now",
 ]
 
@@ -753,7 +754,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "corner",
  "dims-157",
@@ -1101,7 +1102,7 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "claims",
  "dims-now",
@@ -1127,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "tempest"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "flint-plugin 0.127.0",
  "impact",
@@ -1272,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "townsfolk"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "crowd-now",
  "flint-plugin 0.156.0",
@@ -1282,6 +1283,7 @@ dependencies = [
  "serde_json",
  "titles-now",
  "toml",
+ "winds",
  "worlds-now",
 ]
 

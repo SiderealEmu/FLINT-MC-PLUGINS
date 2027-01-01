@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The signs a marker can have. The web page and the minimap each draw their own.
-pub const ICONS: [&str; 12] = ["pin", "house", "star", "flag", "skull", "portal", "waystone", "shop", "sword", "tower", "mine", "dot"];
+pub const ICONS: [&str; 13] = ["pin", "house", "star", "flag", "skull", "portal", "waystone", "shop", "sword", "tower", "mine", "dot", "storm"];
 
 pub const COLORS: [(&str, Rgb); 12] = [
     ("red", [0xe5, 0x48, 0x4d]), ("orange", [0xf0, 0x8c, 0x2e]), ("yellow", [0xf2, 0xc9, 0x3a]), ("lime", [0x7f, 0xc9, 0x3f]),

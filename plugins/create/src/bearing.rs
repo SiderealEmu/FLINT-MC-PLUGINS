@@ -58,6 +58,8 @@ pub struct Bearing {
     /// A windmill's way round (`RotationDirection`), and whether it is set going.
     pub clockwise: bool,
     pub on: bool,
+    /// What the wind of the plugin Tempest makes of its speed: 1.0 on a usual day, and without that plugin.
+    pub wind: f32,
     /// A clockwork bearing: its minute hand (the structure beyond the hour hand) and how
     /// far that is turned, and its mode.
     pub clock: bool,
@@ -106,6 +108,7 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
         problem: None,
         clockwise: p.get(2) != Some(&"0"),
         on: p.get(3) == Some(&"1"),
+        wind: 1.0,
         clock: p.get(6) == Some(&"1"),
         minute: None,
         minute_angle: 0.0,
@@ -242,6 +245,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
             problem: None,
             clockwise: true,
             on: false,
+            wind: 1.0,
             clock: n == CLOCKWORK,
             minute: None,
             minute_angle: 0.0,
@@ -317,9 +321,28 @@ fn set_generated(c: &mut Create, k: Key, rpm: i32) {
     }
 }
 
-/// The windmill's speed for its sails, its way round.
+/// The windmill's speed for its sails in this wind, its way round.
 fn windmill_rpm(b: &Bearing, sails: u32) -> i32 {
-    (sails / SAILS_PER_RPM).clamp(1, 16) as i32 * if b.clockwise { 1 } else { -1 }
+    let made = (sails / SAILS_PER_RPM).clamp(1, 16) as f32 * b.wind;
+    (made.round() as i32).max(1) * if b.clockwise { 1 } else { -1 }
+}
+
+/// What a wind (0 is dead calm, 0.3 a usual day, 1 the worst storm) makes of a windmill's speed: half of it in a calm, as
+/// no mill should ever stand still, and half as much again in a storm. It goes in quarters, and only once the wind has
+/// clearly changed, since every step sets a whole network turning at another speed.
+fn wind_step(strength: f32, was: f32) -> f32 {
+    let now = if strength < 0.3 { 0.5 + strength / 0.6 } else { 1.0 + (strength.min(1.0) - 0.3) / 1.4 };
+    if (now - was).abs() > 0.17 { (now * 4.0).round() / 4.0 } else { was }
+}
+
+/// Every few seconds: how the wind blows at each windmill. True in the overworld only; elsewhere, and without Tempest,
+/// they turn as they always did.
+fn feel_wind(c: &mut Create) {
+    let now = c.tick;
+    for (k, b) in c.bearings.iter_mut().filter(|(_, b)| b.windmill) {
+        let wind = if state::dimension(k.0) == Dimension::Overworld { c.winds.at(k.1.x as f64, k.1.z as f64, now) } else { None };
+        b.wind = wind.map_or(1.0, |w| wind_step(w[0].hypot(w[1]) as f32, b.wind));
+    }
 }
 
 pub fn tick(c: &mut Create) {
@@ -328,6 +351,9 @@ pub fn tick(c: &mut Create) {
     }
     if c.tick > 40 && c.tick % 40 == 0 {
         find_lost(c);
+    }
+    if c.tick % 60 == 0 {
+        feel_wind(c);
     }
     let keys: Vec<Key> = c.bearings.keys().copied().collect();
     for k in keys {
@@ -603,7 +629,11 @@ pub fn dye_sail(player: &Player, pos: BlockPos, here: &str, held: &str) -> bool 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {
     let b = c.bearings.get(k)?;
     let state = match (&b.run, &b.problem) {
-        (Some(r), _) if b.windmill => format!("§aturning §7with §f{} §7sails ({} RPM)", r.sails, windmill_rpm(b, r.sails).abs()),
+        (Some(r), _) if b.windmill => format!("§aturning §7with §f{} §7sails ({} RPM{})", r.sails, windmill_rpm(b, r.sails).abs(), match b.wind {
+            w if w < 0.9 => ", light wind",
+            w if w > 1.1 => ", strong wind",
+            _ => "",
+        }),
         (Some(_), _) if b.clock => format!("§ashowing the time §7({}, {} hand{})", MODES[b.mode as usize], if b.minute.is_some() { 2 } else { 1 }, if b.minute.is_some() { "s" } else { "" }),
         (Some(_), _) => "§aturning".to_string(),
         (None, Some(e)) => format!("§c{e}"),
@@ -621,9 +651,25 @@ mod tests {
     fn sails() {
         assert!(is_sail("create:white_sail") && is_sail("create:sail_frame") && is_sail("minecraft:red_wool"));
         assert!(!is_sail("minecraft:stone"));
-        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, clock: false, minute: None, minute_angle: 0.0, mode: 0 };
+        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, wind: 1.0, clock: false, minute: None, minute_angle: 0.0, mode: 0 };
         assert_eq!(windmill_rpm(&b, 8), -1);
         assert_eq!(windmill_rpm(&b, 200), -16);
+        let rpm = |wind| windmill_rpm(&Bearing { wind, ..b.clone() }, 64);
+        assert_eq!((rpm(0.5), rpm(1.0), rpm(1.5)), (-4, -8, -12));
+        assert_eq!(windmill_rpm(&Bearing { wind: 0.5, ..b.clone() }, 8), -1);
+    }
+
+    #[test]
+    fn the_wind_turns_mills_in_steps() {
+        assert_eq!((wind_step(0.0, 1.0), wind_step(0.3, 1.0), wind_step(1.0, 1.0)), (0.5, 1.0, 1.5));
+        // A wind that swings a little changes nothing.
+        assert!((0..20).all(|i| wind_step(0.27 + 0.05 * (i % 3) as f32, 1.0) == 1.0));
+        // Each step holds where it was taken.
+        for i in 0..=100 {
+            let w = i as f32 / 100.0;
+            let b = wind_step(w, 1.0);
+            assert_eq!(wind_step(w, b), b, "{w}");
+        }
     }
 
     #[test]

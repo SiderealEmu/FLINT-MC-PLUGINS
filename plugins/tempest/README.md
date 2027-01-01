@@ -19,6 +19,9 @@ few hundred blocks away. It works alike for Java and Bedrock players, with nothi
 `/weather` still works: it brings rain or a storm over everybody, or ends it all. The game's own weather brings
 storms of Tempest's.
 
+With [Maps](../maps) beside it, storms are on the map and the web map, each with its ring, sign and name (`maps = false` in the
+config leaves them out).
+
 ## For server owners
 
 `plugins/tempest/config.toml` says how often storms form, which kinds never do, what the weather does to players, and
@@ -43,6 +46,9 @@ Tempest publishes these when they change (at most every 2 seconds), once a minut
   `t = clamp((radius - distance) / edge, 0, 1)`, `share = t * t * (3 - 2 * t)` and `wind = wind * (1 - share) + (to_x, to_z) * strength * share`.
   `{"gone":true}` when Tempest stops.
 - `tempest:here` at its start and as an answer to `tempest:ask`.
+
+Who wants to know the wind or the storm at a place can leave the sums to the crate `winds` (in `shared/`): Create's windmills,
+Skywright's and Tidewright's ships and the people of Townsfolk do.
 
 It listens to `seasons:now` (which season, and in which biomes), `homegrown:here` (then it leaves crops alone),
 `caldera:spare` (the places

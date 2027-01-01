@@ -177,7 +177,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   nearest quarter.
 - **Windmill bearing:** use it with an empty hand to start or stop it (sneak to change the
   way it turns). It needs at least 8 sails (windmill sails, sail frames or wool) on its
-  face and makes 1 RPM for every 8, up to 16, with 512 SU for each RPM. Dye a sail to
+  face and makes 1 RPM for every 8, up to 16, with 512 SU for each RPM. With
+  [Tempest](../tempest) beside it that is its speed on a usual day: in a calm it makes half of it
+  (never less than 1 RPM), in the worst storm half as much again. Dye a sail to
   colour it; shears take the canvas off.
 - **Rope pulley:** turned one way it lets its rope down, the other it winds it in (a
   512th of the speed in blocks a tick). The magnet takes along the block under it and what
