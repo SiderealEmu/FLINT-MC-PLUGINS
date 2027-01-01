@@ -152,6 +152,9 @@ server::publish("maps:marker", r#"{"id":"mill","remove":true}"#);
 player sees the marker, on their minimap, also from far away; the web map never shows it. The maps do not keep them
 over a restart: they say `maps:ready` when they start, and that is the time to send them.
 
+Who draws in the upper corners too can stand clear of the minimap: `maps:place` tells where a player's is, whenever it
+moves, and everybody's after `maps:place?`. The crate `corner` (in `shared/`) reads it.
+
 ## How it is made
 
 `src/scan.rs` finds what is seen in each column of a chunk, `tile.rs` and `mesh.rs` write

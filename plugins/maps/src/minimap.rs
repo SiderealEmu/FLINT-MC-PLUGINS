@@ -4,6 +4,7 @@
 use crate::colors::{self, Rgb};
 use crate::scan::{self, Chunk, Column, Cut};
 use crate::tile::{SIDE, Tile};
+use corner::Corner;
 use flint_plugin::ScreenCorner;
 use std::collections::HashMap;
 
@@ -39,29 +40,12 @@ impl Size {
     }
 }
 
-/// Effects Java shows in its second row of icons (`MobEffect.isBeneficial` is false).
-const SECOND_ROW: [&str; 21] = [
-    "slowness", "mining_fatigue", "instant_damage", "nausea", "blindness", "hunger", "weakness", "poison", "wither", "glowing", "levitation", "unluck", "darkness",
-    "bad_omen", "wind_charged", "weaving", "oozing", "infested", "trial_omen", "raid_omen", "freezing",
-];
-
-/// How far from the side and from the top the minimap stands. Both games show the icons of a
-/// player's effects at the top right: Bedrock in a column down the side, so there it stands
-/// beside them.
-pub fn place<'a>(corner: ScreenCorner, bedrock: bool, mut effects: impl Iterator<Item = &'a str>) -> (i32, u8) {
-    match corner {
-        ScreenCorner::Top => (0, 3),
-        ScreenCorner::TopRight if bedrock => (if effects.next().is_some() { 31 } else { 3 }, 3),
-        _ => (3, down(corner, effects)),
+pub fn corner(of: ScreenCorner) -> Corner {
+    match of {
+        ScreenCorner::TopLeft => Corner::Left,
+        ScreenCorner::TopRight => Corner::Right,
+        _ => Corner::Top,
     }
-}
-
-/// Java's icons are 24 pixels high in two rows (at 1 and at 27): it goes below them.
-fn down<'a>(corner: ScreenCorner, effects: impl Iterator<Item = &'a str>) -> u8 {
-    if corner != ScreenCorner::TopRight {
-        return 3;
-    }
-    effects.map(|id| if SECOND_ROW.contains(&id.trim_start_matches("minecraft:")) { 53 } else { 27 }).max().unwrap_or(3)
 }
 
 pub fn corner_named(n: &str) -> Option<ScreenCorner> {
@@ -507,18 +491,6 @@ mod tests {
     fn view(v: &View, land: impl Fn(i32, i32) -> u32) -> Vec<u32> {
         let (x0, z0) = v.corner();
         (0..v.n * v.n).map(|i| land(x0 + i % v.n * v.scale, z0 + i / v.n * v.scale)).collect()
-    }
-
-    #[test]
-    fn it_stands_below_the_icons_of_effects() {
-        let down = |c, e: &[&str]| down(c, e.iter().copied());
-        assert_eq!(down(ScreenCorner::TopRight, &[]), 3);
-        assert_eq!(down(ScreenCorner::TopRight, &["minecraft:speed", "minecraft:night_vision"]), 27);
-        assert_eq!(down(ScreenCorner::TopRight, &["minecraft:poison", "minecraft:speed"]), 53);
-        assert_eq!(down(ScreenCorner::TopLeft, &["minecraft:poison"]), 3);
-        let place = |corner, bedrock, ids: &[&str]| super::place(corner, bedrock, ids.iter().copied());
-        assert_eq!([place(ScreenCorner::TopRight, false, &["minecraft:speed"]), place(ScreenCorner::Top, false, &["minecraft:speed"])], [(3, 27), (0, 3)]);
-        assert_eq!([place(ScreenCorner::TopRight, true, &["minecraft:speed"]), place(ScreenCorner::TopRight, true, &[]), place(ScreenCorner::TopLeft, true, &["minecraft:speed"])], [(31, 3), (3, 3), (3, 3)]);
     }
 
     #[test]

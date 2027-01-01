@@ -58,6 +58,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bulwark"
+version = "0.1.0"
+dependencies = [
+ "corner",
+ "flint-plugin 0.160.0",
+ "impact",
+ "panels-160",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "byways"
 version = "0.2.3"
 dependencies = [
@@ -110,6 +122,10 @@ dependencies = [
  "impact",
  "panels",
 ]
+
+[[package]]
+name = "corner"
+version = "0.1.0"
 
 [[package]]
 name = "crc32fast"
@@ -494,6 +510,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.160.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=881660dde66869aeffcde899edb92edac91c973e#881660dde66869aeffcde899edb92edac91c973e"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -525,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.58"
+version = "0.1.59"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -704,8 +728,9 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
+ "corner",
  "dims-now",
  "flint-plugin 0.156.0",
  "impact",
@@ -776,6 +801,14 @@ name = "panels"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.156.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-160"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.160.0",
  "serde_json",
 ]
 

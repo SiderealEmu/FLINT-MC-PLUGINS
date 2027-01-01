@@ -1,0 +1,18 @@
+[package]
+name = "bulwark"
+version = "0.1.0"
+edition = "2024"
+description = "Shows the armor you wear and the tools in your hands on the screen, with how much they can still take"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+corner = { path = "../../shared/corner" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "881660dde66869aeffcde899edb92edac91c973e" }
+impact = { path = "../../shared/impact" }
+panels = { package = "panels-160", path = "newer/panels" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
