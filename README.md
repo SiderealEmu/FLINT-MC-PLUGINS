@@ -63,11 +63,12 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`tidy`](plugins/tidy) | Sorts your inventory and your chests, with one move on the screen, by a command or by itself | 1 |
 | [`torchlight`](plugins/torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions | 4 |
 | [`townsfolk`](plugins/townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps | 2 |
+| [`undergrowth`](plugins/undergrowth) | Small plants grow fuller, on land, in caves, in the sea, the Nether and the End: several on one block, grass that moves in the wind, new colors, and a few biomes deep in grass | 1 |
 | [`uniquemobs`](plugins/uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 2 |
 | [`waystones`](plugins/waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 2 |
 | [`whatsit`](plugins/whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
 | [`wilderkin`](plugins/wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 2 |
-| [`wildlands`](plugins/wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
+| [`wildlands`](plugins/wildlands) | 95 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
 
 The impact says how heavy a plugin is on a server, from 1 (next to nothing) to 10 (very heavy).
 

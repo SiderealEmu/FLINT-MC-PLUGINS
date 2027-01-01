@@ -1,6 +1,6 @@
 # Wildlands for Flint
 
-94 new biomes for the overworld, made of vanilla blocks only. Java and Bedrock players see
+95 new biomes for the overworld, made of vanilla blocks only. Java and Bedrock players see
 them alike, with nothing to install.
 
 It is in the spirit of the Terralith data pack, but written from scratch: Terralith's

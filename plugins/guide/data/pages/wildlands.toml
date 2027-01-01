@@ -1,7 +1,7 @@
 name = "Wildlands"
-summary = "94 new Overworld biomes built from vanilla blocks"
+summary = "95 new Overworld biomes built from vanilla blocks"
 about = """
-Adds 94 custom Overworld biomes alongside vanilla terrain, each with its own ground cover, flora, custom trees, and rock formations—all built purely from vanilla blocks.
+Adds 95 custom Overworld biomes alongside vanilla terrain, each with its own ground cover, flora, custom trees, and rock formations—all built purely from vanilla blocks.
 Only newly explored chunks generate these biomes.
 """
 adds = [
