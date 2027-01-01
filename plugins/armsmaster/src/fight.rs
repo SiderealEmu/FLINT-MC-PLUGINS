@@ -4,6 +4,7 @@ use crate::advancements;
 use crate::arms::{Arm, Bow, Perk, Special, arm};
 use crate::config::Config;
 use crate::reach::{Sweep, meets, seen_from};
+use crate::rest::Lines;
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log};
@@ -61,6 +62,7 @@ pub struct Fight {
     pub now: u64,
     all: HashMap<i32, Fighter>,
     due: Vec<Due>,
+    rests: Lines,
     /// Blows of our own are not looked at again.
     striking: bool,
 }
@@ -150,12 +152,13 @@ fn quick(controls: Controls, sneaking: bool) -> Option<u64> {
 
 impl Fight {
     pub fn new(rules: Config, rng: Rng) -> Fight {
-        Fight { rules, rng, now: server::current_tick(), all: HashMap::new(), due: Vec::new(), striking: false }
+        Fight { rules, rng, now: server::current_tick(), all: HashMap::new(), due: Vec::new(), rests: Lines::default(), striking: false }
     }
 
     pub fn gone(&mut self, id: i32) {
         self.all.remove(&id);
         self.due.retain(|d| d.by != id);
+        self.rests.end(id);
     }
 
     fn play(&mut self, id: i32, name: &str) {
@@ -533,6 +536,9 @@ impl Fight {
         let f = self.all.entry(p.id).or_default();
         f.safe = now + self.rules.roll.safe;
         f.rested = now + 10 + (self.rules.roll.rest * 20.0) as u64;
+        if self.rules.looks.roll_bar {
+            self.rests.begin(p, now, f.rested);
+        }
         let name = if side.abs() < 60.0 { "roll" } else if side.abs() > 120.0 { "roll_back" } else if side > 0.0 { "roll_right" } else { "roll_left" };
         self.play(p.id, name);
         particles("minecraft:poof", feet.offset(0.0, 0.1, 0.0), 6, 0.25, 0.02);
@@ -683,6 +689,7 @@ impl Fight {
         // Whoever is done with a move goes back to how they carry their weapon at once.
         let done: Vec<Player> = self.all.iter().filter(|(_, f)| f.busy == now).filter_map(|(id, _)| server::get_player(*id)).collect();
         self.carry(&done);
+        self.rests.tick(now);
         if self.due.is_empty() {
             return;
         }
