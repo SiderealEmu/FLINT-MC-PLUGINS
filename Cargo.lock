@@ -463,14 +463,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.134.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=91d7f458ea931d3704c9231d4c9c4befdcd78416#91d7f458ea931d3704c9231d4c9c4befdcd78416"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.147.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=6a89deeba913ffb9d405fedd08132b02d8b5c73d#6a89deeba913ffb9d405fedd08132b02d8b5c73d"
 dependencies = [
@@ -562,9 +554,9 @@ dependencies = [
 
 [[package]]
 name = "groundswell"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
- "flint-plugin 0.134.0",
+ "flint-plugin 0.157.0",
  "impact",
  "serde",
  "serde_json",

@@ -32,7 +32,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`farsight`](plugins/farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode | 1 |
 | [`fathoms`](plugins/fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there | 2 |
 | [`gravestones`](plugins/gravestones) | Die, and a gravestone with your name keeps everything you had, armour and experience too, until you come and take it back with one click | 1 |
-| [`groundswell`](plugins/groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 7 |
+| [`groundswell`](plugins/groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 6 |
 | [`guide`](plugins/guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 2 |
 | [`handiwork`](plugins/handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
 | [`heft`](plugins/heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 4 |
