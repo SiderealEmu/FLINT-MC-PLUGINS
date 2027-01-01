@@ -14,7 +14,7 @@
       },
       {
         "binding_type": "view",
-        "source_property_name": "(((#objective_sidebar_name - 'The Long Quiet') - 'Server Pulse') = #objective_sidebar_name)",
+        "source_property_name": "((#objective_sidebar_name - 'The Long Quiet') = #objective_sidebar_name)",
         "target_property_name": "#visible"
       }
     ]

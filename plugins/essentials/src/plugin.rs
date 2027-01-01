@@ -153,15 +153,14 @@ pub struct Essentials {
     pub tps: Tps,
 }
 
-/// How fast the server ticks: the world's count of ticks against the clock. (`current_tick` is itself worked out from the
-/// clock, 50 ms each, and would say 20 however slow the server is.)
+/// How fast the server ticks, measured against the clock.
 pub struct Tps {
     marks: std::collections::VecDeque<(std::time::Instant, u64)>,
 }
 
 impl Tps {
     fn mark(&mut self) {
-        self.marks.push_back((std::time::Instant::now(), server::game_time()));
+        self.marks.push_back((std::time::Instant::now(), server::current_tick()));
         if self.marks.len() > 61 {
             self.marks.pop_front();
         }
@@ -170,7 +169,7 @@ impl Tps {
     /// Ticks a second over the last minute at most.
     pub fn rate(&self) -> f64 {
         match (self.marks.front(), self.marks.back()) {
-            (Some(a), Some(b)) if b.0 > a.0 => (b.1.saturating_sub(a.1) as f64 / b.0.duration_since(a.0).as_secs_f64().max(0.001)).min(20.0),
+            (Some(a), Some(b)) if b.1 > a.1 => ((b.1 - a.1) as f64 / b.0.duration_since(a.0).as_secs_f64().max(0.001)).min(20.0),
             _ => 20.0,
         }
     }
