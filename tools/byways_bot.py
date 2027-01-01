@@ -599,7 +599,7 @@ def ten_paces(p):
     x += -10 if west else 10
     p.heard("Don't say a word. Just go dig."), p.op.pump(4)
     p.tp(x + 1, p.ground, z), p.op.dig(math.floor(x), int(p.ground) - 1, math.floor(z)), p.op.pump(1)
-    p.heard("You hit wood! That's gotta be it!"), p.near("Hester"), p.answer("Hester", "Nothing"), p.got("iron_shovel", 20)
+    p.heard("You hit wood! That's gotta be it!"), p.near("Hester"), p.answer("Hester", "Keep it"), p.got("iron_shovel", 20)
     p.over()
 
 
@@ -620,7 +620,7 @@ def angler(p):
     end = time.time() + 45
     while time.time() < end and not any("the size of that monster" in s or "witness" in s for s in p.said):
         if bar := p.hints():
-            p.op.sneak("IT PULLS" in bar.split("it rests")[-1])
+            p.op.sneak("PULLING" in bar.split("resting")[-1])
         p.look()
     p.answer("Bart", "Throw it back"), p.ends("Whoa—did it just spit a treasure up onto the ")
 
@@ -773,7 +773,7 @@ def which_way(p):
             x, y, z = p.who("Mr. Loft")["at"]
             p.op.look_at(x, y + 1.3, z), p.op.pump(0.3)
         p.page.pick(words, 0.3), p.op.pump(1), p.op.close(), p.page.__init__(p.op)
-    p.ends("Thanks anyway!")
+    p.ends("Here, take my supplies")
 
 
 @play
@@ -783,7 +783,7 @@ def queue(p):
 
 @play
 def the_cards(p):
-    p.start("the_cards"), p.run("give @me emerald 1"), p.near("Madam Orsolya"), p.answer("Madam Orsolya", "Here")
+    p.start("the_cards"), p.run("give @me emerald 1"), p.near("Madam Orsolya"), p.answer("Madam Orsolya", "Deal them")
     while not p.is_there("A card"):
         p.op.pump(0.2)
     p.click("A card"), p.ends("Interesting draw")
@@ -891,7 +891,7 @@ def good_boy(p):
     while time.time() < end and not p.heard("Who's a good boy", 0.02):
         p.op.pump(0.04)
         told = " ".join(bars(p.op))
-        away = told.rfind("looks away") > told.rfind("is looking")
+        away = told.rfind("looked away") > told.rfind("s looking")
         if away:
             x, _, z = p.who("Biscuit")["at"]
             p.op.pk.clear()
@@ -918,7 +918,7 @@ def bushes(p):
 @play
 def bones(p):
     p.start("bones"), near_quiet(p, "Yorick")
-    for part, words in (("His legs", "Something to stand on"), ("His hips", "the bit I sit on"), ("His ribs", "My ribs"), ("His arms", "The long one")):
+    for part, words in (("His legs", "grab my legs first"), ("His hips", "Next up is the pelvis"), ("His ribs", "Now the ribcage"), ("His arms", "Last are the arms")):
         expect(p.heard(words, 25), f"he asks for {part}"), p.near(part, 2), p.click(part), p.op.pump(1)
     p.got("bone", 40), expect(p.heard("First try", 10), "all in the right order"), p.ends("Ah... ah")
 
@@ -939,7 +939,7 @@ def forecast(p):
     p.start("forecast"), near_quiet(p, "Professor Plimm")
     expect(p.heard("rain all week", 30), "he says that it will rain all week")
     p.answer("Professor Plimm", "What are those boxes?"), p.heard("Definitely not the", 25)
-    box = f"The {re.search(r'NOT in the (red|blue|yellow)', ' '.join(p.said))[1]} box"
+    box = f"The {re.search(r'not the (red|blue|yellow) one', ' '.join(p.said))[1]} box"
     p.near(box, 2), p.click(box), p.got("emerald", 25), p.ends("One last prediction before you go: you're goi")
 
 
@@ -950,7 +950,7 @@ def two_lights(p):
         p.near(k), p.answer(k, "Is it night")
         if p.heard("Last I checked the sky, yeah.", 4):
             break
-    p.answer(k, "I'll go with you"), p.op.pump(1)
+    p.answer(k, "Lead the way"), p.op.pump(1)
     end = time.time() + 40
     while time.time() < end and not p.heard("Here we are—warm up by the fire. Good thing y", 0.1):
         p.near(k, 3), p.op.pump(0.5)
@@ -1002,13 +1002,13 @@ def lights_out(p):
 
 @play
 def cannonball(p):
-    p.start("cannonball"), p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Is this safe?"), p.answer("Barnabas the Great", "Fine")
+    p.start("cannonball"), p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Is this safe?"), p.answer("Barnabas the Great", "Alright, load me in")
     for go in range(3):
         end = time.time() + 30
         while time.time() < end:
             p.op.pk.clear(), p.op.pump(0.05)
             told = re.sub("§.", "", " ".join(bars(p.op))[-120:])
-            if "Powder" in told and told.rsplit("Powder ")[-1].find("█") in (15, 16):
+            if "Charge" in told and told.rsplit("Charge ")[-1].find("█") in (15, 16):
                 break
         p.op.send(26, vi(next(c for c in p.last["cast"])["id"]) + vi(0) + b"\0" + b"\0")
         # (I do not fly by myself.)
@@ -1017,7 +1017,7 @@ def cannonball(p):
         p.tp(x, p.ground + 6, z), p.op.pump(0.6), p.tp(x, p.ground, z)
         if p.heard("Dead center! Shame there wasn't a crowd to se", 14):
             break
-        p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Again")
+        p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Let's go again")
     p.got("golden_helmet"), p.ends("Here's your pay, plus the helmet. Anyone who ")
 
 
@@ -1042,14 +1042,14 @@ def neighbours(p):
 
 @play
 def stare(p):
-    p.start("stare"), p.near("Gus"), p.answer("Gus", "Sit down"), p.op.pump(0.5)
+    p.start("stare"), p.near("Gus"), p.answer("Gus", "Deal"), p.op.pump(0.5)
     end = time.time() + 45
     while time.time() < end and not p.heard("Huh—what? Did I win?", 0.05):
         x, y, z = p.who("Gus")["at"]
         p.op.look_at(x, y + 1.35, z), p.op.pump(0.2)
         if any("asleep" in b for b in bars(p.op)):
             p.click("Gus")
-    p.answer("Gus", "You fell asleep"), p.got("ender_eye", 25), p.ends("eyes open")
+    p.answer("Gus", "You fell asleep"), p.got("ender_eye", 25), p.ends("here's your five emeralds")
 
 
 @play

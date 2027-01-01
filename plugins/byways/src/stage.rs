@@ -803,6 +803,11 @@ impl Stage {
     /// Asks the player something. Their answer comes when they click on whoever asked. None: they
     /// went on without one.
     pub async fn ask(&self, who: Who, text: &str, picks: &[&str]) -> Option<usize> {
+        self.ask_near(who, text, picks, 16.0, 60).await
+    }
+
+    /// The same, for who asks only as long as one stands by: none once the player is further than `reach` for so many ticks.
+    pub async fn ask_near(&self, who: Who, text: &str, picks: &[&str], reach: f64, ticks: u32) -> Option<usize> {
         self.bubble(who, text, 2_400, 1.0);
         self.voice(who, 0.7);
         self.events();
@@ -835,8 +840,8 @@ impl Stage {
                 self.0.ask.replace(Some(Ask { player: self.p().id, title: name.clone(), text: text.into(), picks: picks.iter().map(|p| p.to_string()).collect() }));
             }
             let away = self.away(who);
-            far = if away > 16.0 { far + 1 } else { 0 };
-            if far > 60 || self.now() >= end {
+            far = if away > reach { far + 1 } else { 0 };
+            if far > ticks || self.now() >= end {
                 return Poll::Ready(None);
             }
             hint += 1;
