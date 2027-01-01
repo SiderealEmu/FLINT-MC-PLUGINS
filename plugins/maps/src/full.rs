@@ -244,9 +244,30 @@ pub struct Full {
     gaps: bool,
 }
 
+/// The events that matter only while somebody has the map open. (Clicks matter with a map in the
+/// hand as well.)
+const ONLY_OPEN: [&str; 11] = [
+    "on_hold_slot", "on_toggle_sneak", "on_swing", "on_block_hit", "on_block_break", "on_interact_entity", "on_swap_hands", "on_drop_item", "on_toggle_flight",
+    "on_damage", "on_entity_damage",
+];
+
 impl Maps {
     pub fn has_full(&self, id: i32) -> bool {
         self.full.contains_key(&id)
+    }
+
+    /// Hear of clicks, blows and the like while a map is open, and not in between: each costs time,
+    /// and there are many. To be called whenever one was opened or closed.
+    pub fn listen(&mut self) {
+        let wanted = !self.full.is_empty();
+        if wanted == self.hears {
+            return;
+        }
+        self.hears = wanted;
+        let clicks = server::hear_with("on_interact", if wanted { &[] } else { &["minecraft:filled_map"] });
+        for e in ONLY_OPEN.iter().map(|e| server::hear(e, wanted)).chain([clicks]).filter_map(Result::err) {
+            flint_plugin::warn!("events cannot be switched: {e}");
+        }
     }
 
     /// Opens the map, or closes it when it is open.
@@ -286,6 +307,7 @@ impl Maps {
             self.full.remove(&p.id);
             return p.send_message(&e);
         }
+        self.listen();
         if held {
             p.hold_still(true);
         }
@@ -293,7 +315,8 @@ impl Maps {
 
     pub fn close_full(&mut self, id: i32) {
         let Some(f) = self.full.remove(&id) else { return };
-        server::hide_full_picture(id);
+        self.listen();
+        let _ = server::hide_full_picture(id);
         self.asked.retain(|_, a| a.0 != id);
         let Some(p) = server::online_players().into_iter().find(|p| p.id == id) else { return };
         self.panels.close(&p);

@@ -69,6 +69,7 @@ measured on, are in the project's files under `performance/baseline/`.
    Large lists cost far more in a plugin that is built for an older plugin API, if the call that carries them has changed since: Flint's translator
    then hands them over number by number instead of all at once. Nearly every answer changed with 0.157 (`error`, `heard`), so whoever moves
    a hundred kilobytes at a time should be built for that or newer, as Horizons is: 0.49 to 0.21 ms a tick, together with fewer copies of its own.
+   Many middling lists are as bad: Maps hands over some eight pictures of 20 KB a tick, and took 1.75 ms before and 1.23 after.
    `closely` shows it as "functions without a name".
 
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the

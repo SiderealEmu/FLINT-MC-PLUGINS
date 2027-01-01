@@ -5,7 +5,7 @@ browsers, flat and in 3D.
 It works for Java and Bedrock players, with nothing to install on their side.
 
 Maps is an original plugin with its own drawing, icons and web page. It needs a Flint server
-with plugin API 0.111 or newer.
+with plugin API 0.157 or newer.
 
 ## Setting it up
 

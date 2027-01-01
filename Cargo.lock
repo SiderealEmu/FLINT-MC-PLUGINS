@@ -213,6 +213,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dims-157"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.157.0",
+]
+
+[[package]]
 name = "dims-now"
 version = "0.1.0"
 dependencies = [
@@ -746,14 +753,14 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "corner",
- "dims-now",
- "flint-plugin 0.156.0",
+ "dims-157",
+ "flint-plugin 0.157.0",
  "impact",
  "miniz_oxide 0.8.9",
- "panels",
+ "panels-157",
  "serde",
  "serde_json",
  "toml",
@@ -819,6 +826,14 @@ name = "panels"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.156.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-157"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.157.0",
  "serde_json",
 ]
 
