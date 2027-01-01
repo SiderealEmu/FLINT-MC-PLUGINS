@@ -1366,8 +1366,9 @@ dependencies = [
 
 [[package]]
 name = "wilderkin"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
+ "claims",
  "crowd-now",
  "feats-now",
  "flint-plugin 0.156.0",
@@ -1377,6 +1378,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+ "worlds-now",
 ]
 
 [[package]]

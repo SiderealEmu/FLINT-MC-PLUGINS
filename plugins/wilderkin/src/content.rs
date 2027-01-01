@@ -21,6 +21,15 @@ macro_rules! pic {
     };
 }
 
+macro_rules! block {
+    ($name:literal) => {
+        include_str!(concat!("../assets/blocks/", $name))
+    };
+}
+const TWIGS: &[u8] = include_bytes!("../assets/blocks/twigs.png");
+const EGG: &[u8] = include_bytes!("../assets/blocks/egg.png");
+const CHICK: &[u8] = include_bytes!("../assets/blocks/chick.png");
+
 /// The pictures of the field notes' tabs.
 const ICONS: &[(&str, &[u8])] = &[("paw", pic!("icon_paw")), ("tree", pic!("icon_tree")), ("sun", pic!("icon_sun")), ("snow", pic!("icon_snow")), ("bird", pic!("icon_bird")), ("horn", pic!("icon_horn"))];
 
@@ -61,6 +70,9 @@ pub fn content() -> Content {
                 .food(FoodSpec::new(0, 0.0).drink().always_edible().effect(Effect::new("minecraft:regeneration", 15, 1), 1.0).effect(Effect::new("minecraft:absorption", 90, 1), 1.0))
                 .leaves_eaten("minecraft:glass_bottle"),
         );
+
+    let nest = |what: &str| CustomModel::new(&format!("nest_{what}"), match what { "none" => block!("nest_bare.json"), "eggs" => block!("nest_eggs.json"), _ => block!("nest_chicks.json") }).texture("twigs", TWIGS).texture("egg", EGG).texture("chick", CHICK);
+    c = ["none", "eggs", "chicks"].into_iter().fold(c, |c, w| c.model(nest(w))).block(CustomBlock::thin("nest", "Bird's Nest", TWIGS).item_texture(pic!("nest")).property("young", ["none", "eggs", "chicks"].map(|w| BlockValue::new(w).model(&format!("nest_{w}")))));
 
     let mix = |name: &str, from: &[&str], makes: &str, n: u8| CustomRecipe::shapeless(name, from).makes(makes, n);
     c = c

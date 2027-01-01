@@ -1,0 +1,23 @@
+id = "wilderkin4"
+name = "Wilderkin: Animal Behavior"
+about = "A wolf hunts a rabbit, stags fight, and a bear catches fish"
+look = "Stand still on open, flat ground. In front of you a wolf goes after a rabbit, catches it, and eats it. Behind you two stags lock antlers. To your right a bear fishes in a pond."
+start = [
+  "forceload add ~-24 ~-24 ~24 ~24",
+  "/animals scene hunt",
+  "/animals scene duel back",
+  "/animals scene fish right",
+]
+stop = ["animals away test", "forceload remove ~-24 ~-24 ~24 ~24"]
+[[ask]]
+name = "Hunt"
+about = "Did the wolf stalk, chase, and catch the rabbit?"
+answers = ["Yes", "It gave up", "Looked odd", "Nothing happened"]
+[[ask]]
+name = "Stags"
+about = "Did the stags face each other and fight?"
+answers = ["Yes", "Looked odd", "No"]
+[[ask]]
+name = "Fishing"
+about = "Did the bear stand at the water and catch a fish?"
+answers = ["Yes", "Looked odd", "No"]

@@ -1,8 +1,8 @@
 [package]
 name = "wilderkin"
-version = "0.1.6"
+version = "0.2.0"
 edition = "2024"
-description = "82 new animals in the lands they belong to, a few of them out of legends, and much to do with them: befriend, ride, brush, breed, teach, follow"
+description = "82 new animals in the lands they belong to, a few of them out of legends, that live there: they graze, hunt, sleep in caves, nests and burrows, and can be befriended, ridden and bred"
 authors = ["Flint MC plugins"]
 license = "MIT"
 
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+claims = { path = "../../shared/claims" }
 crowd = { package = "crowd-now", path = "../../shared/now/crowd" }
 feats = { package = "feats-now", path = "../../shared/now/feats" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
@@ -19,3 +20,4 @@ panels = { path = "../../shared/panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+worlds = { package = "worlds-now", path = "../../shared/now/worlds" }

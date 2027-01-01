@@ -13,6 +13,13 @@ animals = 1.0
 # Whether some of them attack: tigers, crocodiles, lions and hyenas by night, the yeti. With false
 # they only defend themselves.
 hunters = true
+# Whether animals hunt each other: wolves rabbits, lionesses gazelles. Never pets, farm animals, named ones, or
+# on claimed land.
+hunts = true
+# How many caves, burrows and nests there are, from 0 (no new ones, and nobody in the old ones) to 1.5.
+homes = 1.0
+# Whether the grass they eat is gone until it grows back after some minutes. With false they only look like it.
+eat_plants = true
 # Whether boars, geese and others go at those who come too close, after a warning.
 territorial = true
 # Whether raccoons, monkeys, crows and seagulls take food out of the hand.
@@ -31,6 +38,9 @@ without = []
 pub struct Config {
     pub animals: f64,
     pub hunters: bool,
+    pub hunts: bool,
+    pub homes: f64,
+    pub eat_plants: bool,
     pub territorial: bool,
     pub thieves: bool,
     pub myths: bool,
@@ -41,7 +51,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { animals: 1.0, hunters: true, territorial: true, thieves: true, myths: true, gifts: true, gift_minutes: 12, without: Vec::new() }
+        Config { animals: 1.0, hunters: true, hunts: true, homes: 1.0, eat_plants: true, territorial: true, thieves: true, myths: true, gifts: true, gift_minutes: 12, without: Vec::new() }
     }
 }
 
@@ -49,6 +59,7 @@ impl Config {
     pub fn read(text: &str) -> Result<Config, String> {
         let mut c: Config = toml::from_str(text).map_err(|e| format!("config.toml: {e}"))?;
         c.animals = c.animals.clamp(0.0, 4.0);
+        c.homes = c.homes.clamp(0.0, 1.5);
         c.gift_minutes = c.gift_minutes.max(1);
         if let Some(n) = c.without.iter().find(|n| crate::species::of(&format!("wilderkin:{n}")).is_none()) {
             return Err(format!("config.toml: there is no animal \"{n}\" (in `without`)"));

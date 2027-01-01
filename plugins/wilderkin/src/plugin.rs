@@ -4,6 +4,8 @@ use crate::ID;
 use crate::bonds::Mode;
 use crate::config::Config;
 use crate::content::*;
+use crate::habits;
+use crate::homes::{self, Homes};
 use crate::notes::{self, Notes};
 use crate::sky::Sky;
 use crate::species::{self, SOARS, SPECIES};
@@ -39,7 +41,7 @@ fn room(l: &Location, width: f64, there: &[(Location, f64)]) -> Location {
 }
 
 /// The look tests for Test Bench.
-const LOOKS: [&str; 2] = [include_str!("../data/test_parade.toml"), include_str!("../data/test_friends.toml")];
+const LOOKS: [&str; 4] = [include_str!("../data/test_parade.toml"), include_str!("../data/test_friends.toml"), include_str!("../data/test_homes.toml"), include_str!("../data/test_life.toml")];
 
 /// Quests for Saga, whose people ask about the animals.
 const QUESTS: &str = include_str!("../data/quests.toml");
@@ -123,18 +125,38 @@ impl Wilderkin {
                 }
                 format!("§a{n} x {}", s.name)
             }
+            Some("scene") => {
+                let Some(p) = me.filter(|p| p.is_op(2)) else { return "§cOnly operators in the game can do that.".into() };
+                self.wild.night = is_night();
+                self.wild.scene(&p, args.get(1).map_or("", String::as_str), args.get(2..).unwrap_or_default(), &self.sky)
+            }
             Some("away") => {
                 if me.as_ref().is_some_and(|p| !p.is_op(2)) {
                     return "§cOnly operators can do that.".into();
                 }
                 let test = args.get(1).is_some_and(|a| a == TEST);
-                let goes = |e: &Entity| species::of(&e.kind).is_some() && if test { e.data("brought").as_deref() == Some(TEST) } else { e.data("friend").is_none() || e.data("brought").is_some() };
+                if test {
+                    self.wild.homes.undo();
+                }
+                // (Of the game's own only what came with a test.)
+                let goes = |e: &Entity| (species::of(&e.kind).is_some() || test && habits::of(&e.kind).is_some()) && if test { e.data("brought").as_deref() == Some(TEST) } else { e.data("friend").is_none() || e.data("brought").is_some() };
                 // (The console, which ends a look test, is nowhere: it means all of them.)
                 let lands = me.map_or(vec![Dimension::Overworld, Dimension::Nether, Dimension::TheEnd], |p| vec![p.location.dimension]);
                 let n = lands.into_iter().flat_map(server::entities).filter(|e| goes(e) && e.remove()).count();
                 format!("§a{n} animals are gone.")
             }
-            _ => "§e/animals §7opens your field notes. Operators: §e/animals bring <name> [how many] [friend|baby]§7, §e/animals away".into(),
+            _ => "§e/animals §7opens your field notes. Operators: §e/animals bring <name> [how many] [friend|baby]§7, §e/animals scene <what> [who]§7, §e/animals away".into(),
+        }
+    }
+}
+
+impl Wilderkin {
+    /// Somebody tamed or bred a guest of the game's own kinds: it stays from now on.
+    fn stays(&mut self, e: &Entity) {
+        if self.wild.guests.contains(&e.id) {
+            self.wild.stop(e);
+            let _ = e.end_task();
+            self.wild.keep(e.id);
         }
     }
 }
@@ -142,6 +164,9 @@ impl Wilderkin {
 impl Plugin for Wilderkin {
     fn enable() -> Result<Self, String> {
         let cfg = Config::load()?;
+        // (Homes are places in a world: a new world has none of them.)
+        worlds::tables(homes::TABLES)?;
+        let homes = Homes::open()?;
         Command::new("animals").description("Open your Field Guide of discovered animals").usage("/animals [bring <name>]").register()?;
         // Everybody clicks and eats all the time, mostly with things that are none of our business.
         server::hear_with("on_interact", &["wilderkin:*", SPYGLASS])?;
@@ -152,10 +177,11 @@ impl Plugin for Wilderkin {
         server::publish(peril::ASK, "");
         LOOKS.iter().for_each(|t| server::publish("testbench:test", t));
         server::publish("saga:quests", QUESTS);
-        Ok(Wilderkin { wild: Wild::new(cfg, server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |t| t.as_nanos() as u64)), sky: Sky::default(), notes: Notes::default(), later: Vec::new(), used: HashMap::new(), riders: HashMap::new(), wings: None })
+        Ok(Wilderkin { wild: Wild::new(cfg, server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |t| t.as_nanos() as u64), homes), sky: Sky::default(), notes: Notes::default(), later: Vec::new(), used: HashMap::new(), riders: HashMap::new(), wings: None })
     }
 
     fn disable(&mut self) {
+        self.wild.grow(server::current_tick(), true);
         for (id, w) in &mut self.wild.wits {
             if let Some(e) = w.act.and_then(|_| server::get_entity(*id)) {
                 w.wake(&e);
@@ -207,6 +233,10 @@ impl Plugin for Wilderkin {
             return Outcome::Allow;
         }
         let now = server::current_tick();
+        if self.wild.timer == Some(task) {
+            self.wild.step(now);
+            return Outcome::Allow;
+        }
         let players = server::online_players();
         self.wild.beat(now, &players, &self.sky);
         if now % 80 < BEAT {
@@ -323,9 +353,12 @@ impl Plugin for Wilderkin {
     }
 
     fn on_entity_death(&mut self, entity: Entity, _killer: Option<i32>) -> Outcome {
-        if species::of(&entity.kind).is_none() {
+        if habits::of(&entity.kind).is_none() {
             return Outcome::Allow;
         }
+        self.wild.jobs.remove(&entity.id);
+        self.wild.life.remove(&entity.id);
+        self.wild.homes.leaves(entity.id, true);
         self.wild.wits.remove(&entity.id);
         self.wild.guests.remove(&entity.id);
         let friend = entity.data("friend").map(|f| (f, entity.data("friend_name").unwrap_or_default()));
@@ -340,6 +373,19 @@ impl Plugin for Wilderkin {
             && let Some(sp) = species::of(&entity.kind)
         {
             p.send_message(&format!("§7{} has died.", entity.name.clone().unwrap_or_else(|| format!("Your {}", sp.name.to_lowercase()))));
+        }
+        Outcome::Allow
+    }
+
+    fn on_tame(&mut self, _player: Player, entity: Entity) -> Outcome {
+        // One of the game's that we brought: it belongs to somebody now.
+        self.stays(&entity);
+        Outcome::Allow
+    }
+
+    fn on_breed(&mut self, _player: Option<Player>, parent: Entity, other: Entity, _child: Option<Entity>) -> Outcome {
+        for e in [parent, other] {
+            self.stays(&e);
         }
         Outcome::Allow
     }
@@ -366,8 +412,9 @@ impl Plugin for Wilderkin {
             return Some(Vec::new());
         }
         Some(match args.len() {
-            0 | 1 => vec!["bring".into(), "away".into()],
+            0 | 1 => vec!["bring".into(), "scene".into(), "away".into()],
             2 if args[0] == "bring" => SPECIES.iter().map(|s| s.id.to_string()).collect(),
+            2 if args[0] == "scene" => crate::scenes::names(),
             3 | 4 if args[0] == "bring" => vec!["friend".into(), "baby".into()],
             _ => Vec::new(),
         })
