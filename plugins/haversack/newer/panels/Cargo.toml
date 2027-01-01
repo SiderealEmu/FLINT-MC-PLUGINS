@@ -13,5 +13,5 @@ name = "panels"
 path = "../../../../shared/panels/src/lib.rs"
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "84f806fbf72951ed68c68d065765c3c1f1df1c43" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "40cec0e4938442159ac1f542970be54bc6266a8b" }
 serde_json = "1"
