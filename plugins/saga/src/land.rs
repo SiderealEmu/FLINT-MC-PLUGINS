@@ -16,6 +16,15 @@ pub struct Ground {
     pub built: bool,
 }
 
+impl Ground {
+    /// What this block is as ground.
+    pub fn of(y: i32, block: &str) -> Ground {
+        let id = short(block);
+        let weed = id.contains("kelp") || id.contains("seagrass");
+        Ground { y, wet: id == "water" || id == "lava" || weed || block.contains("waterlogged=true") || id.ends_with("ice"), built: !natural(id) && !weed }
+    }
+}
+
 pub fn short(block: &str) -> &str {
     let id = block.split(['[', '{']).next().unwrap_or(block);
     id.strip_prefix("minecraft:").unwrap_or(id)
@@ -23,8 +32,10 @@ pub fn short(block: &str) -> &str {
 
 /// What stands on the ground and is not ground: air, plants, trees.
 pub fn above_ground(id: &str) -> bool {
-    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush" | "azalea" | "peony" | "lilac" | "sunflower" | "pitcher_plant" | "bamboo_sapling" | "cactus_flower" | "pale_hanging_moss" | "small_dripleaf" | "big_dripleaf" | "big_dripleaf_stem" | "glow_lichen" | "mangrove_roots" | "pale_moss_carpet")
+    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "bush" | "lily_pad" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush" | "azalea" | "peony" | "lilac" | "sunflower" | "pitcher_plant" | "bamboo_sapling" | "cactus_flower" | "pale_hanging_moss" | "small_dripleaf" | "big_dripleaf" | "big_dripleaf_stem" | "glow_lichen" | "mangrove_roots" | "pale_moss_carpet")
         || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
+        // The grasses of Undergrowth, which grow like the game's own.
+        || id.starts_with("undergrowth:")
         // (The server is asked last: it takes ten times as long as all of the above.)
         || !natural(id) && server::has_tag(TagKind::Block, id, "minecraft:flowers")
 }
@@ -42,9 +53,8 @@ pub fn ground(d: Dimension, x: i32, z: i32) -> Option<Ground> {
     let low = y - 40;
     while y > low {
         let block = server::get_block(BlockPos::in_dimension(d, x, y, z));
-        let id = short(&block);
-        if !above_ground(id) {
-            return Some(Ground { y, wet: id == "water" || id == "lava" || id.contains("kelp") || id.contains("seagrass") || block.contains("waterlogged=true") || id.ends_with("ice"), built: !natural(id) && !id.contains("kelp") && !id.contains("seagrass") });
+        if !above_ground(short(&block)) {
+            return Some(Ground::of(y, &block));
         }
         y -= 1;
     }
@@ -201,6 +211,12 @@ impl Built {
         let b = turned(self.turn, (p.size[0] - 1 - p.middle[0]) as f64, (p.size[2] - 1 - p.middle[2]) as f64);
         let at = |x: f64, y: i32, z: f64| self.dim().block(self.x + x as i32, self.y + y, self.z + z as i32);
         (at(a.0.min(b.0), -p.middle[1], a.1.min(b.1)), at(a.0.max(b.0), p.size[1] - 1 - p.middle[1], a.1.max(b.1)))
+    }
+
+    /// Whether a column is in it, or so near it.
+    pub fn reaches(&self, x: i32, z: i32, near: i32) -> bool {
+        let (from, to) = self.bounds();
+        from.x - near <= x && x <= to.x + near && from.z - near <= z && z <= to.z + near
     }
 
     pub fn holds(&self, at: &BlockPos, margin: i32) -> bool {
@@ -360,11 +376,11 @@ impl Built {
 }
 
 /// Whether something is built there, as a village of the game's own: so many columns that the land
-/// did not make. Paths and a lamp of our own do not count. (What players may have built is for
+/// did not make. Paths, their steps and a lamp of our own do not count. (What players may have built is for
 /// `taken` to say.)
 pub fn settled(land: &Survey, d: Dimension, x: i32, z: i32, half: i32, step: usize, most: usize) -> bool {
     let built = columns(x, z, half, step).filter_map(|(x, z)| land.ground(d, x, z).filter(|g| g.built).map(|g| d.block(x, g.y, z)));
-    built.filter(|at| !matches!(short(&server::get_block(*at)), "dirt_path" | "lantern")).take(most).count() >= most
+    built.filter(|at| !matches!(short(&server::get_block(*at)), "dirt_path" | "lantern" | "cobblestone_slab")).take(most).count() >= most
 }
 
 /// Whether old land may have something of a player's in it. This errs on the safe side: a log may
@@ -384,34 +400,38 @@ pub fn suspicious(land: &Survey, d: Dimension, x: i32, z: i32, half: i32) -> boo
     false
 }
 
-/// Fells the trees round a place, so that one sees the village for the wood. What is left of
-/// the crowns of trees further out decays by itself. All of it is too much for one tick: it goes on
-/// from the column `from`, and says where to go on. None: it is done.
-pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, from: usize, free: &dyn Fn(i32, i32) -> bool, watch: &Watch) -> Option<usize> {
-    for (n, (cx, cz)) in columns(x, z, trunks.ceil() as i32, 1).enumerate().skip(from) {
-        let far = ((cx - x) as f64).hypot((cz - z) as f64);
-        if far > trunks || !free(cx, cz) {
-            continue;
-        }
-        if watch.is_over() {
-            return Some(n);
-        }
-        let Some(top) = server::highest_block(d, cx, cz) else { continue };
-        for y in (top - 40..=top).rev() {
-            let at = d.block(cx, y, cz);
-            let block = server::get_block(at);
-            let id = short(&block);
-            if !above_ground(id) {
-                break;
-            }
-            let wood = id.ends_with("_log") || id.ends_with("_wood") || id.ends_with("mushroom_stem");
-            let crown = id.ends_with("_leaves") || id.ends_with("mushroom_block") || matches!(id, "vine" | "snow" | "bee_nest" | "cocoa");
-            if wood || crown && far <= crowns {
-                let _ = server::set_block(at, "minecraft:air");
+/// Lays snow again on ground that was cleared, if there is snow all round it. Only what the land
+/// itself is made of gets any.
+pub fn whiten(d: Dimension, from: (i32, i32), to: (i32, i32), free: &dyn Fn(i32, i32) -> bool) {
+    let white = |x: i32, z: i32| server::highest_block(d, x, z).is_some_and(|y| short(&server::get_block(d.block(x, y, z))) == "snow");
+    let rim = 2;
+    let (mut all, mut snow) = (0, 0);
+    for x in from.0 - rim..=to.0 + rim {
+        for z in from.1 - rim..=to.1 + rim {
+            if x == from.0 - rim || x == to.0 + rim || z == from.1 - rim || z == to.1 + rim {
+                all += 1;
+                snow += white(x, z) as i32;
             }
         }
     }
-    None
+    if snow * 2 <= all {
+        return;
+    }
+    for x in from.0..=to.0 {
+        for z in from.1..=to.1 {
+            let Some(y) = server::highest_block(d, x, z).filter(|_| free(x, z)) else { continue };
+            let at = d.block(x, y, z);
+            let block = server::get_block(at);
+            let id = short(&block);
+            if !natural(id) || id.ends_with("ice") || matches!(id, "water" | "lava") {
+                continue;
+            }
+            if matches!(id, "grass_block" | "podzol" | "mycelium") {
+                let _ = server::set_block(at, &format!("minecraft:{id}[snowy=true]"));
+            }
+            let _ = server::set_block(at.offset(0, 1, 0), "minecraft:snow[layers=1]");
+        }
+    }
 }
 
 /// How far apart the columns are that `judge` looks at.
@@ -442,19 +462,43 @@ pub fn judge(land: &Survey, d: Dimension, x: i32, z: i32, half: i32) -> Option<(
     Some((middle, uneven * 4.0 + bad / n as f64 * 3.0 + (heights[n - 1] - heights[0]) as f64 * 0.3))
 }
 
-/// A path along the ground from one place to another, where the ground is `free`.
-pub fn path(from: &Location, to: &Location, free: &dyn Fn(i32, i32) -> bool) {
+/// A path along the ground from one place to another, where the ground is `free`. It has a step where
+/// the ground rises, and a bridge over water. Gives the blocks of its bridges.
+pub fn path(from: &Location, to: &Location, free: &dyn Fn(i32, i32) -> bool) -> Vec<[i32; 3]> {
     let n = flat(from, to).ceil() as i32 * 2;
     let d = from.dimension;
-    let mut last = None;
-    for k in 0..=n {
+    let mut bridges = Vec::new();
+    // What one walks on, column by column.
+    let mut way: HashMap<(i32, i32), i32> = HashMap::new();
+    let middle = |k: i32| {
         let t = k as f64 / n.max(1) as f64;
-        let (x, z) = ((from.x + (to.x - from.x) * t).floor() as i32, (from.z + (to.z - from.z) * t).floor() as i32);
+        ((from.x + (to.x - from.x) * t).floor() as i32, (from.z + (to.z - from.z) * t).floor() as i32)
+    };
+    let line: Vec<Option<Ground>> = (0..=n).map(|k| middle(k)).map(|(x, z)| ground(d, x, z)).collect();
+    let wet = |k: i32| line.get(k as usize).copied().flatten().is_some_and(|g| g.wet);
+    let mut k = 0;
+    while k <= n {
+        if !wet(k) {
+            k += 1;
+            continue;
+        }
+        let first = k;
+        while wet(k) {
+            k += 1;
+        }
+        bridge(from, to, (first, k - 1), n, &line, free, &mut way, &mut bridges);
+    }
+    for k in 0..=n {
+        let (x, z) = middle(k);
         for (dx, dz) in [(0, 0), (1, 0), (0, 1)] {
-            let Some(g) = ground(d, x + dx, z + dz).filter(|_| free(x + dx, z + dz)) else { continue };
-            let at = d.block(x + dx, g.y, z + dz);
+            let at = (x + dx, z + dz);
+            if way.contains_key(&at) {
+                continue;
+            }
+            let Some(g) = ground(d, at.0, at.1).filter(|g| !g.wet && free(at.0, at.1)) else { continue };
+            let at = d.block(at.0, g.y, at.1);
             let block = server::get_block(at);
-            let new = if g.wet { "minecraft:spruce_planks" } else if matches!(short(&block), "grass_block" | "dirt" | "podzol" | "coarse_dirt" | "mycelium") { "minecraft:dirt_path" } else if matches!(short(&block), "sand" | "red_sand" | "snow_block" | "mud") { "minecraft:gravel" } else { continue };
+            let new = if matches!(short(&block), "grass_block" | "dirt" | "podzol" | "coarse_dirt" | "mycelium") { "minecraft:dirt_path" } else if natural(short(&block)) && !matches!(short(&block), "gravel" | "bedrock") { "minecraft:gravel" } else { continue };
             if new == "minecraft:dirt_path" && !open(&server::get_block(at.offset(0, 1, 0))) {
                 continue;
             }
@@ -463,17 +507,89 @@ pub fn path(from: &Location, to: &Location, free: &dyn Fn(i32, i32) -> bool) {
                 let _ = server::set_block(over, "minecraft:air");
             }
             let _ = server::set_block(at, new);
+            way.insert((at.x, at.z), g.y);
         }
-        // A light halfway.
-        if k == n / 2 && last.is_none() {
-            let (sx, sz) = ((to.z - from.z).signum() as i32 * 2, -(to.x - from.x).signum() as i32 * 2);
-            if let Some(g) = ground(d, x + sx, z + sz).filter(|g| !g.wet && !g.built && free(x + sx, z + sz)) {
-                let post = d.block(x + sx, g.y, z + sz);
-                let _ = server::set_block(post.offset(0, 1, 0), "minecraft:cobblestone_wall");
-                let _ = server::set_block(post.offset(0, 2, 0), "minecraft:spruce_fence");
-                let _ = server::set_block(post.offset(0, 3, 0), "minecraft:lantern");
+    }
+    // Where it rises by a block there is half a block to step on.
+    for ((x, z), y) in &way {
+        let up = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(a, b)| way.get(&(x + a, z + b)) == Some(&(y + 1)));
+        let at = d.block(*x, y + 1, *z);
+        if up && open(&server::get_block(at)) {
+            let wood = bridges.contains(&[*x, *y, *z]);
+            if server::set_block(at, if wood { "minecraft:spruce_slab[type=bottom]" } else { "minecraft:cobblestone_slab[type=bottom]" }).is_ok() && wood {
+                bridges.push([at.x, at.y, at.z]);
             }
-            last = Some(());
+        }
+    }
+    // A light halfway.
+    let (x, z) = middle(n / 2);
+    let (sx, sz) = ((to.z - from.z).signum() as i32 * 2, -(to.x - from.x).signum() as i32 * 2);
+    if let Some(g) = ground(d, x + sx, z + sz).filter(|g| !g.wet && !g.built && free(x + sx, z + sz) && !way.contains_key(&(x + sx, z + sz))) {
+        let post = d.block(x + sx, g.y, z + sz);
+        let _ = server::set_block(post.offset(0, 1, 0), "minecraft:cobblestone_wall");
+        let _ = server::set_block(post.offset(0, 2, 0), "minecraft:spruce_fence");
+        let _ = server::set_block(post.offset(0, 3, 0), "minecraft:lantern");
+    }
+    bridges
+}
+
+/// A bridge from one bank to the other: the steps `run` of a path are over water.
+#[allow(clippy::too_many_arguments)]
+fn bridge(from: &Location, to: &Location, run: (i32, i32), n: i32, line: &[Option<Ground>], free: &dyn Fn(i32, i32) -> bool, way: &mut HashMap<(i32, i32), i32>, laid: &mut Vec<[i32; 3]>) {
+    let d = from.dimension;
+    let long = flat(from, to).max(1.0);
+    let (ux, uz) = ((to.x - from.x) / long, (to.z - from.z) / long);
+    let height = |k: i32| line.get(k as usize).copied().flatten().map(|g| g.y);
+    let water = (run.0..=run.1).filter_map(height).max().unwrap_or(0);
+    let (a, b) = (height(run.0 - 1).unwrap_or(water + 1), height(run.1 + 1).unwrap_or(water + 1));
+    let along = |k: i32| k as f64 / n.max(1) as f64 * long;
+    let (start, end) = (along(run.0) - 0.5, along(run.1) + 0.5);
+    // (No steeper than one can walk.)
+    let deck = |s: f64| (a as f64 + (b - a) as f64 * ((s - start) / (end - start).max(1.0)).clamp(0.0, 1.0)).round().clamp((water + 1) as f64, (water + 6) as f64) as i32;
+    // So wide the rail's own blocks touch each other, whichever way it goes.
+    let (half, rail) = (1.5, 1.5 + ux.abs() + uz.abs());
+    let (x0, x1) = ((from.x.min(to.x) - 4.0) as i32, (from.x.max(to.x) + 4.0) as i32);
+    let (z0, z1) = ((from.z.min(to.z) - 4.0) as i32, (from.z.max(to.z) + 4.0) as i32);
+    for x in x0..=x1 {
+        for z in z0..=z1 {
+            let (px, pz) = (x as f64 + 0.5 - from.x, z as f64 + 0.5 - from.z);
+            let (s, side) = (px * ux + pz * uz, (px * uz - pz * ux).abs());
+            if s < start || s > end || side > rail || !free(x, z) {
+                continue;
+            }
+            let y = deck(s);
+            // On a bank that is as high one walks on the bank.
+            let Some(g) = ground(d, x, z).filter(|g| g.y < y) else { continue };
+            let mut put = |y: i32, block: &str| {
+                if server::set_block(d.block(x, y, z), block).is_ok() {
+                    laid.push([x, y, z]);
+                }
+            };
+            for over in (y + 1..=y + 3).rev() {
+                if !short(&server::get_block(d.block(x, over, z))).contains("air") {
+                    let _ = server::set_block(d.block(x, over, z), "minecraft:air");
+                }
+            }
+            put(y, "minecraft:spruce_planks");
+            if side <= half {
+                way.insert((x, z), y);
+                continue;
+            }
+            put(y + 1, "minecraft:spruce_fence");
+            if (s - start) as i32 % 6 == 2 {
+                // A post down to the bottom, and a light on it.
+                for under in (g.y - 20..y).rev() {
+                    let at = d.block(x, under, z);
+                    let there = server::get_block(at);
+                    if firm(&there) && !short(&there).ends_with("ice") {
+                        break;
+                    }
+                    put(under, "minecraft:spruce_log[axis=y]");
+                }
+                if (s - start) as i32 % 12 == 2 {
+                    put(y + 2, "minecraft:lantern");
+                }
+            }
         }
     }
 }
@@ -505,6 +621,11 @@ mod tests {
                 assert!(p.spots.keys().all(|s| b.is_near(&b.spot(s).unwrap().block(), 0)), "{plan}");
             }
         }
+    }
+
+    #[test]
+    fn grass_of_other_plugins_is_no_building() {
+        assert!(above_ground(short("undergrowth:sungrass")) && above_ground(short("minecraft:short_grass")));
     }
 
     #[test]

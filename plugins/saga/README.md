@@ -75,6 +75,19 @@ by the door, and the house goes up block by block, with its owner walking round 
   whoever comes to a house that stands just meets the person in it (`stood` in the quest).
 * Houses from before version 0.1.13 stay as they are.
 * A plot looks for even ground in up to six places round the fire.
+
+## The land of the village
+
+Once the place of the fire is chosen, the land within 62 blocks of it is shaped for the village as it will be at the
+very end (`src/shape.rs`): even where the nine houses will stand, gentle along their paths, and with no cliff one cannot
+walk up in between. What is gentle already stays as it is, so the village is not flat. Trees near the fire, and those
+whose ground moves, go with all of their crown. Where it snows, the ground is white again afterwards. Paths have half a block
+to step on where they rise, and a bridge with rails over water.
+
+It never changes land that was there before the Hearth, whatever a player has built or dug at (and two blocks round it), land
+somebody has claimed (Homestead), or a building. Before a house is staked its own plot and path are looked at once more, for villages from before 0.1.34.
+The whole land of such a village is shaped only if an operator wants it: `/saga hearth level` (also from the console). It takes
+under a minute and lays the paths anew. There is no way back but a copy of the world.
 * The great bell of chapter 10 is made in steps too: the frame, the pot, the bell.
 * `/saga works` tells an operator how far each house is.
 
@@ -181,6 +194,7 @@ Operators (permission `saga.admin`) have more commands:
 | Command | What it does |
 |---|---|
 | `/saga hearth [here [anyway]]` | Says where the Hearth is, or puts it where you stand (see below). What stood elsewhere stays |
+| `/saga hearth level` | Shapes the land of a village that stands already and lays its paths anew (see *The land of the village*) |
 | `/saga where <place>` | Where a place of the story is |
 | `/saga goto <quest> [player]` | Puts a player at a quest, with all that comes before it done |
 | `/saga step [player]` | Past what a player is stuck at |
