@@ -115,7 +115,7 @@ def elites(op):
     for name, mob in ELITES.items():
         arena(op)
         r = " ".join(op.run(f"emberdeep elite {name}", 0.3))
-        d = data(op, f"@e[type={mob},limit=1]")
+        d = data(op, f"@e[type={mob},limit=1,sort=nearest]")
         title = name.replace("_", " ").title()
         hp = re.search(r"Health: ([\d.]+)f", d)
         expect(title in r and title in d and hp and float(hp.group(1)) >= 30, f"{title} comes with its name and health {hp and hp.group(1)}")

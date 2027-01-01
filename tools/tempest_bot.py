@@ -138,6 +138,7 @@ def main():
     expect("passed" in run(f"execute if block {FAR} {Y + 1} {FAR} chest").lower(), "nor a chest")
     expect(high > Y + 5, f"it lifts a pig ({high - Y})")
     run("tempest end", wait=26.0)
+    run("kill @e[type=item]", wait=1.0)  # (Heft shows them as displays.)
     gone = run(f"execute positioned {FAR} {Y} {FAR} if entity @e[type=item_display,distance=..150]")
     expect("passed" not in gone.lower(), f"it is gone at the end ({gone[:80]})")
 
@@ -151,7 +152,7 @@ def main():
         y = re.findall(r"(-?\d+\.\d+)d", run(f"execute positioned 0 {Y + 200} 0 run data get entity @e[tag=homely,limit=1,sort=nearest] Pos", wait=0))
         if len(y) > 1:
             high = max(high, float(y[1]))
-        rings = max(rings, int(number(f"execute positioned {FAR} {Y} {FAR} if entity @e[type=item_display,distance=..150]") or 0))
+        rings = max(rings, int(number(f"execute positioned 0 {Y} 0 if entity @e[type=item_display,distance=..150]") or 0))
     whole = number(f"fill -20 {Y} -20 20 {Y} 20 structure_void replace oak_planks")
     expect(rings >= 14 and whole == 41 * 41 and high < Y + 4, f"a place that is spared stays whole ({rings}, {whole}, {high - Y})")
     run("tempest end", f"fill -20 {Y} -20 20 {Y} 20 air", wait=1.0)
