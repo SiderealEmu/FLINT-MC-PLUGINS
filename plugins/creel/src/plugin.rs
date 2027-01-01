@@ -85,6 +85,8 @@ pub struct Creel {
     /// Until when the rod stays still after a fight: whoever still clicks doesn't mean to cast.
     still: HashMap<i32, u64>,
     task: Option<u32>,
+    /// How often the timer has come. What happens every so many ticks goes by this: on a slow server the clock's ticks jump.
+    step: u64,
     panels: Panels,
     /// What each card and button on a player's screen does, and which page it is.
     open: HashMap<i32, (Page, Vec<Act>, Vec<Act>)>,
@@ -157,6 +159,7 @@ impl Plugin for Creel {
             lines: HashMap::new(),
             still: HashMap::new(),
             task: None,
+            step: 0,
             panels: Panels::default(),
             open: HashMap::new(),
             season: 0,
@@ -261,10 +264,11 @@ impl Plugin for Creel {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         let now = server::current_tick();
+        self.step += 1;
         for id in self.lines.keys().copied().collect::<Vec<_>>() {
             let Some(line) = self.lines.get_mut(&id) else { continue };
             if line.battle.is_some() {
-                if now % BEAT == 0 {
+                if self.step % BEAT == 0 {
                     self.beat(id, now);
                 }
                 continue;
@@ -566,6 +570,7 @@ impl Creel {
 
     /// A step of the fight.
     fn beat(&mut self, id: i32, now: u64) {
+        let step = self.step;
         let Some(line) = self.lines.get_mut(&id) else { return };
         let Some(b) = &mut line.battle else { return };
         let (Some(p), Some(hook)) = (server::get_player(id), server::get_entity(line.bobber)) else {
@@ -597,7 +602,7 @@ impl Creel {
             let to = Location { x: at.x + vx * 2.0, y: at.y - b.depth + high, z: at.z + vz * 2.0, yaw: b.way, pitch: 0.0, ..at };
             server::teleport(mob, to);
         }
-        let splashes = matches!(b.fight.phase, Phase::Run(_)) && now % 6 == 0 || high > 0.0 && now % 4 == 0;
+        let splashes = matches!(b.fight.phase, Phase::Run(_)) && step % 6 == 0 || high > 0.0 && step % 4 == 0;
         if splashes {
             let _ = server::spawn_particle("minecraft:splash", at.offset(0.0, 0.2, 0.0), 8, Vec3::new(0.3, 0.1, 0.3), 0.1, None);
         }
@@ -605,9 +610,9 @@ impl Creel {
             server::play_sound("minecraft:entity.fish.swim", at, 0.9, 0.7, None);
             server::play_sound("minecraft:entity.fishing_bobber.splash", at, 0.5, 1.1, None);
         }
-        if reeling && now % 4 == 0 {
+        if reeling && step % 4 == 0 {
             server::play_sound("minecraft:block.tripwire.click_on", p.location, 0.25, (0.8 + b.fight.tension * 0.9) as f32, Some(id));
-        } else if b.fight.is_tight() && now % 8 == 0 {
+        } else if b.fight.is_tight() && step % 8 == 0 {
             server::play_sound("minecraft:block.note_block.hat", p.location, 0.5, 1.8, Some(id));
         }
 
