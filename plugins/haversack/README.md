@@ -32,10 +32,10 @@ colors it.
   the void destroys it.
 - `/backpack list <player>` names the packs somebody last used, and `/backpack restore <number> [player]` makes an item that opens one again.
 
-**One gap, in Flint as of d40b1681:** when a player leaves, Flint writes all stashes but only that player's own file. If the server
-then crashes hard (power cut, killed process) before the next save, at most five minutes later, somebody else who moved things into or
-out of a pack since the last save can find them doubled or gone. A normal stop or restart is not affected. This is the same
-for every plugin that uses stashes, and is being mended in Flint; take this paragraph out once it is.
+**After a hard crash** (power cut, killed process) Flint has to have saved a player and their stashes together. If another player
+left shortly before the crash, older builds did not: what somebody had moved since the last save could be doubled or gone. Things
+moved by hand are safe from Flint 4a814812 on. Packs put on or taken off, and what the strap or the pouch moves, need
+[FLINT-MC PR 342](https://github.com/SiderealEmu/FLINT-MC/pull/342). A normal stop or restart was always safe. `tools/haversack_crash.py` tries it all.
 
 ## For operators
 
