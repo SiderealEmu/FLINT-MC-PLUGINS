@@ -256,6 +256,8 @@ def icons():
          '..pppggggpps....', '..pppggggpps....', '..ppppppppps....', '..pkkkkpppps....', '..ppppppppss....', '...ppppppss.....', '................'], c, 'item/page')
     art(['................', '..eeeeeeeeeee...', '.errrrrrrrrrre..', '.ergrrrrrrrgre..', '.errrrrgrrrrre..', '.errrrgggrrrre..', '.errrgywygrrre..', '.errrgwwwgrrre..', '.errrgywygrrre..',
          '.errrrgggrrrre..', '.errrrrgrrrrre..', '.ergrrrrrrrgre..', '.errrrrrrrrrre..', '.eppppppppppps..', '..eeeeeeeeeee...', '................'], c, 'item/reckoning')
+    art(['................', '.b....b....b....', 'bbb..bbb..bbb...', 'bdb..bdb..bdb...', 'bdb..bdb..bdb...', 'bdb..bdb..bdb...', 'rrrrrrrrrrrrrr..', 'eeeeeeeeeeeeeer.', 'bdb..bdb..bdb.r.',
+         'bdb..bdb..bdb.r.', 'bdb..bdb..bdb.rr', 'bdb..bdb..bdb...', 'bdb..bdb..bdb...', '.d....d....d....', '.d....d....d....', '................'], c, 'item/stakes')
     small = lambda rows, name: art(rows, c, 'icons/' + name)
     small(['................', '..rrrrrrrrrrr...', '.rrrrrrrrrrrre..', '.rgrrrrrrrrgre..', '.rrrrrggrrrrre..', '.rrrrgyygrrrre..', '.rrrgywwygrrre..', '.rrrgywwygrrre..', '.rrrrgyygrrrre..',
            '.rrrrrggrrrrre..', '.rgrrrrrrrrgre..', '.rrrrrrrrrrrre..', '.epppppppppppe..', '..eeeeeeeeeeee..', '................', '................'], 'story')

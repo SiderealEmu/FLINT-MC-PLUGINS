@@ -1,0 +1,33 @@
+id = "furniture"
+name = "Joinery: Furniture"
+about = "Chairs, a long table, a sofa, shelves and lamps in one room"
+look = "Stand on open, flat ground and look south. A row of furniture appears in front of you. Sit on the chairs and the sofa, put food on the table, put things on the shelf, and click the lamps."
+start = [
+  "fill ~-4 ~ ~2 ~4 ~3 ~7 minecraft:air",
+  "fill ~-1 ~ ~4 ~1 ~ ~4 joinery:oak_table",
+  "setblock ~-1 ~ ~3 joinery:oak_chair[facing=south]",
+  "setblock ~1 ~ ~3 joinery:oak_chair[facing=south]",
+  "setblock ~ ~ ~5 joinery:oak_stool",
+  "fill ~-4 ~ ~3 ~-4 ~ ~5 joinery:red_sofa[facing=east]",
+  "setblock ~4 ~ ~3 joinery:spruce_display_shelf[facing=west]",
+  "setblock ~4 ~ ~5 joinery:spruce_cabinet[facing=west]",
+  "setblock ~-1 ~1 ~4 joinery:table_lamp",
+  "setblock ~-4 ~ ~6 joinery:floor_lamp",
+]
+stop = ["fill ~-4 ~ ~2 ~4 ~3 ~7 minecraft:air"]
+[[ask]]
+name = "Looks"
+about = "Does all of it look like furniture, with the table and the sofa each in one piece?"
+answers = ["Yes", "Gaps or lines", "Something is missing", "Something faces the wrong way"]
+[[ask]]
+name = "Sitting"
+about = "Do you sit at the right height on chairs, stool and sofa?"
+answers = ["Yes", "Too high", "Too low", "Can't sit"]
+[[ask]]
+name = "Things on Show"
+about = "Do things lie on the table and stand on the shelf where you click?"
+answers = ["Yes", "Wrong place", "Too big or too small", "Can't see them"]
+[[ask]]
+name = "Lamps"
+about = "Do lamps glow, and go off and on with a click?"
+answers = ["Yes", "No glow", "Don't switch"]

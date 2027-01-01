@@ -8,6 +8,7 @@ use crate::doors::Doors;
 use crate::echoes::Echoes;
 use crate::fights::{Fights, can_fight, particles, sound};
 use crate::guard::Guards;
+use crate::homes::{self, Room};
 use crate::finale::{Finale, LAST, Told, WORDS};
 use crate::goal::{Deed, Goal, Items, Task};
 use crate::land::{self, beside, flat};
@@ -40,6 +41,9 @@ const HOME_REST: u64 = 600;
 
 /// Seconds between two words on where the smoke comes from.
 const HINT: u64 = 120;
+
+/// The quest in which a player builds a house of their own.
+const OWN_HOUSE: &str = "own_house";
 
 /// The Long Verse is a lullaby, and one hears it: the ten lines, in half tones over the lowest
 /// note. Each goes long, short, short.
@@ -107,6 +111,12 @@ pub struct Saga {
     /// What of the story's things the dead get back.
     kept: HashMap<String, HashSet<&'static str>>,
     sky: Sky,
+    /// What is round each player who is at home and whose quest asks for it.
+    rooms: HashMap<String, Room>,
+    /// Where each player's map shows their house.
+    housed: HashMap<i32, Option<(i32, i32, i32)>>,
+    /// Where each player who has no plot yet could have one: the next try, and the best so far.
+    hints: HashMap<String, (usize, Option<(Location, f64)>)>,
 }
 
 /// A player as the rules see them.
@@ -117,6 +127,7 @@ struct Seen<'a> {
     village: &'a Village,
     sky: &'a Sky,
     pockets: OnceCell<Vec<Option<ItemStack>>>,
+    room: Option<&'a Room>,
 }
 
 fn runs(plugins: &HashSet<String>, gone: &HashSet<String>, id: &str) -> bool {
@@ -170,6 +181,12 @@ impl World for Seen<'_> {
     }
     fn built(&self, house: &str, part: u32) -> u32 {
         self.village.built(house, part as usize)
+    }
+    fn plot(&self) -> bool {
+        self.village.home_of(&self.p.uuid).is_some()
+    }
+    fn home(&self, what: &str) -> bool {
+        self.room.is_some_and(|r| r.has.contains(what))
     }
 }
 
@@ -259,6 +276,7 @@ impl Saga {
 
     fn write_down(&mut self) {
         self.village.taken.save();
+        self.village.save_placed();
         if self.village.at_work() {
             self.village.save();
         }
@@ -294,7 +312,7 @@ impl Saga {
     fn note(&mut self, p: &Player, event: &Event) {
         self.save_of(&p.uuid);
         let Some(save) = self.saves.get_mut(&p.uuid).filter(|s| !s.active.is_empty() || matches!(event, Event::Chose(..))) else { return };
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new(), room: self.rooms.get(&p.uuid) };
         let news = save.note(&self.story, event, &seen);
         if !news.is_empty() || matches!(event, Event::Chose(..)) {
             self.dirty.insert(p.uuid.clone());
@@ -305,7 +323,7 @@ impl Saga {
     fn begin(&mut self, p: &Player, id: &str) {
         let Some(q) = self.story.quest(id).cloned() else { return };
         self.save_of(&p.uuid);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new(), room: self.rooms.get(&p.uuid) };
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         let before = save.chapter(&self.story);
         let news = save.begin(&self.story, id, &seen);
@@ -411,6 +429,10 @@ impl Saga {
         }
         server::play_sound("minecraft:ui.toast.challenge_complete", p.location, 0.7, 1.0, Some(p.id));
         self.scene(p, &q.end_scene, q);
+        if q.id == OWN_HOUSE {
+            self.village.move_in(&p.uuid);
+            server::take_item(p.id, content::STAKES, 1);
+        }
         for h in HOUSES.iter().filter(|h| h.after == q.id) {
             self.want_house(h);
         }
@@ -614,6 +636,8 @@ impl Saga {
                 Goal::Find(place) if !full => Some((self.places.at(place).map(|b| b.center()), screens::title_of(place))),
                 Goal::Beat(b) if !full => crate::goal::home_of(b).map(|h| (self.places.at(h).map(|b| b.center()), screens::title_of(h))),
                 Goal::Build(h, _) if !full => Some((self.village.spot(&format!("hearth:{h}"), ""), "Construction site".into())),
+                Goal::Plot if !full => Some((self.hints.get(&p.uuid).and_then(|h| h.1).map(|h| h.0), "A good spot for a house".into())),
+                Goal::Home(_) if !full => self.village.home_of(&p.uuid).map(|(_, h)| (Some(h.middle()), "Your plot".into())),
                 Goal::Go(s, _) if !full => Some((self.site_at(s), self.story.site(s).map_or("The Hearth".into(), |s| s.name.clone()))),
                 Goal::Touch(s) if !full => {
                     let b = self.village.kept.sites.get(s);
@@ -725,9 +749,10 @@ impl Saga {
         for q in auto {
             self.begin(p, &q);
         }
+        self.look_home(p, second);
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         save.follow(&self.story);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new(), room: self.rooms.get(&p.uuid) };
         let before = (save.active.clone(), save.biomes.len());
         let news = save.look(&self.story, &seen);
         if (&before.0, before.1) != (&save.active, save.biomes.len()) {
@@ -748,6 +773,130 @@ impl Saga {
             self.prepare(p);
         }
         self.guide(p, second);
+        self.mark_home(p);
+    }
+
+    /// What somebody needs who is about to have a house of their own.
+    fn look_home(&mut self, p: &Player, second: u64) {
+        let asks = |is: fn(&Goal) -> bool| self.saves.get(&p.uuid).and_then(|s| Some((s.active.get(OWN_HOUSE)?, self.story.quest(OWN_HOUSE)?))).is_some_and(|(a, q)| q.steps.get(a.stage).is_some_and(|s| s.iter().any(|t| is(&t.goal))));
+        let (plot, home) = (asks(|g| *g == Goal::Plot), asks(|g| matches!(g, Goal::Home(_))));
+        if plot {
+            self.hint(p);
+        } else {
+            self.hints.remove(&p.uuid);
+        }
+        if !home {
+            self.rooms.remove(&p.uuid);
+        } else if second.is_multiple_of(2) {
+            match self.village.room_of(p) {
+                Some(r) => {
+                    // Under a roof that is not whole yet one is told where the wind comes in.
+                    let at = p.block_pos();
+                    let roof = server::highest_block(at.dimension, at.x, at.z).is_some_and(|top| top > at.y + 1);
+                    if let Some(gap) = r.gap.filter(|_| roof) {
+                        p.send_action_bar("§eThere's still a gap in your walls or roof. §7Look for the sparkles");
+                        let _ = server::spawn_particle("minecraft:happy_villager", gap.center(), 6, Vec3::new(0.25, 0.25, 0.25), 0.0, Some(p.id));
+                    }
+                    self.rooms.insert(p.uuid.clone(), r);
+                }
+                None => drop(self.rooms.remove(&p.uuid)),
+            }
+        }
+        // With the stakes in hand one sees where the plot would be.
+        if p.held_item.as_ref().is_some_and(|i| i.id == content::STAKES) && self.village.plaza().is_some() {
+            let at = p.block_pos().offset(0, -1, 0);
+            if let Some((_, h)) = self.village.home_of(&p.uuid).filter(|(_, h)| h.covers(at.x, at.z, homes::HALF)) {
+                h.outline(p);
+                if !home {
+                    p.send_action_bar("§aYour plot. §7Tap the ground somewhere else to move it");
+                }
+            } else if self.village.home_at(&at).is_some() {
+                p.send_action_bar("§eTap the ground to ask whether you can live here too");
+            } else if let Some(why) = self.village.no_home(&p.uuid, &at) {
+                p.send_action_bar(&format!("§7{why}"));
+            } else {
+                homes::Home { x: at.x, y: at.y, z: at.z, ..Default::default() }.outline(p);
+                p.send_action_bar("§aTap the ground to set your stakes here");
+            }
+        }
+    }
+
+    /// Looks for good ground for somebody's house, one spot a second.
+    fn hint(&mut self, p: &Player) {
+        const SPOTS: usize = 36;
+        let Some(fire) = self.village.plaza().map(|b| b.middle()) else { return };
+        let (n, best) = self.hints.entry(p.uuid.clone()).or_insert((0, None));
+        if best.is_some_and(|b| b.1 < 3.0) || *n >= SPOTS {
+            return;
+        }
+        // (Not all begin at the same side.)
+        let k = *n + p.id as usize % 9;
+        let a = (k % 9) as f64 / 9.0 * std::f64::consts::TAU;
+        let l = fire.offset(a.sin() * (52.0 + (*n / 9) as f64 * 9.0), 0.0, a.cos() * (52.0 + (*n / 9) as f64 * 9.0));
+        let at = l.block();
+        if !server::is_loaded(at) {
+            return;
+        }
+        *n += 1;
+        if self.village.no_home(&p.uuid, &at).is_none()
+            && !self.village.taken.touched(at.x, at.z, homes::HALF)
+            && let Some((y, bad)) = land::judge(&land::Survey::default(), at.dimension, at.x, at.z, homes::HALF)
+            && best.is_none_or(|b| bad < b.1)
+        {
+            *best = Some((Location { y: y as f64 + 1.0, ..at.center() }, bad));
+        }
+    }
+
+    /// Somebody uses their stakes on the ground.
+    fn stake(&mut self, p: &Player, at: &BlockPos) {
+        if !self.saves.get(&p.uuid).is_some_and(|s| s.past(&format!("open:{OWN_HOUSE}"))) {
+            return p.send_message("§7Ask Maren about a place of your own first.");
+        }
+        if let Some((owner, h)) = self.village.home_at(at).filter(|(w, _)| **w != p.uuid) {
+            let (owner, name) = (owner.clone(), h.name.clone());
+            if h.with.iter().any(|w| w.0 == p.uuid) {
+                return p.send_message(&format!("§7You already live here with {name}."));
+            }
+            let Some(o) = server::player_by_uuid(&owner) else { return p.send_message(&format!("§7This is {name}'s plot, and they aren't here to ask.")) };
+            p.send_message(&format!("§7You ask {name} whether you can live here too."));
+            return self.show(&o, View::Share(p.uuid.clone(), p.name.clone()));
+        }
+        if let Some(why) = self.village.no_home(&p.uuid, at) {
+            return p.send_action_bar(&format!("§c{why}"));
+        }
+        self.village.settle_home(&p.uuid, &p.name, at);
+        self.homed(&p.uuid);
+        sound("minecraft:block.wood.place", at.center(), 1.0, 0.8);
+        p.send_message("§6This plot is yours. §7Only you can build here. Tap the ground somewhere else with your stakes if you change your mind.");
+    }
+
+    /// Somebody's plot is new: their map has to show it.
+    fn homed(&mut self, uuid: &str) {
+        self.rooms.remove(uuid);
+        if let Some(p) = server::player_by_uuid(uuid) {
+            self.housed.remove(&p.id);
+        }
+    }
+
+    /// The player's own house on their map.
+    fn mark_home(&mut self, p: &Player) {
+        if !self.plugins.contains("maps") {
+            return;
+        }
+        let at = self.village.home_of(&p.uuid).map(|(_, h)| (h.x, h.y, h.z));
+        if self.housed.get(&p.id) == Some(&at) {
+            return;
+        }
+        let id = format!("home-{}", p.uuid);
+        let body = match at {
+            Some((x, y, z)) => serde_json::json!({ "id": id, "for": p.uuid, "name": "Your house", "world": "overworld", "x": x, "y": y + 1, "z": z, "icon": "house", "color": "green" }),
+            None => serde_json::json!({ "id": id, "remove": true }),
+        };
+        // (Who has none and had none needs no word.)
+        if at.is_some() || self.housed.contains_key(&p.id) {
+            server::publish("maps:marker", &body.to_string());
+        }
+        self.housed.insert(p.id, at);
     }
 
     /// Whether the player has come somewhere the story waits for them.
@@ -1318,6 +1467,7 @@ impl Saga {
             View::Quest(id) => screens::quest(&eyes, id),
             View::Person(id) => screens::person(&eyes, id),
             View::Name => screens::name_it(),
+            View::Share(_, name) => screens::share(name),
         };
         match self.panels.show(p, panel) {
             Ok(()) => drop(self.views.insert(p.id, view)),
@@ -1348,7 +1498,7 @@ impl Saga {
             if !take(p, &items) {
                 continue;
             }
-            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
+            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new(), room: self.rooms.get(&p.uuid) };
             let Some(save) = self.saves.get_mut(&p.uuid) else { return };
             let news = save.deliver(&self.story, &id, &seen);
             self.dirty.insert(p.uuid.clone());
@@ -1434,6 +1584,11 @@ impl Saga {
         if who == "maren" && save.active.contains_key("finale") && !save.ready(self.story.quest("finale").expect("the finale")) && lacks(content::PAGE) {
             give(p, content::PAGE, 1);
             let pages = vec!["You lost it. Of course you did. Here, I made two. I made four, if you must know. I know you by now.".to_string()];
+            return self.show(p, View::Talk { who: who.into(), pages, at: 0, then: Then::Close });
+        }
+        if who == "maren" && save.active.get(OWN_HOUSE).is_some_and(|a| a.stage == 0) && lacks(content::STAKES) {
+            give(p, content::STAKES, 1);
+            let pages = vec!["Lost your stakes already? I cut a spare set. Brannoc bet me you'd need them before the week was out.".to_string()];
             return self.show(p, View::Talk { who: who.into(), pages, at: 0, then: Then::Close });
         }
         let during = self.story.quests.iter().filter(|q| q.giver == who && save.active.contains_key(&q.id) && !q.during.is_empty()).map(|q| q.during.clone()).next();
@@ -1546,6 +1701,18 @@ impl Saga {
                 }
             }
             View::Person(_) => self.show(p, View::Journal(Tab::People)),
+            View::Share(who, name) => {
+                let Press::Foot(k) = press else { return };
+                self.close(p);
+                let asked = server::player_by_uuid(&who);
+                if k != 0 {
+                    return asked.iter().for_each(|a| a.send_message(&format!("§7{} would rather live alone for now.", p.name)));
+                }
+                self.village.share_home(&p.uuid, &who, &name);
+                self.homed(&who);
+                p.send_message(&format!("§6{name} lives with you now. §7/saga home remove {name} ends it."));
+                asked.iter().for_each(|a| a.send_message(&format!("§6You live with {} now.", p.name)));
+            }
             View::Name => {
                 let Press::Foot(k) = press else { return };
                 self.close(p);
@@ -1575,6 +1742,16 @@ impl Saga {
             Some(&"lantern") => {
                 self.close(p);
                 return self.lantern(p);
+            }
+            Some(&"stakes") => {
+                self.close(p);
+                if !self.save_of(&p.uuid).past(&format!("open:{OWN_HOUSE}")) {
+                    return p.send_message("§7You don't have a plot yet. Ask Maren about a place of your own.");
+                }
+                if server::inventory(p.id).iter().flatten().any(|i| i.id == content::STAKES) {
+                    return p.send_message("§7You already have a set of stakes in your inventory.");
+                }
+                return give(p, content::STAKES, 1);
             }
             Some(&"home") => {
                 self.close(p);
@@ -1689,10 +1866,57 @@ impl Saga {
         }
     }
 
-    /// Whether a block is not this player's to change.
-    fn keeps_out(&self, p: &Player, at: &BlockPos) -> bool {
-        let ours = self.finale.is_there(&at.center()) || self.config.village.protected && self.village.owns(at);
-        ours && !(p.game_mode == GameMode::Creative && p.has_permission(ADMIN))
+    /// Why a block is not this player's to change, if it is not. `put`: what they want to put there.
+    fn keeps_out(&self, p: &Player, at: &BlockPos, put: Option<&str>) -> Option<String> {
+        if p.game_mode == GameMode::Creative && p.has_permission(ADMIN) {
+            return None;
+        }
+        if self.finale.is_there(&at.center()) {
+            return Some("This place can't be changed.".into());
+        }
+        if !self.config.village.protected {
+            return None;
+        }
+        if let Some((_, h)) = self.village.home_at(at) {
+            return (self.village.home_of(&p.uuid).is_none_or(|(_, m)| m != h)).then(|| format!("This is {}'s plot.", h.name));
+        }
+        let keeps = |at: &BlockPos| self.village.keeps(&p.uuid, at, put, &|| self.hearth_spots());
+        let half = put.and_then(|b| homes::other_half(at, b));
+        if !keeps(at) && !half.is_some_and(|h| keeps(&h)) {
+            return None;
+        }
+        Some(if put.is_some() { "The Hearth needs this spot. Try the next one over." } else { "This belongs to the Hearth." }.into())
+    }
+
+    /// Where somebody stands at the Hearth, now or later in the story, or something of it has its place.
+    fn hearth_spots(&self) -> Vec<Location> {
+        let mut out: Vec<Location> = Vec::new();
+        for o in self.story.people.iter().flat_map(|w| &w.posts).filter(|o| o.at.starts_with("hearth:")) {
+            out.extend(self.village.spot(&o.at, "guest").map(|l| shows::put(&l, o.shift[0], o.shift[1], o.shift[2])));
+        }
+        for s in self.story.shows.iter().filter(|s| s.at.starts_with("hearth:")) {
+            let Some(l) = self.village.spot(&s.at, "guest") else { continue };
+            let l = Location { yaw: l.yaw + s.turn, ..shows::put(&l, s.shift[0], s.shift[1], s.shift[2]) };
+            out.extend(s.things.iter().filter_map(|t| shows::thing(t)).map(|(_, a)| shows::put(&l, a[0], a[1], a[2])));
+        }
+        out.extend(["hearth:stone", "hearth:board"].iter().filter_map(|s| self.village.spot(s, "guest")));
+        out
+    }
+
+    /// Players do not build over what the village is to get, nor the village over what they build.
+    fn built_by(&mut self, p: &Player, at: &BlockPos, put: Option<&str>) {
+        if self.village.home_at(at).is_some() {
+            return;
+        }
+        if self.village.owns(at) {
+            for at in std::iter::once(*at).chain(put.and_then(|b| homes::other_half(at, b))) {
+                if put.is_some() { self.village.put_down(&p.uuid, &at) } else { self.village.took_up(&at) }
+            }
+            return;
+        }
+        if !self.village.taken.knows(at) && self.village.watches(at) {
+            self.village.taken.touch(at);
+        }
     }
 
     /// Whatever the story names and this server does not know.
@@ -1745,6 +1969,16 @@ impl Saga {
         format!("§7Checked {} quests: {} issue(s) found{}", self.story.quests.len(), bad.len(), if bad.is_empty() { "." } else { " (see server log)." })
     }
 
+    /// `/saga home`: whose plot they live on, and who else does.
+    fn home(&mut self, p: &Player, what: Option<&str>, name: Option<&str>) -> Result<String, String> {
+        if let (Some("remove"), Some(name)) = (what, name) {
+            return if self.village.send_off(&p.uuid, name) { Ok(format!("§a{name} no longer lives with you.")) } else { Err(format!("{name} doesn't live on your plot")) };
+        }
+        let Some((_, h)) = self.village.home_of(&p.uuid) else { return Ok("§7You don't have a plot yet. Ask Maren about a place of your own.".into()) };
+        let with: Vec<&str> = h.with.iter().map(|w| w.1.as_str()).collect();
+        Ok(format!("§6{}'s plot §7is at {} {} {}{}", h.name, h.x, h.y, h.z, if with.is_empty() { ".".into() } else { format!(". Also living there: {}.", with.join(", ")) }))
+    }
+
     fn command(&mut self, sender: &CommandSender, args: &[String]) -> Result<String, String> {
         let me = match sender {
             CommandSender::Player(p) => Some(p.clone()),
@@ -1773,7 +2007,8 @@ impl Saga {
                 self.village.look_for_home(&self.config);
                 return Ok("§6Story started! §7If the Hearth hasn't generated yet, it will appear shortly.".into());
             }
-            _ if !admin => return Err("§7Usage: /saga [journal|lantern|begin]".into()),
+            (Some("home"), Some(p)) => return self.home(p, word(1), word(2)),
+            _ if !admin => return Err("§7Usage: /saga [journal|lantern|home|begin]".into()),
             _ => {}
         }
         match word(0) {
@@ -1810,7 +2045,7 @@ impl Saga {
             Some("step") => {
                 let p = who(args.get(1))?;
                 let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("Player has no tracked quest")?;
-                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
+                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new(), room: self.rooms.get(&p.uuid) };
                 let save = self.saves.get_mut(&p.uuid).ok_or("Player data not found")?;
                 if self.story.quest(&id).is_some_and(|q| save.ready(q)) {
                     return Err("Quest is already ready to turn in".into());
@@ -1889,7 +2124,7 @@ impl Saga {
                 Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len(), "peril": peril }).to_string())
             }
             Some("works") => Ok(serde_json::Value::Array(self.village.report()).to_string()),
-            _ => Err("§7Usage: /saga [journal|lantern|begin|hearth [here|level]|where <place>|goto <quest> [player]|step [player]|skip [player]|talk <npc>|reset [player]|status [player]|done [player]|shows|works|check|reload]".into()),
+            _ => Err("§7Usage: /saga [journal|lantern|home|begin|hearth [here|level]|where <place>|goto <quest> [player]|step [player]|skip [player]|talk <npc>|reset [player]|status [player]|done [player]|shows|works|check|reload]".into()),
         }
     }
 }
@@ -1986,6 +2221,9 @@ impl Plugin for Saga {
             doors: Doors::default(),
             kept: HashMap::new(),
             sky: Sky::default(),
+            rooms: HashMap::new(),
+            housed: HashMap::new(),
+            hints: HashMap::new(),
         };
         saga.look_round();
         // Other plugins have quests too.
@@ -2075,6 +2313,9 @@ impl Plugin for Saga {
         self.views.remove(&player.id);
         self.boards.remove(&player.id);
         self.marks.remove(&player.id);
+        self.housed.remove(&player.id);
+        self.rooms.remove(&player.uuid);
+        self.hints.remove(&player.uuid);
         self.hurt.remove(&player.id);
         self.hands.remove(&player.id);
         self.spoke.remove(&player.id);
@@ -2163,8 +2404,8 @@ impl Plugin for Saga {
         let admin = !matches!(&sender, CommandSender::Player(p) if !p.has_permission(ADMIN));
         let last = args.last().cloned().unwrap_or_default();
         let all: Vec<String> = match (args.len(), args.first().map(String::as_str)) {
-            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "shows", "works", "check", "reload"].map(str::to_string).into(),
-            (0 | 1, _) => ["journal", "lantern", "begin"].map(str::to_string).into(),
+            (0 | 1, _) if admin => ["journal", "lantern", "home", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "shows", "works", "check", "reload"].map(str::to_string).into(),
+            (0 | 1, _) => ["journal", "lantern", "home", "begin"].map(str::to_string).into(),
             (2, Some("goto")) if admin => self.story.quests.iter().map(|q| q.id.clone()).collect(),
             (2, Some("talk")) if admin => self.story.people.iter().map(|p| p.id.clone()).collect(),
             (2, Some("where")) if admin => self.story.sites.iter().map(|s| s.id.clone()).chain(self.places.known.keys().cloned()).collect(),
@@ -2230,6 +2471,16 @@ impl Plugin for Saga {
             }
             return Outcome::Cancel;
         }
+        // What is kept in somebody's house is theirs, too.
+        if let Some(at) = block
+            && let Some((_, h)) = self.village.home_at(&at)
+            && self.village.home_of(&player.uuid).is_none_or(|(_, m)| m != h)
+            && self.keeps_out(&player, &at, None).is_some()
+            && homes::piece(&server::get_block(at), true, false).stores()
+        {
+            player.send_action_bar(&format!("§7This is {}'s plot.", h.name));
+            return Outcome::Cancel;
+        }
         if let Some(at) = block
             && hand == Hand::MainHand
         {
@@ -2253,6 +2504,15 @@ impl Plugin for Saga {
         }
         let Some(item) = item.filter(|_| hand == Hand::MainHand) else { return Outcome::Allow };
         match item.id.as_str() {
+            content::STAKES if block.is_none_or(|at| !panels::answers_clicks(&server::get_block(at))) => {
+                let now = server::current_tick();
+                if let Some(at) = block
+                    && self.spoke.insert(player.id, now).is_none_or(|t| now >= t + 6)
+                {
+                    self.stake(&player, &at);
+                }
+                Outcome::Cancel
+            }
             content::PAGE => {
                 self.read_page(&player);
                 Outcome::Cancel
@@ -2278,37 +2538,39 @@ impl Plugin for Saga {
     }
 
     fn on_block_break(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
-        if self.keeps_out(&player, &pos) {
+        if let Some(why) = self.keeps_out(&player, &pos, None) {
             match self.village.site_of(&pos) {
                 Some(h) => self.lend(&player, h),
-                None => player.send_action_bar("§7This area is protected by the Hearth."),
+                None => player.send_action_bar(&format!("§7{why}")),
             }
             return Outcome::Cancel;
         }
-        if !self.village.taken.knows(&pos) && !land::above_ground(land::short(&block)) && self.village.watches(&pos) {
-            self.village.taken.touch(&pos);
+        if !land::above_ground(land::short(&block)) || self.village.owns(&pos) {
+            self.built_by(&player, &pos, None);
+            if let Some(half) = homes::other_half(&pos, &block).filter(|h| self.village.owns(h)) {
+                self.village.took_up(&half);
+            }
         }
         self.note(&player, &Event::Break(id_of(&block)));
         Outcome::Allow
     }
 
     fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
-        if self.keeps_out(&player, &pos) {
+        if let Some(why) = self.keeps_out(&player, &pos, Some(&block)) {
             match self.village.site_of(&pos) {
                 Some(h) => self.lend(&player, h),
-                None => player.send_action_bar("§7This area is protected by the Hearth."),
+                None => player.send_action_bar(&format!("§7{why}")),
             }
             return Outcome::Cancel;
         }
-        if !self.village.taken.knows(&pos) && self.village.watches(&pos) {
-            self.village.taken.touch(&pos);
-        }
+        self.built_by(&player, &pos, Some(&block));
         self.note(&player, &Event::Place(id_of(&block)));
         Outcome::Allow
     }
 
     fn on_explode(&mut self, at: Location, power: f32, _source: Option<Entity>) -> ExplodeOutcome {
-        let kept = self.config.village.protected && self.village.kept.houses.values().chain(self.village.kept.sites.values()).any(|b| b.holds(&at.block(), power as i32 * 2 + 2));
+        let kept = self.config.village.protected && self.village.kept.houses.values().chain(self.village.kept.sites.values()).any(|b| b.holds(&at.block(), power as i32 * 2 + 2))
+            || self.config.village.protected && self.village.kept.homes.values().any(|h| at.dimension == Dimension::Overworld && h.covers(at.x.floor() as i32, at.z.floor() as i32, power as i32 * 2 + 2));
         if kept || self.finale.is_there(&at) { ExplodeOutcome::KeepBlocks } else { ExplodeOutcome::Allow }
     }
 
@@ -2423,7 +2685,7 @@ impl Plugin for Saga {
             return Outcome::Allow;
         }
         let reason = server::spawn_reason(entity.id).unwrap_or_default();
-        let safe = self.config.village.safe && reason == "natural" && self.village.near(&entity.location, 48.0);
+        let safe = self.config.village.safe && reason == "natural" && (self.village.near(&entity.location, 48.0) || self.village.kept.homes.values().any(|h| entity.location.dimension == Dimension::Overworld && h.covers(entity.location.x as i32, entity.location.z as i32, 16)));
         let itself = matches!(reason.as_str(), "natural" | "patrol" | "reinforcement" | "jockey");
         if safe || itself && !self.calm.lets_in(kind, &entity.location, self.fights.rng.unit()) { Outcome::Cancel } else { Outcome::Allow }
     }
@@ -2436,7 +2698,10 @@ impl Plugin for Saga {
         }
         match topic.as_str() {
             peril::ASK => server::publish(peril::TOPIC, &self.calm.said()),
-            "maps:ready" => self.marks.clear(),
+            "maps:ready" => {
+                self.marks.clear();
+                self.housed.clear();
+            }
             "saga:quests" => match self.story.add(&payload) {
                 Ok(0) => {}
                 Ok(n) => log(LogLevel::Info, &format!("{n} quests from {from}")),
@@ -2470,6 +2735,7 @@ impl Plugin for Saga {
                 Reply::Answer(if wants { "yes" } else { "no" }.into())
             }
             "chapter" => Reply::Answer(w.next().and_then(|u| self.saves.get(u)).map_or(0, |s| s.chapter(&self.story)).to_string()),
+            "home" => Reply::Answer(w.next().and_then(|u| self.village.home_of(u)).map_or(String::new(), |(_, h)| format!("minecraft:overworld {} {} {}", h.x, h.y, h.z))),
             "hearth" => Reply::Answer(self.village.plaza().map_or(String::new(), |b| format!("{} {} {} {}", b.dimension, b.x, b.y, b.z))),
             _ => Reply::Pass,
         }

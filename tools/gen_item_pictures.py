@@ -157,6 +157,8 @@ def plugins(pack):
         if not m:
             continue
         kind, plugin, name = m.groups()
+        if plugin in ("flint", "flint_looks"):
+            continue  # What Flint itself draws: leaves in a storm, and the looks of many blocks at once.
         # (Not `_top`: that can be the upper block of two, as of a waystone.)
         base = re.sub("_(bottom|front|back|side)$", "", name)
         if kind == "blocks" and base != name and f"textures/blocks/{plugin}/{base}.png" in names:

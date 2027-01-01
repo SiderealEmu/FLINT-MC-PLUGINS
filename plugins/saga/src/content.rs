@@ -10,6 +10,8 @@ pub const LANTERN: &str = "saga:lantern";
 pub const RIBBON: &str = "saga:name_ribbon";
 pub const PAGE: &str = "saga:page";
 pub const RECKONING: &str = "saga:reckoning";
+/// With these a player marks out the plot of their house.
+pub const STAKES: &str = "saga:stakes";
 /// The title of the board at the side of the screen.
 pub const BOARD: &str = "§6The Long Quiet";
 /// Bedrock puts a line's score beside it. This hides the scores under that title, and no others.
@@ -109,6 +111,7 @@ pub fn content() -> Content {
         .item(item("lantern", "§6Maren's Lantern", include_bytes!("../assets/item/lantern.png")).max_stack(1).handheld())
         .item(item("name_ribbon", "Name Ribbon", include_bytes!("../assets/item/name_ribbon.png")))
         .item(item("page", "§eThe Missing Page", include_bytes!("../assets/item/page.png")).max_stack(1).glint())
+        .item(item("stakes", "Plot Stakes", include_bytes!("../assets/item/stakes.png")).max_stack(1))
         .item(item("reckoning", "§6The Reckoning", include_bytes!("../assets/item/reckoning.png")).max_stack(1).glint());
     for (name, png) in PEOPLE {
         c = c.skin(name, png, false);

@@ -2,7 +2,7 @@
 
 A long story campaign for the whole server: *The Long Quiet*. You wake up without a name, follow
 the smoke to a fire, and find Maren Vale, who writes names into a book. Something is taking the
-names out of the world, and nine Keepers once stopped it. There are 89 main quests in 11 chapters
+names out of the world, and nine Keepers once stopped it. There are 90 main quests in 11 chapters
 (about 65 hours for somebody who plays it all through), 104 side quests, 26 contracts that come
 again, and 119 echoes to hear in old places. It goes through the overworld, the Nether and the End,
 and through every other plugin of this repository that is installed.
@@ -90,6 +90,28 @@ The whole land of such a village is shaped only if an operator wants it: `/saga 
 under a minute and lays the paths anew. There is no way back but a copy of the world.
 * The great bell of chapter 10 is made in steps too: the frame, the pot, the bell.
 * `/saga works` tells an operator how far each house is.
+
+## A house of your own
+
+Once Maren has her wood she hands out a set of stakes: the quest `own_house`, open to everybody who is past that point,
+however far they are. It stands beside the path, so nothing waits for it. (`src/homes.rs`)
+
+* With the stakes in hand one sees at each step whether a plot fits there. A tap on the ground sets it: 17 by 17
+  blocks, at most 100 from the fire, not where a house of the village stands or will come, nor on land somebody has claimed.
+  The lantern leads to good ground. Another tap somewhere else moves it. A house one has built there already can be staked out, too.
+* What stands on it is up to the player. Saga only looks, from where they stand, whether there are walls and a roof
+  all round with at least nine blocks of floor, a door, a bed, a chest or barrel, and a light. Where a gap is left, it sparkles.
+* Nobody else builds, digs or opens chests on the plot, explosions spare it, and no monsters appear there by themselves. Maps shows it to its owner.
+* Each player has one plot. Whoever uses their stakes on somebody else's asks to live there too; the owner gets a screen with the
+  question. `/saga home` tells who lives there, `/saga home remove <name>` ends it.
+* Once it is done a path leads there from the fire. The journal's options have new stakes for whoever wants to move; the old plot is then open land
+  again, but the village never builds on it.
+
+### Things put down at the Hearth
+
+Between what the village is made of, players may put down chests, benches and whatever else they like: on the plaza, in the houses, and round
+them. Each can take away only their own, and everybody can open the chests. Kept free are the places where somebody stands or something of the
+story comes, plots while a house goes up on them, and the ground itself. Water, lava, fire and TNT are not let in.
 
 ## The Hearth defends itself
 
@@ -182,6 +204,7 @@ Operators (permission `saga.admin`) have more commands:
 | `/saga shows` | What of the story is standing around, and where |
 | `/saga works` | How far each house of the Hearth is |
 | `/saga status [player]`, `/saga done [player]` | What a player is at, for scripts |
+| `/saga home` | (Everybody.) Whose plot one lives on, and who else does |
 | `/saga check` | Looks for quests that name items or advancements this server does not have |
 | `/saga reload` | Reads the settings and the quests again |
 
@@ -219,6 +242,7 @@ of tasks. `?name` in front of one means "only with the plugin `name`", and `!nam
   `<plugin>:beat/<boss>` count for `find` and `beat` too, and so do advancements with these names.
 * Publish `saga:quests` with quests in the form above to bring your own, when your plugin starts and when you hear
   `saga:quests?`, which Saga says when it starts. (`plugins/wilderkin/data/quests.toml` is an example.)
+* Ask `saga` `home` with a player's uuid for their plot: dimension, x, y, z of its middle (8 blocks each way), or nothing.
 * Ask `saga` `chapter` with a player's uuid for how far they are, or `hearth` for where the village is.
   `may_wake` with `<uuid> <boss>` answers `yes` if that player's story needs the boss now.
 * The land grows more dangerous with the story (`src/calm.rs`; `[world] grows` in the config): a quarter of the usual in
