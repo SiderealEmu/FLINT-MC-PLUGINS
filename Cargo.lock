@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "compendium"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
