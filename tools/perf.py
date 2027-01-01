@@ -1273,7 +1273,7 @@ SCENES = {
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "joinery": (joinery, FLAT, []),
-    "undergrowth": (None, LAND, []),
+    "undergrowth": (everyday, FLAT, []),
     "heft": (heft, FLAT, []),
     "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
