@@ -62,9 +62,9 @@ def page(path):
 
 
 def places():
-    """What is on the web map, without the storms of Tempest, if that is there."""
+    """What this test put on the web map (other plugins may have put more there)."""
     m = page("markers.json")
-    return {"areas": [a for a in m["areas"] if a["name"]], "markers": [s for s in m["markers"] if s["icon"] != "storm"]}
+    return {"areas": [a for a in m["areas"] if a["name"] == "Market"], "markers": [s for s in m["markers"] if s["name"] == "Town hall"]}
 
 
 def pictures(bot, bar="f117b1c7ba25"):
