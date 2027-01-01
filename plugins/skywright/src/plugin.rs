@@ -97,6 +97,8 @@ struct Ship {
     sent_at: u64,
     /// Her blocks that carry people, and how low each ends.
     solid: HashMap<Cell, f64>,
+    /// The corners of the box around those.
+    solid_box: [Cell; 2],
     /// The unseen solid structures that go where those blocks are shown, while somebody on
     /// foot is near: how low the blocks of each end, and its entity.
     decks: Vec<(f64, i32)>,
@@ -149,6 +151,7 @@ impl Ship {
         let mut solid = deck::solid(&hull);
         let seen: HashSet<Cell> = skin.iter().copied().collect();
         solid.retain(|c, _| seen.contains(c));
+        let solid_box = deck::corners(&solid);
         Ship {
             id,
             name,
@@ -167,6 +170,7 @@ impl Ship {
             sent_from: (motion.pos, motion.yaw),
             sent_at: 0,
             solid,
+            solid_box,
             decks: Vec::new(),
             decked: Vec::new(),
             decked_until: 0,
@@ -609,6 +613,10 @@ pub struct Skywright {
     lost: Vec<Location>,
     /// The wind of the plugin Tempest, if it is there.
     winds: winds::Winds,
+    /// Whether the server tells of placed blocks just now.
+    hears_places: bool,
+    /// Whether it tells of every block that is broken, and not only of Skywright's.
+    hears_all_breaks: bool,
     tick: u64,
 }
 
@@ -802,6 +810,7 @@ impl Skywright {
         }
         self.ships.push(ship);
         self.open.clear();
+        self.listen_for_breaks();
         Ok(())
     }
 
@@ -992,6 +1001,24 @@ impl Skywright {
         );
         self.open.clear();
         Ok(())
+    }
+
+    // ---------- what the server tells of ----------
+
+    /// Everybody puts down blocks all the time, and only Skywright's are of interest here. Such a block is placed by a
+    /// click with it, which is told just before: from there to the next tick placed blocks are heard of.
+    fn listen_for_places(&mut self, on: bool) {
+        if self.hears_places != on && server::hear("on_block_place", on).is_ok() {
+            self.hears_places = on;
+        }
+    }
+
+    /// Of blocks that are broken only Skywright's matter, but while a ship is lifted out of the world all of hers do.
+    fn listen_for_breaks(&mut self) {
+        let all = self.ships.iter().any(|s| !s.lifting.is_empty());
+        if self.hears_all_breaks != all && server::hear_on("on_block_break", if all { &[] } else { &store::KEPT }).is_ok() {
+            self.hears_all_breaks = all;
+        }
     }
 
     // ---------- flying ----------
@@ -1249,7 +1276,7 @@ impl Skywright {
                 continue;
             }
             let on = deck::aboard(now, [l.x, l.y, l.z]);
-            if deck::is_near(&ship.solid, on) {
+            if deck::is_near(&ship.solid, ship.solid_box, on) {
                 near.push(p.uuid.clone());
             }
             if deck::under(&ship.solid, on).is_some() {
@@ -1848,6 +1875,11 @@ impl Plugin for Skywright {
         server::publish(winds::ASK, "");
         server::hear_changes(&[ChangeRule::before(store::KEPT).with_turns(), ChangeRule::after(store::KEPT).with_turns()])?;
         server::follow_blocks(&store::KEPT, false)?;
+        // Clicks on them, or with them in the hand (see `listen_for_places`).
+        server::hear_on("on_interact", &store::KEPT)?;
+        server::hear_with("on_interact", &store::KEPT)?;
+        server::hear_on("on_block_break", &store::KEPT)?;
+        server::hear("on_block_place", false)?;
         server::schedule(1, 1);
         server::publish("testbench:test", LOOK);
         info!("Skywright is ready: {} ships in the air", me.ships.len());
@@ -1876,6 +1908,7 @@ impl Plugin for Skywright {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick += 1;
+        self.listen_for_places(false);
         if self.tick % 20 == 1 {
             self.settle_doubts();
             self.forget_berths(false);
@@ -1915,6 +1948,7 @@ impl Plugin for Skywright {
                 self.ships[i].keep_to_course();
             }
         }
+        self.listen_for_breaks();
         if self.tick % 200 == 0 {
             for s in self.unsaved.drain() {
                 store::set_charge(s, self.charges.get(&s).copied().unwrap_or(0.0));
@@ -2019,7 +2053,10 @@ impl Plugin for Skywright {
         if moved.iter().any(|b| self.charges.contains_key(&store::spot(b))) { Outcome::Cancel } else { Outcome::Allow }
     }
 
-    fn on_interact(&mut self, player: Player, hand: Hand, _item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+    fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if item.is_some_and(|i| store::KEPT.contains(&i.id.as_str())) {
+            self.listen_for_places(true);
+        }
         let Some(pos) = block else { return Outcome::Allow };
         // Sneaking builds onto a part instead of using it.
         if hand != Hand::MainHand || player.sneaking {

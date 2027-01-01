@@ -78,9 +78,16 @@ pub fn solid(hull: &[Block]) -> HashMap<Cell, f64> {
     hull.iter().filter_map(|b| footing(&b.state).map(|low| (b.at, low))).collect()
 }
 
-/// Whether somebody whose feet are at `on` could get to one of the solid blocks soon.
-pub fn is_near(solid: &HashMap<Cell, f64>, on: [f64; 3]) -> bool {
-    solid.keys().any(|c| (0..3).all(|i| (c[i] as f64 - on[i]).abs() <= NEAR as f64))
+/// The lowest and the highest corner of the box around the solid blocks.
+pub fn corners(solid: &HashMap<Cell, f64>) -> [Cell; 2] {
+    let along = |i: usize| solid.keys().map(move |c| c[i]);
+    [std::array::from_fn(|i| along(i).min().unwrap_or(0)), std::array::from_fn(|i| along(i).max().unwrap_or(0))]
+}
+
+/// Whether somebody whose feet are at `on` could get to one of the solid blocks soon. (Most are not even near the box
+/// around them, which spares a look at each block.)
+pub fn is_near(solid: &HashMap<Cell, f64>, [low, high]: [Cell; 2], on: [f64; 3]) -> bool {
+    (0..3).all(|i| low[i] as f64 - on[i] <= NEAR as f64 && on[i] - high[i] as f64 <= NEAR as f64) && solid.keys().any(|c| (0..3).all(|i| (c[i] as f64 - on[i]).abs() <= NEAR as f64))
 }
 
 /// How high the deck under somebody's feet is, on the ship; none where there is none. Feet
@@ -139,7 +146,12 @@ mod tests {
         assert_eq!(under(&deck, [3.7, 0.5, 0.0]), Some(0.5), "on the edge");
         assert_eq!(under(&deck, [4.0, 0.5, 0.0]), None);
         assert_eq!(under(&deck, [0.0, -1.0, 0.0]), None, "below her");
-        assert!(is_near(&deck, [10.5, 2.0, 0.0]) && !is_near(&deck, [11.5, 2.0, 0.0]) && !is_near(&deck, [0.0, -9.0, 0.0]));
+        let bounds = corners(&deck);
+        assert_eq!(bounds, [[-3, 0, -3], [3, 0, 3]]);
+        let near = |on| is_near(&deck, bounds, on);
+        assert!(near([10.5, 2.0, 0.0]) && !near([11.5, 2.0, 0.0]) && !near([0.0, -9.0, 0.0]));
+        assert!(near([-11.0, 0.0, 11.0]) && !near([-11.1, 0.0, 0.0]) && near([0.0, 8.0, 0.0]) && !near([0.0, 8.1, 0.0]));
+        assert!(!is_near(&HashMap::new(), corners(&HashMap::new()), [0.0; 3]));
     }
 
     #[test]
