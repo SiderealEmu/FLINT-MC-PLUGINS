@@ -41,9 +41,9 @@ pub async fn scarecrow(s: Stage) -> bool {
                 let next = (far * 0.55).clamp(2.0, 26.0);
                 let to = s.ground(&along(&p, facing(&p, &l) as f64, next));
                 s.move_to(crow, Location { yaw: facing(&to, &p), pitch: 0.0, ..to });
-                s.sound(["block.grass.step", "block.wood.step", "block.hay_block.step"][moves % 3], &to, 1.0, 0.7);
+                s.sound(["block.grass.step", "block.wood.step", "block.crop.break"][moves % 3], &to, 1.0, 0.7);
             } else if s.now().is_multiple_of(60) {
-                s.sound("block.hay_block.break", &l, 0.7, 0.6);
+                s.sound("block.wet_grass.break", &l, 0.7, 0.6);
             }
             false
         })
@@ -53,7 +53,7 @@ pub async fn scarecrow(s: Stage) -> bool {
     }
     let l = s.place(crow);
     if struck {
-        s.sound("block.hay_block.break", &l, 1.5, 0.8);
+        s.sound("block.wet_grass.break", &l, 1.5, 0.8);
         s.dust("block{block_state:\"minecraft:hay_block\"}", &l.offset(0.0, 1.0, 0.0), 80, 0.4, 0.1);
         s.remove(crow);
         s.wait(30).await;

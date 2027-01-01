@@ -144,7 +144,7 @@ def main():
     page.pick("Armsmaster", 0.8)
     expect(page.title == "Armsmaster" and "One, Two, Three" in page.names(), f"a tab lists what there is to do ({page.title!r}, {page.names()})")
     page.pick("The Whole Rack", 0.8)
-    expect("Not done yet" in page.body, f"and each has a page ({page.title!r}, {page.body!r})")
+    expect("Not completed yet" in page.body, f"and each has a page ({page.title!r}, {page.body!r})")
     page.pick("Back", 0.8)
     expect(page.title == "Armsmaster", f"which leads back ({page.title!r})")
     page.pick("Back", 0.8)

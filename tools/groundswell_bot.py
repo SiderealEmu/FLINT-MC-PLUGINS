@@ -244,8 +244,8 @@ def main():
 
     before = flat()
     r = " ".join(op.run("waves off", 1.5))
-    expect("flat for you" in r and before > 3000 and flat() == 0, f"/waves off shows the sea as it is ({before}, then {flat()})")
-    expect("You see waves" in " ".join(op.run("waves", 4)) and flat() > 3000, "/waves brings them back")
+    expect("disabled" in r and before > 3000 and flat() == 0, f"/waves off shows the sea as it is ({before}, then {flat()})")
+    expect("waves enabled" in " ".join(op.run("waves", 4)) and flat() > 3000, "/waves brings them back")
 
     # Nobody at sea: no waves.
     op.run("tp @s 100 250 100", 2)

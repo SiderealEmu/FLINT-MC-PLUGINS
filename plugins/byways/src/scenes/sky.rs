@@ -7,8 +7,18 @@ use flint_plugin::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+/// Rain, here only where Tempest sees to the weather, and everywhere without it: where its storms are, the world's own
+/// weather does nothing.
+pub fn rain(at: &Location, minutes: f64) {
+    if crate::plugin::runs("tempest") {
+        weather("rain", at, minutes);
+    } else {
+        server::set_weather(Weather::Rain, Some((minutes * 1200.0) as u32));
+    }
+}
+
 /// Has Tempest make some weather right here, for so many minutes.
-fn weather(kind: &str, at: &Location, minutes: f64) {
+pub fn weather(kind: &str, at: &Location, minutes: f64) {
     if crate::plugin::runs("tempest") {
         server::run_command(&format!("execute in minecraft:overworld positioned {:.0} {:.0} {:.0} run tempest make {kind} {minutes} 40", at.x, at.y, at.z));
     }
@@ -68,7 +78,7 @@ pub async fn kite(s: Stage) -> bool {
         false
     })
     .await;
-    s.sound("entity.leash_knot.place", &s.p().location, 1.0, 1.0);
+    s.sound("item.lead.tied", &s.p().location, 1.0, 1.0);
     s.hint("§7Keep your crosshair on the kite to keep it aloft.");
     s.pose(posy, NpcPose::Crouching);
     let (mut lift, mut up, mut beat, mut fell) = (1.0f64, 0u32, 0u32, false);
@@ -124,7 +134,7 @@ pub async fn kite(s: Stage) -> bool {
     })
     .await;
     // And that is the moment it chooses.
-    s.sound("entity.leash_knot.break", &s.place(posy), 1.4, 1.2);
+    s.sound("item.lead.break", &s.place(posy), 1.4, 1.2);
     s.sound("entity.breeze.wind_burst", &s.place(posy), 1.0, 1.0);
     line.iter().for_each(|w| s.remove(*w));
     let from = s.place(posy).offset(0.4, 1.2, 0.0);
@@ -194,7 +204,7 @@ pub async fn forecast(s: Stage) -> bool {
             (s.grip(name, l, 0.9, 0.9), b, l)
         })
         .collect();
-    s.sound("block.shulker_box.place", &places[1].2, 1.0, 1.0);
+    s.sound("block.shulker_box.close", &places[1].2, 1.0, 1.0);
     let right = s.below(3);
     let other = (right + 1 + s.below(2)) % 3;
     s.say(plimm, "My wife hides my allowance in one of these every week. Eleven weeks straight I've picked empty boxes.").await;
@@ -676,8 +686,8 @@ pub async fn lights_out(s: Stage) -> bool {
     let voice = walls[0].0;
     let old = s.grip("An old voice", voice, 0.4, 0.4);
     let lit = |s: &Stage| {
-        let of = server::equipment(s.player());
-        s.p().held_item.as_ref().is_some_and(|i| shines(&i.id)) || of.get(1).and_then(|o| o.as_ref()).is_some_and(|i| shines(&i.id))
+        // (Slot 40 is the other hand.)
+        s.p().held_item.as_ref().is_some_and(|i| shines(&i.id)) || server::inventory(s.player()).get(40).and_then(|o| o.as_ref()).is_some_and(|i| shines(&i.id))
     };
     let mut scolded = 0;
     if lit(&s) {

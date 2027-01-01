@@ -64,7 +64,7 @@ def main():
         print("  /" + cmd, "answered", op.chat[-3:])
         return None
 
-    m = run("wildlands list", r"(\d+) of (\d+) biomes are in this world: (.*)")
+    m = run("wildlands list", r"(\d+) of (\d+) biomes enabled: (.*)")
     names = re.findall(r"[a-z_]+", m[3]) if m else []
     expect(m and m[1] == m[2] == str(len(names)) and len(names) >= 90, f"the list names {len(names)} biomes")
 
@@ -86,10 +86,10 @@ def main():
         # /locate gives the nearest edge, and the game blurs edges by a few blocks: step around it.
         for dx, dz, dy in [(0, 0, 0), (6, 0, 0), (-6, 0, 0), (0, 6, 0), (0, -6, 0), (0, 0, -6)]:
             op.run(f"tp WildOp {x + dx}.5 {y + dy} {z + dz}.5", 3 if not (dx or dz or dy) else 1)
-            m = run("wildlands", r"You are in ([A-Za-z ]+), (.*)\.")
+            m = run("wildlands", r"You are in ([A-Za-z' ]+) \((.*)\)\.")
             if m and m[1] == want:
                 break
-        expect(m and m[1] == want and m[2].startswith("one of"), f"/wildlands at {b} says {m and m[1]}")
+        expect(m and m[1] == want and m[2] == "a Wildlands biome", f"/wildlands at {b} says {m and m[1]}")
         # Counts them by turning them into barriers, in this world nobody keeps.
         found = 0
         for block in LOOKS[b]:

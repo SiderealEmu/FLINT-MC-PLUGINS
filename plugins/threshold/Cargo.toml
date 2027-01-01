@@ -1,6 +1,6 @@
 [package]
 name = "threshold"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Portals you can see through: Nether portals and any two doorways you link"
 authors = ["Flint MC plugins"]

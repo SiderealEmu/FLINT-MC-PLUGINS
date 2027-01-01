@@ -726,7 +726,7 @@ impl Skills {
             Ok(_) => {
                 server::take_item(p.id, &item.id, cost);
                 p.send_message(&format!("§aSummoned a {kind}."));
-                server::play_sound("minecraft:entity.wolf.howl", p.location, if kind == "wolf" { 0.7 } else { 0.0 }, 1.0, None);
+                server::play_sound("minecraft:entity.wolf.whine", p.location, if kind == "wolf" { 0.7 } else { 0.0 }, 1.0, None);
             }
             Err(e) => p.send_message(&format!("§cFailed to summon {kind}: {e}")),
         }

@@ -189,7 +189,7 @@ pub async fn fox(s: Stage) -> bool {
         s.dust("snowflake", &l.offset(0.0, 0.4, 0.0), 90, 0.5, 0.1);
         s.remove(fox);
         s.feel("unluck", 600, 0);
-        server::set_weather(Weather::Rain, Some(3_600));
+        super::sky::rain(&l, 3.0);
         s.hint("§7A burst of snow, then cold rain.");
         s.wait(80).await;
         return true;

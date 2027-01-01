@@ -122,7 +122,7 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     if along && f.extended && c.funnels.get(&o).is_some_and(|g| g.extended) && facing(&o) == d.opposite() {
         crate::advancements::award(c, &player.name, "belt_funnel_kiss");
     }
-    server::play_sound("minecraft:block.wooden_trapdoor.click", state::block_pos(&k).center(), 0.6, 1.2, None);
+    server::play_sound("minecraft:block.wooden_trapdoor.close", state::block_pos(&k).center(), 0.6, 1.2, None);
 }
 
 /// A brass funnel's filter: the item used on it, or none with an empty hand.

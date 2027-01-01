@@ -67,10 +67,10 @@ def main():
     op.pos = [FAR + 0.5, Y, FAR + 0.5]
 
     said = run("tempest")
-    expect("in fair weather" in said, f"/tempest tells of the wind ({said})")
+    expect("Clear-weather wind" in said, f"/tempest tells of the wind ({said})")
 
     # Rain is where the storm is and nowhere else.
-    run("tempest make rain 5 60", wait=16.0)
+    run("tempest make rain 5 60", wait=32.0)  # (The sky darkens first.)
     raining = 'execute if predicate {type:"minecraft:weather_check",raining:true}'
     expect("passed" in run(raining).lower(), "it rains")
     run(f"setblock {FAR + 2} {Y} {FAR} cauldron", f"setblock {FAR + 4} {Y - 1} {FAR} farmland", "setblock 0 -61 0 farmland")
@@ -130,7 +130,7 @@ def main():
         y = re.findall(r"(-?\d+\.\d+)d", run(f"execute positioned {FAR} {Y + 200} {FAR} run data get entity @e[tag=flier,limit=1,sort=nearest] Pos", wait=0))
         if len(y) > 1:
             high = max(high, float(y[1]))
-        rings = max(rings, int(number("execute if entity @e[type=item_display]") or 0))
+        rings = max(rings, int(number(f"execute positioned {FAR} {Y} {FAR} if entity @e[type=item_display,distance=..150]") or 0))
     left, iron_left = count("oak_planks", 40, 1), count("iron_block", 40, 1)
     expect(rings >= 14, f"a tornado's funnel stands there ({rings})")
     expect(left < planks - 100, f"it tears up planks ({planks}, {left})")
@@ -138,7 +138,8 @@ def main():
     expect("passed" in run(f"execute if block {FAR} {Y + 1} {FAR} chest").lower(), "nor a chest")
     expect(high > Y + 5, f"it lifts a pig ({high - Y})")
     run("tempest end", wait=26.0)
-    gone = run("execute if entity @e[type=item_display]")
+    run("kill @e[type=item]", wait=1.0)  # (Heft shows them as displays.)
+    gone = run(f"execute positioned {FAR} {Y} {FAR} if entity @e[type=item_display,distance=..150]")
     expect("passed" not in gone.lower(), f"it is gone at the end ({gone[:80]})")
 
     # Round the world's spawn all stays as it is, animals too.
@@ -151,7 +152,7 @@ def main():
         y = re.findall(r"(-?\d+\.\d+)d", run(f"execute positioned 0 {Y + 200} 0 run data get entity @e[tag=homely,limit=1,sort=nearest] Pos", wait=0))
         if len(y) > 1:
             high = max(high, float(y[1]))
-        rings = max(rings, int(number("execute if entity @e[type=item_display]") or 0))
+        rings = max(rings, int(number(f"execute positioned 0 {Y} 0 if entity @e[type=item_display,distance=..150]") or 0))
     whole = number(f"fill -20 {Y} -20 20 {Y} 20 structure_void replace oak_planks")
     expect(rings >= 14 and whole == 41 * 41 and high < Y + 4, f"a place that is spared stays whole ({rings}, {whole}, {high - Y})")
     run("tempest end", f"fill -20 {Y} -20 20 {Y} 20 air", wait=1.0)

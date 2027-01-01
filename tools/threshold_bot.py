@@ -158,6 +158,15 @@ def things(t):
     t.p.pump(1.0)
     expect(t.ok("if entity @e[tag=threshold,type=minecart]"), "a cart with a chest is seen as a cart")
     expect(not t.ok("if entity @e[tag=threshold,type=chest_minecart]") and not t.ok("if entity @e[tag=threshold,type=item]"), "in which nothing is, and an item as a picture of it")
+    # A player is seen with what they wear and hold.
+    t.run("item replace entity GateOp armor.chest with diamond_chestplate")
+    t.run("item replace entity GateOp weapon.offhand with torch")
+    t.run(f"tp GateOp 44.5 {y} 2.5", 1.5)
+    t.p.pump(1.0)
+    worn = t.run("execute as @e[type=mannequin] run data get entity @s equipment", 0.4)
+    expect("diamond_chestplate" in worn and "torch" in worn, f"a player is seen with armor and what they hold ({worn[-160:]})")
+    t.run("clear GateOp")
+    t.run(f"tp GateOp 2.5 {y} 70.5", 0.5)
     # What really stands behind the frame is not on the other side.
     hidden = lambda tag: t.ok(f'if data entity @e[tag={tag},limit=1] "flint:seen_by"')
     t.run(f"summon cow 2.5 {y} -6.5 {{NoAI:1b,Tags:[behind]}}")

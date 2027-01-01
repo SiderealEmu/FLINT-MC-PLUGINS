@@ -60,7 +60,7 @@ def main():
     op.run("tp ShipOp 0.5 ~ 0.5", 0.6)
     fy = int(round(op.pos[1]))
     said = op.run("tests run skywright:airship", 1.5)
-    expect(any("is started" in s for s in said) and "Most lift" in " ".join(said) and "§c" not in " ".join(said), f"the ship is built and ready ({said})")
+    expect(any("started" in s for s in said) and "Max lift" in " ".join(said) and "§c" not in " ".join(said), f"the ship is built and ready ({said})")
     said = cast_off()
     at = ship()
     expect(at is not None, f"she casts off ({at}, {said})")

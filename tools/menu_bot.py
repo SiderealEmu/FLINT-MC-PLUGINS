@@ -32,6 +32,7 @@ def main():
     op = join("GuideOp", out)
     me = join("Newcomer", out)
     op.run("gamemode survival Newcomer", 0.2)
+    op.run("difficulty peaceful", 0.2)  # (Flat worlds have slimes.)
 
     def slot(n):
         r = " ".join(op.run(f"data get entity Newcomer Inventory[{{Slot:{n}b}}]", 0.5))
@@ -124,17 +125,17 @@ def main():
     m.pick("Main menu")
     expect(m.title == "Menu", f"and it leads back ({m.title})")
     m.pick("Shortcuts")
-    expect("The G key" in m.body and "Give me it" in m.names(), f"the other ways are explained ({m.body[:120]!r})")
+    expect("G" in m.body and "Get Menu item" in m.names(), f"the other ways are explained ({m.body[:120]!r})")
 
     me.close()
     me.chat.clear()
     me.drop_one()
     me.pump(1.0)
-    expect(not slot(8) and any("put away" in c for c in me.chat), f"dropped, it is put away ({me.chat})")
+    expect(not slot(8) and any("removed" in c for c in me.chat), f"dropped, it is put away ({me.chat})")
     r = " ".join(op.run("execute if entity @e[type=item]", 0.5))
     expect("passed" not in r.lower(), f"and lies nowhere ({r})")
     me.run("menu item", 0.8)
-    expect(slot(8) and any("Here is" in c for c in me.chat), f"/menu item brings it back ({me.chat})")
+    expect(slot(8) and any("Added the" in c for c in me.chat), f"/menu item brings it back ({me.chat})")
     me.run("menu item", 0.8)
     expect(any("already" in c for c in me.chat), f"but only one ({me.chat})")
     me.close()

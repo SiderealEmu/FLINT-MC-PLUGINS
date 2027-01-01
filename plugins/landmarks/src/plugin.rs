@@ -369,7 +369,7 @@ fn dig_around(p: &Player, pos: BlockPos, block: &str) {
             }
             // Nothing much harder than what was dug, and nothing that holds things.
             let there = server::get_block(at);
-            if !has_a_use(&there) && !there.starts_with("minecraft:lodestone") && !there.contains("spawner") && hardness(&there).is_some_and(|h| h <= own + 2.0) && server::break_block(at, p.game_mode != GameMode::Creative) {
+            if !has_a_use(&there) && !there.starts_with("minecraft:lodestone") && !there.contains("spawner") && hardness(&there).is_some_and(|h| h <= own + 2.0) && claims::player(&p.uuid, at) && server::break_block(at, p.game_mode != GameMode::Creative) {
                 dug += 1;
             }
         }

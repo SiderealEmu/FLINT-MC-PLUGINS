@@ -38,6 +38,7 @@ It needs plugin API 0.158.
 
 ## With other plugins
 
+- **Unique Mobs**: its spiders, creepers, grave crawlers and rattlers are stronger under a red moon, as the game's own are.
 - **Saga**: who has only begun the story meets hardly more monsters than on other nights there, and may sleep.
 - **Unique Mobs**: mini-bosses and special creatures come more often under a red moon.
 - **Mobwright**: `time = "red"` in a mob's `spawns` brings it under a red moon only.

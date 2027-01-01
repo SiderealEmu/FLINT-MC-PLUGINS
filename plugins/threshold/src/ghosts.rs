@@ -239,15 +239,22 @@ fn person(p: &Player) -> Npc {
     Npc { name: Some(p.name.clone()), pose, ..Npc::new("").skin(skin) }
 }
 
+/// What a player wears and holds, in the order of `SLOTS`. (`equipment` knows of mobs only.)
+fn outfit(p: &Player) -> Vec<Option<ItemStack>> {
+    let mut all = server::inventory(p.id);
+    let mut slot = |i: usize| all.get_mut(i).and_then(Option::take);
+    [p.held_item.clone(), slot(40), slot(36), slot(37), slot(38), slot(39)].into()
+}
+
 /// What a player wears and holds, and how they stand.
 fn worn(p: &Player) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = server::equipment(p.id).iter().enumerate().map(|(i, item)| (i.to_string(), format!("{item:?}"))).collect();
+    let mut out: Vec<(String, String)> = outfit(p).iter().enumerate().map(|(i, item)| (i.to_string(), format!("{item:?}"))).collect();
     out.push(("sneaks".into(), p.sneaking.to_string()));
     out
 }
 
-fn dress(id: i32, like: i32) {
-    for (slot, item) in SLOTS.into_iter().zip(server::equipment(like)) {
+fn dress(id: i32, like: Vec<Option<ItemStack>>) {
+    for (slot, item) in SLOTS.into_iter().zip(like) {
         let _ = server::set_equipment(id, slot, item.as_ref(), Some(0.0));
     }
 }
@@ -268,7 +275,7 @@ impl Ghosts {
         if sort == Sort::Player {
             let p = players.iter().find(|p| p.id == e.id).ok_or("they left")?;
             let id = person(p).spawn(at)?.id;
-            dress(id, e.id);
+            dress(id, outfit(p));
             return Ok((id, worn(p)));
         }
         let data = server::entity_data(e.id).ok_or("it is gone")?;
@@ -279,7 +286,7 @@ impl Ghosts {
             Sort::Person => {
                 let npc = Npc { watches: 0.0, immovable: true, invulnerable: true, ..server::get_npc(e.id).ok_or("it is gone")? };
                 let id = npc.spawn(at)?.id;
-                dress(id, e.id);
+                dress(id, server::equipment(e.id));
                 id
             }
             Sort::Item => {
@@ -323,8 +330,10 @@ impl Ghosts {
         }
         let done = match g.sort {
             Sort::Player => {
-                dress(g.id, e.id);
-                players.iter().find(|p| p.id == e.id).is_some_and(|p| server::set_npc(g.id, &person(p)).is_ok())
+                players.iter().find(|p| p.id == e.id).is_some_and(|p| {
+                    dress(g.id, outfit(p));
+                    server::set_npc(g.id, &person(p)).is_ok()
+                })
             }
             Sort::Mob | Sort::Display | Sort::Stand => difference(&g.looks, &now).is_some_and(|d| server::merge_entity_data(g.id, &d).is_ok()),
             _ => false,

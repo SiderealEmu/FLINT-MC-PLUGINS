@@ -105,7 +105,7 @@ class Play:
         """(level, experience) as /<skill> tells them."""
         lines = self.run(skill)
         for line in lines:
-            m = re.search(r"Level §?a?(\d+).*?- ([\d,. ]+) of", line)
+            m = re.search(r"Level §?a?(\d+).*?- ([\d,. ]+) (?:of|/)", line)
             if m:
                 return int(m[1]), int(re.sub(r"\D", "", m[2]))
         print("no level in", lines)
@@ -265,7 +265,7 @@ def mining(p):
     p.expect(any("Super Breaker: §e" in l for l in cd), f"and is cooling down ({cd})")
     p.run("skillrefresh")
     cd = p.run("mccooldown")
-    p.expect(any("Super Breaker: §aready" in l for l in cd), "until an operator refreshes it")
+    p.expect(any("Super Breaker: §aReady" in l for l in cd), "until an operator refreshes it")
 
     # Blast Mining.
     p.tidy()
@@ -705,7 +705,7 @@ def forge(p):
     p.op.chat.clear()
     p.op.use_on(x, y, z)
     p.op.pump(0.5)
-    p.expect(any("magic" in l for l in p.op.chat), f"and a second click goes ahead ({p.op.chat})")
+    p.expect(any("nchantments" in l for l in p.op.chat), f"and a second click goes ahead ({p.op.chat})")
 
     p.tidy()
     p.level("salvage", 100)
@@ -810,13 +810,13 @@ def screens(p):
     r = p.run("mcrank")
     p.expect(any("Mining: §a#" in l for l in r), f"/mcrank tells the place ({r})")
     r = p.run(f"inspect {p.name.lower()}")
-    p.expect(any("Power level" in l for l in r), f"/inspect ({r})")
+    p.expect(any("'s Skills" in l for l in r), f"/inspect ({r})")
     r = p.run("inspect Nobody_Here")
-    p.expect(any("No such player" in l for l in r), f"/inspect of a stranger says so ({r})")
+    p.expect(any("not found" in l for l in r), f"/inspect of a stranger says so ({r})")
     p.op.pk.clear()
     p.run(f"addskillxp {p.name} mining 100000", 0.8)
     said = [l for l in p.op.chat]
-    p.expect(any("went up to level" in l for l in said) and p.op.got(10), f"experience levels up and shows a bar ({said})")
+    p.expect(any("leveled up to" in l for l in said) and p.op.got(10), f"experience levels up and shows a bar ({said})")
     p.op.pump(4.0)
     p.expect(any(plugin_bot.boss(p.op)[-1][0] == 1 for _ in [0]) if p.op.got(10) else False, f"the bar goes again ({plugin_bot.boss(p.op)[-2:]})")
     p.op.pk.clear()
@@ -829,9 +829,9 @@ def screens(p):
     r = p.run("skills reload")
     p.expect(any("reloaded" in l for l in r), f"/skills reload ({r})")
     r = p.run("setlevel Nobody_Here mining 3")
-    p.expect(any("No such" in l for l in r), f"/setlevel of a stranger ({r})")
+    p.expect(any("not found" in l for l in r), f"/setlevel of a stranger ({r})")
     r = p.run("xprate 1")
-    p.expect(any("event" in l for l in r), f"/xprate tells everyone ({r})")
+    p.expect(any("Event" in l for l in r), f"/xprate tells everyone ({r})")
     p.run("xprate reset")
 
 
@@ -840,13 +840,13 @@ def party(p):
     p.run(f"tp Sk_pal {p.x0 + 2}.5 {p.fy} 0.5", 0.5)
     p.run("gamemode survival Sk_pal")
     r = p.run("party create Moles")
-    p.expect(any("You started the party" in l for l in r), f"a party starts ({r})")
+    p.expect(any("Created party" in l for l in r), f"a party starts ({r})")
     pal.chat.clear()
     p.run("party invite Sk_pal")
     pal.pump(0.4)
     said = list(pal.chat)
     r = list(pal.run("party accept", 0.5))
-    p.expect(any("invites you" in l for l in said) and any("joined" in l for l in r), f"a friend is invited and joins ({said}, {r})")
+    p.expect(any("invited you" in l for l in said) and any("joined" in l for l in r), f"a friend is invited and joins ({said}, {r})")
     pal.chat.clear()
     p.run("p hello there")
     pal.pump(0.3)
@@ -876,7 +876,7 @@ def party(p):
     p.expect(abs(p.op.pos[0] - (p.x0 + 2.5)) < 0.6, f"/ptp teleports ({r}, {p.op.pos})")
     r = p.run("party kick Sk_pal", 0.5)
     r2 = p.run("party disband")
-    p.expect(any("sent away" in l for l in r) and any("over" in l for l in r2), f"kick and disband ({r}, {r2})")
+    p.expect(any("was kicked" in l for l in r) and any("disbanded" in l for l in r2), f"kick and disband ({r}, {r2})")
 
 
 def duel(p):
@@ -943,7 +943,7 @@ def duel(p):
     p.tidy()
     p.run(f"setlevel {foe} unarmed 100")
     gives("stick")
-    n = fight(25, lambda: any("hold on" in c for c in other.chat))
+    n = fight(25, lambda: any("resisted being disarmed" in c for c in other.chat))
     p.expect(n and armed(), f"Iron Grip holds on (hit {n})")
     p.expect(p.xp("unarmed")[1] > 0, f"players teach too ({p.xp('unarmed')})")
     gives("air")

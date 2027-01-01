@@ -658,7 +658,8 @@ impl Townsfolk {
                 let t = &self.towns[*i];
                 storage::get_as::<u32>(&format!("been/{}/{} {}", p.uuid, t.at.x, t.at.z)).unwrap_or(0) > 1
             });
-            let rain = server::get_weather() != Weather::Clear;
+            // (Where they stand: with Tempest it rains in some places only.)
+            let rain = server::weather_at(e.location).rain > 0.1;
             talk::line(&Moment { style: body.style, job: trade_of(&data), time, rain, known }, &mut self.rng)
         };
         self.heard.insert(p.id, now + 260 + self.rng.below(300) as u64);
