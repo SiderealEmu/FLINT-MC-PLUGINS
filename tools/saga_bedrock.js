@@ -1,6 +1,6 @@
 // A Bedrock player begins the story: comes to the Hearth, uses Maren, reads what she says and
 // opens the journal, on a running Flint server with saga.wasm (offline mode, difficulty peaceful,
-// a world where the Hearth stands, reading console commands from a file):
+// a world where the Hearth stands but no house, as the part `start` of saga_bot.py leaves it, reading console commands from a file):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/saga_bedrock.js <port> <console file> [<folder>]
 // The folder gets the screens, for tools/panel_preview.py.
 const bedrock = require('bedrock-protocol')
@@ -105,7 +105,8 @@ async function main() {
   // as blocks would: a lump goes, and another is there, two blocks on. No number says where to go.
   const lumps = kind => (got.add_entity || []).filter(p => kind.test(p.entity_type))
   await run('/effect give BedLook minecraft:slow_falling 60 0 true')
-  await run('/time set noon', 200)
+  await run('/time set noon', 4000)
+  got.add_entity = []
   await run(`/tp BedLook ${at[0] + 70} ${at[1] + 40} ${at[2]}`, 9000)
   const puffs = lumps(/smoke_(small|middle|large)_/)
   const gone = new Set((got.remove_entity || []).map(p => `${p.entity_id_self}`))
@@ -130,12 +131,12 @@ async function main() {
   let f = await shown()
   save(f, 'talk')
   const flat = x => JSON.stringify(x).replace(/§./g, '')
-  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('anybody'), f)
+  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('another living soul'), f)
   let pages = 0, named = false
   while (form && pages < 12) {
     pages++
     named = named || flat(f).includes('BedLook')
-    const k = (f.buttons || []).findIndex(b => /Go on|Farewell/.test((b.text || '').replace(/§./g, '')))
+    const k = (f.buttons || []).findIndex(b => /Continue|Close/.test((b.text || '').replace(/§./g, '')))
     if (k < 0) break
     f = await answer(k)
     save(f, `talk${pages}`)
@@ -149,14 +150,14 @@ async function main() {
   save(f, 'journal')
   check('/saga opens the journal', f.title && f.title.startsWith('flint:') && flat(f).includes('Smoke on the Wind'), f)
   // (The tabs are pictures, from the twentieth button on.)
-  for (const [k, tab, has] of [[21, 'Side quests', 'yet'], [23, 'People', 'Maren'], [24, 'Options', 'trail']]) {
+  for (const [k, tab, has] of [[21, 'Side quests', 'yet'], [23, 'People', 'Maren'], [24, 'Options', 'Trail']]) {
     f = await answer(k)
     save(f, tab.replace(' ', '_'))
     check(`the page ${tab}`, flat(f).includes(has), f)
   }
   // The server refuses a form with a button of more than 256 letters, so a quest with much to say
   // would keep the whole journal shut.
-  for (const quest of ['first_night', 'inn', 'the_stone', 'the_archive']) {
+  const opens = async quest => {
     form = undefined
     await run(`/saga goto ${quest}`, 600)
     form = undefined
@@ -165,8 +166,10 @@ async function main() {
     const longest = Math.max(0, ...((f && f.buttons) || []).map(b => b.text.length))
     check(`the journal opens in ${quest}`, longest > 100 && longest <= 256, longest)
     if (quest === 'inn') save(f, 'journal_long')
+    form = undefined
   }
-  form = undefined
+  await opens('first_night')
+  await opens('inn')
   // The next quest asks for wood, which is in no place: whoever dies on the way is led back.
   await run('/saga goto first_night', 600)
   await run('/gamerule keep_inventory false', 200)
@@ -181,7 +184,7 @@ async function main() {
   c.queue('player_action', { runtime_entity_id: start.runtime_entity_id, action: 'respawn', position: { x: 0, y: 0, z: 0 }, result_position: { x: 0, y: 0, z: 0 }, face: 0 })
   await sleep(9000)
   const told = (got.text || []).map(t => t.message).join(' ')
-  check('the dead are told of the smoke', /smoke going over, and it comes from the west/.test(told), told.slice(-200))
+  check('the dead are told of the smoke', /Smoke still drifts overhead from the west/.test(told), told.slice(-200))
   check('and see it', lumps(/smoke_(small|middle|large)_/).length > 60, lumps(/smoke_(small|middle|large)_/).length)
   check('the board says how far it is to Maren', /Maren Vale .*blocks west/.test(side()), side().slice(-200))
   const lit = (await run('/clear BedLook saga:lantern 0', 600)).join(' ')
@@ -192,6 +195,8 @@ async function main() {
   await run('/time set 18000')
   got.add_player = []
   await run(`/tp BedLook ${at[0] + 0.5} ${at[1] + 1} ${at[2] + 6.5}`, 5000)
+  // (They call out once a minute, so a monster that comes by itself may be the one they speak of.)
+  got.text = []
   await run('/difficulty normal')
   const she = people().reverse().find(p => JSON.stringify(p.username || p.metadata || '', (k, v) => typeof v === 'bigint' ? `${v}` : v).includes('Maren'))
   check('Maren is seen', she, (got.add_player || []).length)
@@ -202,7 +207,6 @@ async function main() {
     await run('/gamemode survival')
     await run('/effect give BedLook resistance 60 4 true')
     for (const [dx, dz] of [[11, 9], [-6, 10], [0, 12]]) await run(`/execute positioned ${at[0] + dx} ${at[1]} ${at[2] + dz} positioned over motion_blocking_no_leaves run summon zombie ~ ~ ~ {Tags:["foe"],PersistenceRequired:1b}`, 50)
-    got.text = []
     await sleep(20000)
     const words = (got.text || []).map(t => (t.message || '').replace(/§./g, '')).join(' ')
     const items = of('mob_equipment').map(p => p.item && p.item.network_id)
@@ -210,7 +214,8 @@ async function main() {
     check('she walks to them', moves.length > 20, moves.length)
     check('changes what she holds, and changes it back', new Set(items).size >= 2 && items[items.length - 1] !== items[0], items)
     check('and swings it', of('animate').length >= 2, of('animate').length)
-    check('she says something', /Maren Vale: /.test(words), words)
+    // (One of them speaks, whoever goes first.)
+    check('somebody of the Hearth says something', /[A-Z][\w ]+: "/.test(words), words)
     // (One can have landed on a roof, where nobody sees it.)
     const left = +((await run('/execute if entity @e[tag=foe]', 500)).join(' ').match(/ount: (\d+)/) || [0, 0])[1]
     check('zombies are gone', left < 2, left)
@@ -252,6 +257,9 @@ async function main() {
     const helped = await part() - from
     check('a helping hand makes it quicker', helped > alone + 8, [alone, helped])
   }
+  // (Last, as whoever is that far on finds all houses built.)
+  await opens('the_stone')
+  await opens('the_archive')
   c.close()
   process.exit(failed ? 1 : 0)
 }
