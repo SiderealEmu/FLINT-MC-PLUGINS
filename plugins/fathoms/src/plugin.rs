@@ -15,13 +15,16 @@ use crate::world::*;
 use crate::{files, gear, waters};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// Ticks between two beats of the plugin.
 const BEAT: u32 = 2;
 pub const ADMIN: &str = "fathoms.admin";
 /// Who sells at the Sea Market.
 const TRADER: &str = "fathoms:pearlmonger";
+const BELL: &str = "minecraft:bell";
+const AIR_BELL: &str = "fathoms:air_bell";
+const OYSTERS: &str = "fathoms:oyster_bed";
 /// The advancements for swimming below these heights.
 const DEPTHS: [(f64, &str); 3] = [(45.0, "deep/twilight"), (20.0, "deep/midnight"), (0.0, "deep/abyss")];
 
@@ -37,8 +40,8 @@ pub struct Fathoms {
     panels: Panels,
     /// The deepest of `DEPTHS` each player was told of.
     deepest: HashMap<i32, usize>,
-    /// All bells in the land that is in play, a boss's or not.
-    bells: HashSet<BlockPos>,
+    /// Whether the server tells of blocks being placed: only from a click with an air bell to the next beat.
+    hears_places: bool,
 }
 
 fn trader() -> CustomMob {
@@ -66,10 +69,17 @@ fn offers() -> Vec<TradeOffer> {
     ]
 }
 
-/// Clicks matter with our own things in the hand, and with anything at all (`all`) only while
-/// there is a bell somewhere that may call a boss.
-fn hear_clicks(all: bool) -> Result<(), String> {
-    server::hear_with("on_interact", if all { &[] } else { &["fathoms:*"] })
+/// What others click on, dig and build costs nothing: only our own things matter, bells, and the
+/// blocks that a boss's bell hangs over.
+fn hear_little() -> Result<(), String> {
+    server::hear_with("on_interact", &["fathoms:*"])?;
+    server::hear_on("on_interact", &[BELL])?;
+    server::hear_on("on_block_break", &dug_that_matters())?;
+    server::hear("on_block_place", false)
+}
+
+fn dug_that_matters() -> Vec<&'static str> {
+    [BELL, AIR_BELL, OYSTERS].into_iter().chain(FOES.iter().filter_map(|f| f.mark)).collect()
 }
 
 impl Plugin for Fathoms {
@@ -144,10 +154,9 @@ impl Plugin for Fathoms {
             news: true,
             panels: Panels::default(),
             deepest: HashMap::new(),
-            bells: HashSet::new(),
+            hears_places: false,
         };
-        server::follow_blocks(&["minecraft:bell"], false)?;
-        hear_clicks(false)?;
+        hear_little()?;
         plugin.tell_maps();
         server::publish(peril::ASK, "");
         Ok(plugin)
@@ -193,26 +202,11 @@ impl Plugin for Fathoms {
         Outcome::Allow
     }
 
-    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
-        let any = !self.bells.is_empty();
-        for b in blocks {
-            match b.news {
-                BlockNews::Here | BlockNews::Turned => self.bells.insert(b.pos),
-                BlockNews::Gone | BlockNews::Away => self.bells.remove(&b.pos),
-            };
-        }
-        if any == self.bells.is_empty()
-            && let Err(e) = hear_clicks(!any)
-        {
-            log(LogLevel::Warn, &format!("the bells may not hear who rings them: {e}"));
-        }
-        Outcome::Allow
-    }
-
     // ---------- the beat ----------
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
+        self.listen_for_places(false);
         let now = server::current_tick();
         // Everybody, when there is something to look at or gear to look up (after `dressed`); most
         // beats only move those who swim with it.
@@ -254,22 +248,22 @@ impl Plugin for Fathoms {
         if !creative {
             // The bell, and the block it hangs over.
             let above = pos.offset(0, 1, 0);
-            let hangs = || self.bells.contains(&above).then(|| self.fight.is_bell(above, &server::get_block(above))).flatten();
+            let hangs = || foes::called_by(&block).and_then(|_| self.fight.is_bell(above, &server::get_block(above)));
             if self.fight.is_bell(pos, &block).or_else(hangs).is_some() {
                 player.send_action_bar("§7It does not move.");
                 return Outcome::Cancel;
             }
         }
         match block.as_str() {
-            "fathoms:air_bell" => self.dive.bell_gone(pos),
-            "fathoms:oyster_bed" if !creative => self.dive.oysters(&player, pos),
+            AIR_BELL => self.dive.bell_gone(pos),
+            OYSTERS if !creative => self.dive.oysters(&player, pos),
             _ => {}
         }
         Outcome::Allow
     }
 
     fn on_block_place(&mut self, _player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
-        if block == "fathoms:air_bell" {
+        if block == AIR_BELL {
             self.dive.bell_placed(pos);
         }
         Outcome::Allow
@@ -331,16 +325,19 @@ impl Plugin for Fathoms {
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if let Some(pos) = block
-            && self.bells.contains(&pos)
             && hand == Hand::MainHand
             && !player.sneaking
-            && server::get_block(pos).starts_with("minecraft:bell")
+            && server::get_block(pos).starts_with(BELL)
             && self.fight.ring(&player, pos)
         {
             return Outcome::Cancel;
         }
         let Some(item) = item else { return Outcome::Allow };
         let Some(name) = item.id.strip_prefix("fathoms:") else { return Outcome::Allow };
+        // A block is placed by a click with it, right after this.
+        if name == "air_bell" {
+            self.listen_for_places(true);
+        }
         if name == "sea_scooter" {
             self.dive.starts_scooter(player.id);
         }
@@ -512,6 +509,13 @@ fn mark_said(key: &str, place: usize, l: &str) -> Option<String> {
 }
 
 impl Fathoms {
+    /// Hear of placed blocks, or no longer.
+    fn listen_for_places(&mut self, on: bool) {
+        if self.hears_places != on && server::hear("on_block_place", on).is_ok() {
+            self.hears_places = on;
+        }
+    }
+
     /// Tell somebody under water how deep they are, the first time.
     fn sound_out(&mut self, p: &Player) {
         if p.location.dimension != Dimension::Overworld || !fights(p) {
@@ -620,5 +624,18 @@ impl Fathoms {
         };
         p.send_action_bar(&format!("§bSonar tracking: §e{name}"));
         server::play_sound("minecraft:block.note_block.bell", p.location, 0.7, 1.4, Some(p.id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_blocks_under_the_bells_are_heard_of() {
+        let heard = dug_that_matters();
+        for f in FOES.iter().filter(|f| f.is_boss()) {
+            assert!(heard.contains(&f.mark.expect("each boss has a bell")), "{}", f.id);
+        }
     }
 }
