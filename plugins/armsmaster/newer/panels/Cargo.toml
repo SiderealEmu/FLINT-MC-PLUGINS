@@ -1,0 +1,17 @@
+# `panels` once more, for the newer Flint interface (0.161) that armsmaster is built with, which has a place beside the
+# hotbar. To be dropped when shared/panels is at 0.161 or later.
+[package]
+name = "panels-161"
+version = "0.1.0"
+edition = "2024"
+description = "panels, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "panels"
+path = "../../../../shared/panels/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "df11a98d5d916f725a6a5f46e2cd7cd994e5a7d1" }
+serde_json = "1"

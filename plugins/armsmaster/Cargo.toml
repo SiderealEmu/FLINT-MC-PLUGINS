@@ -1,6 +1,6 @@
 [package]
 name = "armsmaster"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 description = "Armsmaster for Flint: eighteen kinds of weapons with combos, sweeping blows, special moves, a combat roll and thirty-six famous arms to find"
 authors = ["Flint MC plugins"]
@@ -11,8 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { workspace = true }
-feats = { package = "feats-now", path = "../../shared/now/feats" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
-panels = { path = "../../shared/panels" }
+feats = { package = "feats-161", path = "newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "df11a98d5d916f725a6a5f46e2cd7cd994e5a7d1" }
+panels = { package = "panels-161", path = "newer/panels" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

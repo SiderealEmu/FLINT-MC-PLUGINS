@@ -46,21 +46,18 @@ async function main() {
   c.on('set_entity_motion', p => { if (p.runtime_entity_id === me) pushes.push(p.velocity) })
   c.on('animate_entity', p => moves.push(p.animation))
   c.on('move_player', p => { if (p.runtime_id === me) Object.assign(eye, p.position) })
-  // The line along the hunger bar: how many of its 81 pixels each picture has filled, null once it is gone. (The
-  // subtitle has nine rows over the hearts, then nine over the hunger bar. Its last two are the line.)
-  const lines = []
+  // The three arrows beside the hotbar: how many of their pixels are white, null once they are gone. (The
+  // subtitle has nine rows over the hearts and nine over the hunger bar, then sixteen for what is beside the hotbar.
+  // Each row of an arrow begins and ends white when it is filled.)
+  const filled = []
   c.on('set_title', p => {
     if (p.type !== 'set_subtitle') return
-    const row = p.text.startsWith('flint_pic_b_') ? [...(p.text.slice('flint_pic_b_'.length).split('\n')[16] || '')] : []
-    // (Relish's golden edges may lie over some of it.)
-    const of = colour => row.filter(x => x === colour).length
-    const now = of(ready) ? 81 : of(track) + of(filled) ? of(filled) : null
-    if (now !== lines.at(-1)) lines.push(now)
+    const rows = p.text.startsWith('flint_pic_b_') ? p.text.slice('flint_pic_b_'.length).split('\n').slice(18) : []
+    const now = rows.length ? rows.join('').split('').filter(x => x === white).length : null
+    if (now !== filled.at(-1)) filled.push(now)
   })
-  // (Its colours, as Flint's pack numbers them.)
-  const shade = (v, n) => Math.floor((v * (n - 1) * 2 + 255) / 510)
-  const sign = (r, g, b) => String.fromCodePoint(0xE800 + (shade(r, 13) * 13 + shade(g, 13)) * 12 + shade(b, 12))
-  const track = sign(0x1c, 0x24, 0x30), filled = sign(0x6c, 0xd0, 0xff), ready = sign(0xff, 0xff, 0xff)
+  // (As Flint's pack numbers its colours.)
+  const white = String.fromCodePoint(0xE800 + 13 * 13 * 12 - 1)
   let sneaking = false, stick = { x: 0, z: 0 }, mode = 'mouse', tick = 0n
   setInterval(() => c.queue('player_auth_input', {
     pitch: 0, yaw: 0, position: eye, move_vector: stick, head_yaw: 0,
@@ -88,12 +85,12 @@ async function main() {
   n = await press(4, 90)
   check('two quick ones do', n === 1, n)
   await sleep(2000)
-  lines.length = 0
+  filled.length = 0
   await flip(90); await flip(90); await flip(90); await flip(90)
   await sleep(2600)
-  const filling = lines.slice(0, -2)
-  check('after a roll a line fills up', filling.length >= 5 && filling[0] === 0 && filling.every((v, i) => !i || v > filling[i - 1]), lines)
-  check('it is full at the end, and goes', lines.at(-2) === 81 && lines.at(-1) === null, lines)
+  const grows = filled.slice(0, -1)
+  check('after a roll the arrows fill up', grows.length >= 8 && grows.length <= 16 && grows[0] === 0 && grows.every((v, i) => !i || v > grows[i - 1]), filled)
+  check('they are full at the end, and go', grows.at(-1) === 3 * (2 * 8 + 2 * 11) && filled.at(-1) === null, filled)
   for (const [name, m, apart] of [['a controller', 'game_pad', 300], ['a touch screen', 'touch', 500]]) {
     mode = m
     stick = ahead

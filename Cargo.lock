@@ -16,12 +16,12 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "armsmaster"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
- "feats-now",
- "flint-plugin 0.156.0",
+ "feats-161",
+ "flint-plugin 0.161.0",
  "impact",
- "panels",
+ "panels-161",
  "serde",
  "toml",
 ]
@@ -323,6 +323,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "feats-161"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.161.0",
+ "serde_json",
+]
+
+[[package]]
 name = "feats-now"
 version = "0.1.0"
 dependencies = [
@@ -489,6 +497,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.158.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=6f305079e7755c7f2c04f5218ca75cff08f1fce6#6f305079e7755c7f2c04f5218ca75cff08f1fce6"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.161.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=df11a98d5d916f725a6a5f46e2cd7cd994e5a7d1#df11a98d5d916f725a6a5f46e2cd7cd994e5a7d1"
 dependencies = [
  "wit-bindgen",
 ]
@@ -776,6 +792,14 @@ name = "panels"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.156.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-161"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.161.0",
  "serde_json",
 ]
 

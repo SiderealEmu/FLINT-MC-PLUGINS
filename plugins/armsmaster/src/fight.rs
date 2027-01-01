@@ -4,7 +4,7 @@ use crate::advancements;
 use crate::arms::{Arm, Bow, Perk, Special, arm};
 use crate::config::Config;
 use crate::reach::{Sweep, meets, seen_from};
-use crate::rest::Lines;
+use crate::rest::Signs;
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log};
@@ -62,7 +62,7 @@ pub struct Fight {
     pub now: u64,
     all: HashMap<i32, Fighter>,
     due: Vec<Due>,
-    rests: Lines,
+    rests: Signs,
     /// Blows of our own are not looked at again.
     striking: bool,
 }
@@ -72,11 +72,11 @@ pub fn particles(id: &str, at: Location, count: u32, spread: f64, speed: f32) {
 }
 
 pub fn sound(id: &str, at: Location, volume: f32, pitch: f32) {
-    server::play_sound(id, at, volume, pitch, None);
+    let _ = server::play_sound(id, at, volume, pitch, None);
 }
 
 fn effect(whom: i32, id: &str, ticks: i32, amplifier: u8) {
-    server::add_effect(whom, &Effect { id: format!("minecraft:{id}"), amplifier, duration: ticks, particles: true });
+    let _ = server::add_effect(whom, &Effect { id: format!("minecraft:{id}"), amplifier, duration: ticks, particles: true });
 }
 
 /// Mobs a sweeping blow is meant for. Animals, villagers and pets have nothing to fear.
@@ -118,7 +118,7 @@ fn open(from: Location, to: &Location, by: i32) -> bool {
 }
 
 fn solid(l: Location) -> bool {
-    server::get_block_info(&server::get_block(l.block())).is_some_and(|i| i.solid)
+    server::get_block_info(&server::block(l.block())).is_some_and(|i| i.solid)
 }
 
 /// The colour of a weapon's trail.
@@ -152,7 +152,7 @@ fn quick(controls: Controls, sneaking: bool) -> Option<u64> {
 
 impl Fight {
     pub fn new(rules: Config, rng: Rng) -> Fight {
-        Fight { rules, rng, now: server::current_tick(), all: HashMap::new(), due: Vec::new(), rests: Lines::default(), striking: false }
+        Fight { rules, rng, now: server::current_tick(), all: HashMap::new(), due: Vec::new(), rests: Signs::default(), striking: false }
     }
 
     pub fn gone(&mut self, id: i32) {
@@ -298,7 +298,7 @@ impl Fight {
 
     fn strike(&mut self, p: &Player, e: &Entity, damage: f32) -> bool {
         self.striking = true;
-        let hurt = damage > 0.0 && server::damage(e.id, damage, Some(p.id));
+        let hurt = damage > 0.0 && server::damage(e.id, damage, Some(p.id), None).unwrap_or(false);
         self.striking = false;
         hurt
     }
@@ -310,7 +310,7 @@ impl Fight {
         let firm = server::attribute(e.id, "minecraft:knockback_resistance").unwrap_or(0.0).clamp(0.0, 1.0);
         let hard = hard * (1.0 - firm);
         if hard.abs() > 0.01 {
-            server::add_velocity(e.id, Vec3::new(x / away * hard, up * (1.0 - firm), z / away * hard));
+            let _ = server::add_velocity(e.id, Vec3::new(x / away * hard, up * (1.0 - firm), z / away * hard));
         }
     }
 
@@ -390,7 +390,7 @@ impl Fight {
 
     fn shock(&self, at: Location, far: f64) {
         sound("minecraft:item.mace.smash_ground_heavy", at, 0.8, 0.9);
-        let ground = server::get_block(at.offset(0.0, -0.5, 0.0).block());
+        let ground = server::block(at.offset(0.0, -0.5, 0.0).block());
         let dust = if ground.contains("air") { "minecraft:poof".to_string() } else { format!("minecraft:dust_pillar{{block_state:\"{}\"}}", ground.split('[').next().unwrap_or(&ground)) };
         let n = (far * 5.0) as i32;
         for i in 0..n {
@@ -438,7 +438,7 @@ impl Fight {
         let id = p.id;
         match a.kind.special {
             Special::Dash => {
-                server::add_velocity(id, Vec3::new(ahead_x * 1.15, 0.18, ahead_z * 1.15));
+                let _ = server::add_velocity(id, Vec3::new(ahead_x * 1.15, 0.18, ahead_z * 1.15));
                 let f = self.all.entry(id).or_default();
                 f.safe = f.safe.max(self.now + 6);
                 self.later(id, 1, What::Path { arm: a, until: self.now + 8, met: Vec::new() });
@@ -454,15 +454,15 @@ impl Fight {
                 for i in 0..2 {
                     self.later(id, 2 + i * 11, What::Front { arm: a, sweep, times: 1.5, push: if i == 1 { 0.6 } else { 0.0 } });
                 }
-                server::add_velocity(id, Vec3::new(ahead_x * 0.35, 0.0, ahead_z * 0.35));
+                let _ = server::add_velocity(id, Vec3::new(ahead_x * 0.35, 0.0, ahead_z * 0.35));
             }
             Special::Slam => {
-                server::add_velocity(id, Vec3::new(ahead_x * 0.35, 0.55, ahead_z * 0.35));
+                let _ = server::add_velocity(id, Vec3::new(ahead_x * 0.35, 0.55, ahead_z * 0.35));
                 self.later(id, 13, What::Ring { arm: a, far: 5.0, times: 1.4, push: 0.5, lift: 0.6, heal: 0.0 });
             }
             Special::Thrust => {
                 let sweep = Sweep { reach: a.kind.sweep.reach + 2.5, arc: 24.0 };
-                server::add_velocity(id, Vec3::new(ahead_x * 0.6, 0.05, ahead_z * 0.6));
+                let _ = server::add_velocity(id, Vec3::new(ahead_x * 0.6, 0.05, ahead_z * 0.6));
                 self.later(id, 5, What::Front { arm: a, sweep, times: 1.7, push: 1.2 });
             }
             Special::Twirl => {
@@ -526,13 +526,13 @@ impl Fight {
             return;
         }
         let feet = p.location;
-        if !server::on_ground(p.id) || server::get_block(feet.block()).starts_with("minecraft:water") {
+        if !server::on_ground(p.id) || server::block(feet.block()).starts_with("minecraft:water") {
             return;
         }
         let side = right.atan2(ahead).to_degrees();
         let (x, z) = along(&feet, side);
         let hard = self.rules.roll.distance / 5.6;
-        server::add_velocity(p.id, Vec3::new(x * hard, 0.16, z * hard));
+        let _ = server::add_velocity(p.id, Vec3::new(x * hard, 0.16, z * hard));
         let f = self.all.entry(p.id).or_default();
         f.safe = now + self.rules.roll.safe;
         f.rested = now + 10 + (self.rules.roll.rest * 20.0) as u64;
@@ -634,7 +634,7 @@ impl Fight {
                         let _ = server::set_data(DataHolder::Entity(arrow), "arm", Some(f.id));
                     }
                     if level(Some(item), "flame").is_some() {
-                        server::set_on_fire(arrow, 200);
+                        let _ = server::set_on_fire(arrow, 200);
                     }
                 }
                 Err(e) => log(LogLevel::Warn, &format!("{} does not shoot: {e}", item.id)),
@@ -852,7 +852,7 @@ impl Fight {
                 || server::item_in_use(p.id).is_some()
                 || server::vehicle(p.id).is_some()
                 || p.flight().flying
-                || server::get_block(l.offset(0.0, 0.9, 0.0).block()).starts_with("minecraft:water")
+                || server::block(l.offset(0.0, 0.9, 0.0).block()).starts_with("minecraft:water")
                 || !(server::on_ground(p.id) || (1..=3).any(|d| solid(l.offset(0.0, 0.4 - d as f64, 0.0))));
             let wants = wants.filter(|_| !other);
             if wants == f.stance {
@@ -876,7 +876,7 @@ fn distance(a: &Location, b: &Location) -> f64 {
 fn heal(p: &Player, by: f32) {
     // (As it is now, not as it was when the blow began.)
     if let Some(p) = server::get_player(p.id).filter(|p| p.health > 0.0 && p.health < p.max_health) {
-        server::set_health(p.id, (p.health + by).min(p.max_health));
+        let _ = server::set_health(p.id, (p.health + by).min(p.max_health));
     }
 }
 
@@ -894,7 +894,7 @@ fn pull(e: &Entity, to: &Location, hard: f64) {
     let firm = server::attribute(e.id, "minecraft:knockback_resistance").unwrap_or(0.0).clamp(0.0, 1.0);
     if away > 1.2 && firm < 1.0 {
         let hard = (away - 1.0) * hard * (1.0 - firm) / away;
-        server::add_velocity(e.id, Vec3::new(x * hard, 0.22 * (1.0 - firm), z * hard));
+        let _ = server::add_velocity(e.id, Vec3::new(x * hard, 0.22 * (1.0 - firm), z * hard));
     }
 }
 

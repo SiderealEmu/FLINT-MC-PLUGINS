@@ -22,8 +22,8 @@ players have nothing to install; Java players see the animations of the body wit
   other hand the button is the shield's: sneak and use.
 - **The roll.** Hold a direction and sneak twice quickly. For about half a second no blow or
   arrow hurts you. (On a controller or a touch screen, where sneaking is a switch, that is on
-  and off again.) A thin line along the foot of the hunger bar fills up afterwards: when it shines
-  white and goes, you can roll again. (`roll_bar` in `config.toml` turns it off. Java players see it
+  and off again.) Three arrows beside the hotbar fill up afterwards: when
+  all are blue and go, you can roll again. (`roll_bar` in `config.toml` turns it off. Java players see it
   if they took the server's resource pack.)
 
 | Kind | Damage (iron) | Blows a second | Reach | Special move | What is special |

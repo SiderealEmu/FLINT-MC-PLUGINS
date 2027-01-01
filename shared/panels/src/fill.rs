@@ -227,10 +227,10 @@ impl Filling {
             let mut field = t.clone();
             field.initial = now.clone();
             let form = Form::Input(InputForm { title: self.form.title.clone(), fields: vec![FormField::Text(field)], submit: "Save".into() });
-            return p.show_form(&fitted(dress::form(&fitted(form))));
+            return p.show_form(&fitted(dress::form(&fitted(form)))).map_err(String::from);
         }
         let form = self.draw();
-        p.show_form(&fitted(form))
+        p.show_form(&fitted(form)).map_err(String::from)
     }
 
     fn draw(&mut self) -> Form {

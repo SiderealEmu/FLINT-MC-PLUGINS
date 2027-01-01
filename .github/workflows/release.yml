@@ -47,7 +47,8 @@ jobs:
       HOLD_BACK: testbench relish mobwright nightfall seamless
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      OLDER: ''
+      # armsmaster: 0.1.9 needs plugin API 0.161.
+      OLDER: 'armsmaster=e109e9ca'
     steps:
       - uses: actions/checkout@v4
 

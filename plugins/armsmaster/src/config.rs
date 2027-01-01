@@ -36,7 +36,7 @@ animations = true
 stances = true
 # Show particle trails on weapon swings.
 trails = true
-# After a roll, show a line along the hunger bar that fills up until you can roll again.
+# After a roll, show three arrows beside the hotbar that fill up until you can roll again.
 roll_bar = true
 
 [loot]
