@@ -567,7 +567,13 @@ def worlds(op, al, bob):
     al.use_on(152, -61, 150, 1)
     al.pump(0.4)
     expect("passed" in bare(op.run("execute if block 152 -60 150 air", 0.2)), "nobody without the bypass places TNT")
-    says(op, "gc", "ticks a second")
+    # A slow server is said to be slow.
+    op.run("tick rate 8", 0.2)
+    op.pump(8)
+    r = bare(op.run("tps", 0.5))
+    rate = re.search(r"TPS: ([\d.]+)", r)
+    expect(rate and float(rate[1]) < 19, f"/tps sees ticks go missing: {r!r}")
+    op.run("tick rate 20", 0.2)
 
 
 def opened(who):

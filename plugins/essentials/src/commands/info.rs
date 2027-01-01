@@ -23,10 +23,12 @@ pub fn info(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 
 pub fn gc(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let i = server::get_server_info();
-    let tps = e.tps.rate();
-    let col = if tps > 18.0 { "§a" } else if tps > 12.0 { "§e" } else { "§c" };
+    let tps = e.tps.rate().map_or("§7not measured yet".to_string(), |tps| {
+        let col = if tps > 18.0 { "§a" } else if tps > 12.0 { "§e" } else { "§c" };
+        format!("{col}{tps:.1}")
+    });
     ctx.say(format!("§6Flint {}, Java {}, Bedrock {}", i.version, i.java_version, i.bedrock_version));
-    ctx.say(format!("§6Uptime: §f{} §7| §6TPS: {col}{tps:.1}", duration(server::current_tick() as i64 / 20)));
+    ctx.say(format!("§6Uptime: §f{} §7| §6TPS: {tps}", duration(server::current_tick() as i64 / 20)));
     for d in server::dimensions().into_iter().map(|d| d.dimension) {
         let all = server::entities(d);
         if !all.is_empty() {

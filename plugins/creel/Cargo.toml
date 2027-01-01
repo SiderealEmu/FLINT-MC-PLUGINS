@@ -1,6 +1,6 @@
 [package]
 name = "creel"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Fishing with more to it: 80 kinds of fish that each have their waters and hours, a fight to bring them in, bait and tackle, and a log to fill"
 authors = ["Flint MC plugins"]

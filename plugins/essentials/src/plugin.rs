@@ -153,25 +153,26 @@ pub struct Essentials {
     pub tps: Tps,
 }
 
-/// How fast the server ticks, measured against the clock.
+/// How fast the server ticks: the world's own count of ticks against the clock. (`current_tick` is no help: Flint works it
+/// out from the clock, 50 ms each, so it goes on at 20 a second however slow the server is.)
+#[derive(Default)]
 pub struct Tps {
     marks: std::collections::VecDeque<(std::time::Instant, u64)>,
 }
 
 impl Tps {
-    fn mark(&mut self) {
-        self.marks.push_back((std::time::Instant::now(), server::current_tick()));
+    fn mark(&mut self, now: std::time::Instant, ticks: u64) {
+        self.marks.push_back((now, ticks));
         if self.marks.len() > 61 {
             self.marks.pop_front();
         }
     }
 
-    /// Ticks a second over the last minute at most.
-    pub fn rate(&self) -> f64 {
-        match (self.marks.front(), self.marks.back()) {
-            (Some(a), Some(b)) if b.1 > a.1 => ((b.1 - a.1) as f64 / b.0.duration_since(a.0).as_secs_f64().max(0.001)).min(20.0),
-            _ => 20.0,
-        }
+    /// Ticks a second over the last minute at most. None: nothing to go by yet.
+    pub fn rate(&self) -> Option<f64> {
+        let (a, b) = (self.marks.front()?, self.marks.back()?);
+        let secs = b.0.duration_since(a.0).as_secs_f64();
+        (secs > 0.0).then(|| (b.1.saturating_sub(a.1) as f64 / secs).min(20.0))
     }
 }
 
@@ -651,8 +652,14 @@ impl Essentials {
 
     fn second(&mut self) {
         self.seconds += 1;
-        self.tps.mark();
-        for p in server::online_players() {
+        let players = server::online_players();
+        if players.is_empty() {
+            // An empty server sleeps, which is not slowness.
+            self.tps = Tps::default();
+        } else {
+            self.tps.mark(std::time::Instant::now(), server::game_time());
+        }
+        for p in players {
             let Some(s) = self.online.get_mut(&p.uuid) else { continue };
             let (a, b) = (s.last, p.location);
             let turned = a.yaw != b.yaw || a.pitch != b.pitch;
@@ -876,7 +883,7 @@ impl Plugin for Essentials {
             seconds: 0,
             beats: 0,
             announced: 0,
-            tps: Tps { marks: Default::default() },
+            tps: Tps::default(),
         };
         e.apply_config()?;
         e.register()?;
@@ -1153,5 +1160,27 @@ impl Plugin for Essentials {
             _ => {}
         }
         Outcome::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_slow_server_is_said_to_be_slow() {
+        let (mut t, start) = (Tps::default(), Instant::now());
+        t.mark(start, 7000);
+        assert_eq!(t.rate(), None);
+        for s in 1..=60 {
+            t.mark(start + Duration::from_secs(s), 7000 + s * 8);
+        }
+        assert_eq!(t.rate(), Some(8.0));
+        // A minute later nothing of that is left.
+        for s in 61..=121 {
+            t.mark(start + Duration::from_secs(s), 7480 + (s - 60) * 20);
+        }
+        assert_eq!(t.rate(), Some(20.0));
     }
 }
