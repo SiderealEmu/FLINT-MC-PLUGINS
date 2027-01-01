@@ -1,7 +1,7 @@
 # What Create needs from Flint's plugin API
 
-The Create port is meant to find the limits of Flint's plugin API (now version 0.15.0). This
-is the list of what it ran into, how the port gets by for now, and what Flint would need
+The Create port was meant to find the limits of Flint's plugin API. This is a record from December
+2026, when the port began with API 0.15: nearly all of it has been added to Flint since. It is the list of what it ran into, how the port gets by for now, and what Flint would need
 to add. The decision for this project is to add each missing piece to Flint itself, in
 its own pull request on [FLINT-MC](https://github.com/SiderealEmu/FLINT-MC), and then
 drop the workaround here.
