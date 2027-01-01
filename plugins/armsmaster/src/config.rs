@@ -36,6 +36,8 @@ animations = true
 stances = true
 # Show particle trails on weapon swings.
 trails = true
+# After a roll, show a line along the hunger bar that fills up until you can roll again.
+roll_bar = true
 
 [loot]
 # Multiplier for legendary weapon drop rates from bosses.
@@ -69,6 +71,7 @@ pub struct Looks {
     pub animations: bool,
     pub stances: bool,
     pub trails: bool,
+    pub roll_bar: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -101,7 +104,7 @@ impl Default for Roll {
 
 impl Default for Looks {
     fn default() -> Looks {
-        Looks { animations: true, stances: true, trails: true }
+        Looks { animations: true, stances: true, trails: true, roll_bar: true }
     }
 }
 

@@ -10,6 +10,7 @@
 //! - `config`: `config.toml` in the plugin's folder
 //! - `rng`: the dice
 //! - `fight`: blows, special moves, rolls and arrows
+//! - `rest`: the line on the screen that says when one can roll again
 //! - `plugin`: events and commands
 
 pub mod advancements;
@@ -21,6 +22,7 @@ pub mod loot;
 pub mod moves;
 pub mod plugin;
 pub mod reach;
+pub mod rest;
 pub mod rng;
 
 /// The plugin's id, which its items' names start with.
