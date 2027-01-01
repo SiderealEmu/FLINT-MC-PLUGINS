@@ -240,6 +240,10 @@ fn warm() -> Vec<Biome> {
             .plants(14.0, 40, 7, &[("tall_dry_grass", 2), ("short_dry_grass", 3), ("short_grass", 3), ("tall_grass", 1)])
             .trees(0.35, &[("umbrella", 3), ("acacia", 1)])
             .shape(0.04, "kopje", Shape::Boulder(4), GRANITE),
+        biome("grass_sea", "savanna", 1.1, 0.3, Savanna)
+            .green("#9fae58", "#93a350")
+            .plants(30.0, 60, 7, &[("short_grass", 3), ("tall_grass", 2)])
+            .trees(0.03, &[("acacia", 2), ("big_oak", 1)]),
         biome("baobab_savanna", "savanna", 1.5, 0.15, Savanna)
             .green("#bfb24f", "#8fa040")
             .ground(&["coarse_dirt:0.35..9", "grass_block"], "dirt")
