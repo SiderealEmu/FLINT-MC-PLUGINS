@@ -400,7 +400,7 @@ fn within(c: &ChunkAt, mid: ChunkAt, blocks: f64) -> bool {
 
 /// How high the sea runs in the world's weather.
 fn weather(config: &Config) -> f64 {
-    match server::get_weather() {
+    match server::get_weather(None) {
         Weather::Clear => config.clear,
         Weather::Rain => config.rain,
         Weather::Thunder => config.thunder,
@@ -1075,7 +1075,7 @@ impl Groundswell {
             h.lift += (goal - h.lift).clamp(-0.12, 0.12);
             if (h.lift - h.told).abs() > 0.02 || h.lift == 0.0 && h.told != 0.0 {
                 h.told = h.lift;
-                server::publish(LIFT, &format!("{id} {:.3}", h.lift));
+                let _ = server::publish(LIFT, &format!("{id} {:.3}", h.lift));
             }
         }
         self.hulls = hulls;
@@ -1115,7 +1115,7 @@ impl Groundswell {
             return;
         }
         let v = Vec3::new(vx, ride::push(up - over, AHEAD, weight), vz);
-        server::set_velocity(id, v);
+        let _ = server::set_velocity(id, v);
     }
 
     fn ride(&mut self, now: u64, players: &[Player]) {
@@ -1181,7 +1181,7 @@ impl Plugin for Groundswell {
         let config = config::read(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("waves").description("Toggle ocean waves").usage("/waves [on|off]").register()?;
         server::schedule(1, 1);
-        server::publish(wind::ASK, "");
+        let _ = server::publish(wind::ASK, "");
         info!("Groundswell is ready");
         let round = round(config.far);
         Ok(Groundswell {
@@ -1220,7 +1220,7 @@ impl Plugin for Groundswell {
         self.calm(&[]);
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         // (Of its own, by one each time: the server's own runs on when a tick takes long.)
         self.now += 1;
         let now = self.now;
@@ -1269,7 +1269,6 @@ impl Plugin for Groundswell {
             self.heave(now);
         }
         self.ride(now, &players);
-        Outcome::Allow
     }
 
     fn run_job(_name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
@@ -1279,8 +1278,8 @@ impl Plugin for Groundswell {
         Ok(Self::look_afar(region, &config)?.bytes())
     }
 
-    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {
-        let Some(region) = self.jobs.remove(&job) else { return Outcome::Allow };
+    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) {
+        let Some(region) = self.jobs.remove(&job) else { return };
         if let Err(e) = &end
             && !self.sees_far
             && self.afar.is_empty()
@@ -1303,18 +1302,16 @@ impl Plugin for Groundswell {
             self.unsound(|m| away(m.0, region.0).max(away(m.1, region.1)) <= r);
         }
         self.afar.insert(region, (seen.or(old), self.now));
-        Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, _from: String, topic: String, payload: String) {
         if topic != wind::TOPIC {
             // (Never `Unhandled`: then nothing at all would be told any more.)
-            return Outcome::Allow;
+            return;
         }
         if let Err(e) = self.wind.hear(&payload, self.now, &self.config) {
             warn!("cannot read the wind that the weather plugin tells of: {e}");
         }
-        Outcome::Allow
     }
 
     fn on_block_place(&mut self, _player: Player, pos: BlockPos, _block: String, _face: Direction) -> Outcome {
@@ -1327,17 +1324,15 @@ impl Plugin for Groundswell {
         Outcome::Allow
     }
 
-    fn on_join(&mut self, player: Player) -> Outcome {
+    fn on_join(&mut self, player: Player) {
         if storage::get(&off_key(&player.uuid)).is_some() {
             self.off.insert(player.uuid);
         }
-        Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.off.remove(&player.uuid);
         self.last.remove(&player.id);
-        Outcome::Allow
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {

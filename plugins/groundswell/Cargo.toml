@@ -1,6 +1,6 @@
 [package]
 name = "groundswell"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2024"
 description = "Oceans that move: high far out, calm near land, and boats that ride them"
 authors = ["Flint MC plugins"]
@@ -11,8 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../../shared/impact" }
-# (Newer than what most others are built with: 0.134 has foam that lies on a shown sea.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "91d7f458ea931d3704c9231d4c9c4befdcd78416" }
+# (Newer than what most others are built with: 0.134 has foam that lies on a shown sea, and from 0.157 on lists go over at once.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "2979d68bb7e0f02e5168866f680fc34730b3658d" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
 serde_json = "1"
