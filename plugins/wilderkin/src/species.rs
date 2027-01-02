@@ -3,6 +3,8 @@
 
 use crate::land::*;
 use flint_plugin::prelude::*;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 /// How it takes a player who comes near.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1783,19 +1785,19 @@ impl Species {
     pub fn number(&self) -> usize {
         SPECIES.iter().position(|s| s.id == self.id).unwrap_or(0)
     }
-    fn shape(&self) -> impl Iterator<Item = &'static str> {
-        SHAPES.lines().find(|l| l.split(' ').next() == Some(self.id)).unwrap_or_default().split(' ').skip(1)
+    fn shape(&self) -> Option<&'static Shape> {
+        KNOWN.get(self.id).map(|k| &k.1)
     }
     pub fn size(&self) -> f64 {
-        self.shape().next().and_then(|s| s.parse().ok()).unwrap_or(1.0)
+        self.shape().map_or(1.0, |s| s.size)
     }
     /// How wide it is, in blocks.
     pub fn width(&self) -> f64 {
-        self.shape().nth(1).and_then(|s| s.parse().ok()).unwrap_or(1.0) * self.size()
+        self.shape().map_or(1.0, |s| s.width)
     }
     /// Whether it has a movement of that name.
     pub fn can(&self, movement: &str) -> bool {
-        self.shape().skip(3).any(|a| a == movement)
+        self.shape().is_some_and(|s| s.moves.contains(&movement))
     }
     pub fn is_myth(&self) -> bool {
         self.rarity == Rarity::Myth || self.is(FIREPROOF) || self.lands == END
@@ -1841,10 +1843,32 @@ impl Species {
     }
 }
 
+/// What the list of shapes says of one.
+struct Shape {
+    size: f64,
+    /// In blocks, at its size.
+    width: f64,
+    moves: Vec<&'static str>,
+}
+
+impl Shape {
+    fn read(line: &'static str) -> Shape {
+        let mut words = line.split(' ').skip(1);
+        let mut number = || words.next().and_then(|w| w.parse().ok()).unwrap_or(1.0);
+        let (size, wide, _high): (f64, f64, f64) = (number(), number(), number());
+        Shape { size, width: wide * size, moves: words.collect() }
+    }
+}
+
+/// All of them by their names, each with its shape: it is asked for every animal near players, all the time.
+static KNOWN: LazyLock<HashMap<&'static str, (&'static Species, Shape)>> = LazyLock::new(|| {
+    let shape = |s: &Species| Shape::read(SHAPES.lines().find(|l| l.split(' ').next() == Some(s.id)).unwrap_or_default());
+    SPECIES.iter().map(|s| (s.id, (s, shape(s)))).collect()
+});
+
 /// The animal of a kind, if it is one of ours: `wilderkin:boar`.
 pub fn of(kind: &str) -> Option<&'static Species> {
-    let id = kind.strip_prefix("wilderkin:")?;
-    SPECIES.iter().find(|s| s.id == id)
+    KNOWN.get(kind.strip_prefix("wilderkin:")?).map(|k| k.0)
 }
 
 #[cfg(test)]

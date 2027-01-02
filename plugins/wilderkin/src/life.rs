@@ -317,6 +317,9 @@ impl Wild {
     pub fn step(&mut self, now: u64) {
         let all: Vec<i32> = self.jobs.keys().copied().collect();
         for id in all {
+            if self.goes_on_by_itself(id, now) {
+                continue;
+            }
             // (Another one's step may have ended it, or begun something new with it.)
             let Some(mut job) = self.jobs.remove(&id) else { continue };
             let Some(e) = there(id) else { continue };
@@ -336,6 +339,20 @@ impl Wild {
             && let Some(t) = self.timer.take()
         {
             server::cancel_task(t);
+        }
+    }
+
+    /// Whether it only eats, drinks or sleeps on as it does, so that this step has nothing to do with it.
+    fn goes_on_by_itself(&self, id: i32, now: u64) -> bool {
+        // (Who only looks at what it eats is turned to it in every step; the others play a movement.)
+        let Some(j) = self.jobs.get(&id).filter(|j| now < j.until) else { return false };
+        let Some(w) = self.wits.get(&id) else { return false };
+        match j.what {
+            What::Eat { bites, .. } => bites > 0 && now < j.since + 20,
+            What::Drink { fish, bites, .. } => bites > 0 && now < j.since + if fish { 30 } else { 25 },
+            // (It is looked for now and then all the same: it may be gone.)
+            What::Rest { there, .. } => there && w.act.is_some() && !(now / u64::from(STEP)).is_multiple_of(4),
+            _ => false,
         }
     }
 
