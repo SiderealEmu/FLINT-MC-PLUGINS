@@ -90,7 +90,17 @@ def write():
             for b, ps in by.items():
                 f.write(f'            ({rust(b)}, &[{", ".join(map(cell, ps))}]),\n')
             f.write('        ],\n')
-            f.write(f'        glue: &[{", ".join(f"({cell(a)}, {cell(b)})" for a, b in w.glued)}],\n        start: &[{", ".join(map(cell, w.started))}],\n        gifts: &[{", ".join(map(cell, w.gifts))}],\n')
+            f.write(f'        glue: &[{", ".join(f"({cell(a)}, {cell(b)})" for a, b in w.glued)}],\n        held: &[\n')
+            by = {}
+            for a, b in w.glued:
+                box = [range(min(a[i], b[i]), max(a[i], b[i]) + 1) for i in range(3)]
+                for p in ((x, y, z) for x in box[0] for y in box[1] for z in box[2]):
+                    b = w.c.b.get(p, 'air').split('[')[0]
+                    if b not in ('air', 'water', 'vine'):
+                        by.setdefault(mc(b), []).append(p)
+            for b, ps in by.items():
+                f.write(f'            ({rust(b)}, &[{", ".join(map(cell, ps))}]),\n')
+            f.write(f'        ],\n        start: &[{", ".join(map(cell, w.started))}],\n        gifts: &[{", ".join(map(cell, w.gifts))}],\n')
             if w.ship:
                 helm, name, legs, room = w.ship
                 legs = ', '.join('(%.1f, %.1f, %.1f, %d)' % (l[0] - w.at[0], l[1] - w.at[1], l[2] - w.at[2], l[3]) for l in legs)

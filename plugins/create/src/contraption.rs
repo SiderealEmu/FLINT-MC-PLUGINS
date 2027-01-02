@@ -147,6 +147,20 @@ fn save_chassis(c: &Create, k: &Key) {
     }
 }
 
+/// Gives a chassis these sides and this range, as it had them before.
+pub fn set_chassis(c: &mut Create, k: Key, ch: Chassis) {
+    c.chassis.insert(k, ch);
+    save_chassis(c, &k);
+    show_sticky(c, &k);
+}
+
+/// A chassis is not there any more.
+pub fn forget_chassis(c: &mut Create, k: &Key) {
+    if !is_chassis(world::id(&block(k.0, k.1))) && c.chassis.remove(k).is_some() {
+        delete_thing(k);
+    }
+}
+
 fn glue_key(g: &Glue) -> Key {
     (g.dim + GLUE_DIM, g.min)
 }
@@ -491,15 +505,6 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
     free
 }
 
-/// What goes along with a structure besides its blocks: its chassis's sticky sides and
-/// range, and its patches of glue (`SuperGlueEntity` rides with the contraption), as places
-/// counted from the block it turns round.
-#[derive(Clone, Debug, Default)]
-pub struct Carried {
-    pub chassis: Vec<(Pos, Chassis)>,
-    pub glue: Vec<(Pos, Pos)>,
-}
-
 fn rel(p: Pos, middle: Pos) -> Pos {
     Pos::new(p.x - middle.x, p.y - middle.y, p.z - middle.z)
 }
@@ -515,7 +520,8 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
     // Players and mobs stand on it, run into it and go along with it (`ContraptionCollider`).
     server::set_structure_solid(id, true)?;
     let set: HashSet<Pos> = blocks.iter().copied().collect();
-    let mut carried = Carried::default();
+    let mut carried = crate::carried::Carried::default();
+    carried.from((dim, middle), &blocks.iter().zip(&states).map(|(p, (_, s))| (rel(*p, middle), s.clone())).collect::<Vec<_>>());
     for p in blocks {
         if let Some(ch) = c.chassis.get(&(dim, *p)) {
             carried.chassis.push((rel(*p, middle), *ch));
@@ -524,10 +530,12 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
     let (going, staying): (Vec<Glue>, Vec<Glue>) = c.glue.iter().partition(|g| set.iter().any(|p| g.contains(dim, *p)));
     for g in &going {
         carried.glue.push((rel(g.min, middle), rel(g.max, middle)));
-        delete_thing(&glue_key(g));
     }
     c.glue = staying;
     let key = uuid(id);
+    // (Saved there before it is deleted here.)
+    crate::carried::lifted(c, key.clone(), carried);
+    going.iter().for_each(forget_glue);
     HOMES.with(|h| h.borrow_mut().insert(key.clone(), state::block_pos(&(dim, middle))));
     for p in blocks {
         // Deployers take what they hold along (`DeployerMovementBehaviour`).
@@ -584,7 +592,6 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             c.changed(b, &s, "minecraft:air");
         }
     }
-    c.carried.insert(uuid(id), carried);
     // Contraption controls can be switched while the structure moves, and doors opened.
     let controls: Vec<StructurePos> = controls_at.iter().map(|r| StructurePos { structure: id, x: r.x, y: r.y, z: r.z }).collect();
     if !controls.is_empty() {
@@ -671,7 +678,8 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         let v = st.turn.apply(Vec3::new(r.x as f64, r.y as f64, r.z as f64));
         Pos::new((st.at.x + v.x).floor() as i32, (st.at.y + v.y).floor() as i32, (st.at.z + v.z).floor() as i32)
     };
-    let carried = c.carried.remove(&key).unwrap_or_default();
+    let carried = crate::carried::of(c, &key);
+    let (mut put, mut set) = (Vec::new(), Vec::new());
     for (r, ch) in carried.chassis {
         // Sticky sides turn with the chassis.
         let mut sticky = 0;
@@ -688,9 +696,8 @@ pub fn land(c: &mut Create, id: i32) -> bool {
             }
         }
         let k = (dim, place(r));
-        c.chassis.insert(k, Chassis { sticky, range: ch.range });
-        save_chassis(c, &k);
-        show_sticky(c, &k);
+        set_chassis(c, k, Chassis { sticky, range: ch.range });
+        set.push(k);
     }
     let moved: Vec<((String, Pos), String)> = MOVING_FILTERS.with(|m| {
         let mut m = m.borrow_mut();
@@ -708,9 +715,10 @@ pub fn land(c: &mut Create, id: i32) -> bool {
     for (a, b) in carried.glue {
         let (a, b) = (place(a), place(b));
         let g = Glue { dim, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
-        save_thing(&glue_key(&g), "glue", format!("{}|{}|{}", g.max.x, g.max.y, g.max.z));
-        c.glue.push(g);
+        add_glue(c, dim, g.min, g.max);
+        put.push(g);
     }
+    crate::carried::landed(c, &key, put, set);
     for b in at {
         let s = server::get_block(b);
         if s.starts_with("create:") {
@@ -1317,9 +1325,7 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
             h.insert(kn.clone(), home);
         }
     });
-    if let Some(car) = c.carried.remove(&ko) {
-        c.carried.insert(kn.clone(), car);
-    }
+    crate::carried::rename(c, &ko, &kn);
     crate::belt::moved(&ko, &kn);
     MOVING_FILTERS.with(|m| {
         let mut m = m.borrow_mut();
