@@ -53,6 +53,12 @@ fn bed(data: &str) -> Option<[i32; 3]> {
     n.try_into().ok()
 }
 
+/// Of beds, the nearest first, and how many go to each: the nearest of those with the fewest. In a village nobody has
+/// slept in yet all of a house would stand round the same one otherwise.
+fn least_crowded(beds: impl Iterator<Item = (BlockPos, u32)>) -> Option<BlockPos> {
+    beds.min_by_key(|(_, n)| *n).map(|(b, _)| b)
+}
+
 fn is_ours(t: &MobTask) -> bool {
     matches!(t, MobTask::StayNear(s) if s.radius == ROOM)
 }
@@ -114,7 +120,11 @@ impl Shelter {
         let here = e.location.block();
         let own = bed(&server::entity_data(e.id).unwrap_or_default()).map(|[x, y, z]| BlockPos { x, y, z, ..here });
         let near = |b: &BlockPos| (b.x - here.x).abs().max((b.z - here.z).abs()) <= 2 * BEDS as i32;
-        let bed = own.filter(near).or_else(|| Some(here.points_of_interest(BEDS, "minecraft:home").ok()?.first()?.pos))?;
+        let bed = own.filter(near).or_else(|| {
+            let beds = here.points_of_interest(BEDS, "minecraft:home").ok()?;
+            let here = |b: &BlockPos| self.home.values().filter(|h| h.block() == *b).count() as u32;
+            least_crowded(beds.iter().map(|b| (b.pos, b.taken + here(&b.pos))))
+        })?;
         let home = bed.center().offset(0.0, 0.06, 0.0);
         e.set_task(StayTask { at: Vec3::new(home.x, home.y, home.z), radius: ROOM, speed: PACE }).ok()?;
         Some(home)
@@ -162,6 +172,16 @@ mod tests {
         let data = r#"{Brain:{memories:{"minecraft:job_site":{value:{dimension:"minecraft:overworld",pos:[I;1,2,3]}},"minecraft:home":{value:{dimension:"minecraft:overworld",pos:[I; -12, 64, 230]}}}},Health:20.0f}"#;
         assert_eq!(bed(data), Some([-12, 64, 230]));
         assert_eq!(bed("{Brain:{memories:{}}}"), None);
+    }
+
+    #[test]
+    fn those_without_a_bed_spread_over_the_free_ones() {
+        let bed = |x: i32| BlockPos::new(x, 64, 0);
+        let go = |n: [u32; 3]| least_crowded([1, 2, 3].map(bed).into_iter().zip(n));
+        assert_eq!(go([0, 0, 0]), Some(bed(1)));
+        assert_eq!(go([1, 0, 0]), Some(bed(2)));
+        assert_eq!(go([1, 1, 1]), Some(bed(1)));
+        assert_eq!(least_crowded(std::iter::empty()), None);
     }
 
     #[test]

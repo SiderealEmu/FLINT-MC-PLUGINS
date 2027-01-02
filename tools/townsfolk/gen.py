@@ -32,14 +32,14 @@ def advancements():
             d['display']['background'] = 'minecraft:gui/advancements/backgrounds/adventure'
         put(f'{NS}/advancement/{name}', d)
     at = lambda ids: {'trigger': 'minecraft:location', 'conditions': {'player': {'type': 'minecraft:entity_properties', 'entity': 'this', 'predicate': {'minecraft:location': {'structures': ids}}}}}
-    adv('root', 'Townsfolk', 'Somebody out there has left a light on for you', 'bell', {'start': {'trigger': 'minecraft:tick'}})
+    adv('root', 'Townsfolk', 'Discover settlements scattered across the world', 'bell', {'start': {'trigger': 'minecraft:tick'}})
     for s in ALL.values():
         adv(f'found/{s.id}', s.name, s.about, s.icon, {'found': at([f'{NS}:{s.id}_{z}' for z in s.sizes])}, 'root')
     cities = [f'{NS}:{s.id}_city' for s in ALL.values() if 'city' in s.sizes]
-    adv('city', 'Big City', 'Walk into a city', 'chiseled_stone_bricks', {'found': at(cities)}, 'root')
-    adv('outpost', 'Bad Neighbours', 'Find a pillager camp of the new kind', 'crossbow', {'found': at([f'{NS}:{s.id}_outpost' for s in ALL.values() if s.outpost])}, 'root')
-    adv('some', 'Well Travelled', 'See six kinds of villages', 'leather_boots', {'told': {'trigger': 'minecraft:impossible'}}, 'root', 'goal', rewards={'experience': 100})
-    adv('every', 'Known Everywhere', 'See every kind of village there is', 'filled_map', {s.id: at([f'{NS}:{s.id}_{z}' for z in s.sizes]) for s in ALL.values()}, 'some', 'challenge', rewards={'experience': 500})
+    adv('city', 'Big City', 'Enter a full-sized city', 'chiseled_stone_bricks', {'found': at(cities)}, 'root')
+    adv('outpost', 'Hostile Outpost', 'Discover a regional pillager outpost', 'crossbow', {'found': at([f'{NS}:{s.id}_outpost' for s in ALL.values() if s.outpost])}, 'root')
+    adv('some', 'Well-Traveled', 'Visit six different types of settlements', 'leather_boots', {'told': {'trigger': 'minecraft:impossible'}}, 'root', 'goal', rewards={'experience': 100})
+    adv('every', 'Known Everywhere', 'Visit every type of settlement', 'filled_map', {s.id: at([f'{NS}:{s.id}_{z}' for z in s.sizes]) for s in ALL.values()}, 'some', 'challenge', rewards={'experience': 500})
 
 
 def tags():

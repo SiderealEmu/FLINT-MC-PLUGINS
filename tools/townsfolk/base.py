@@ -12,6 +12,7 @@ NS = 'townsfolk'
 
 import common
 import kit
+import stand
 import structures
 from common import FILES, SAVED, Byte, Double, mc, put
 from kit import CHAIN, SIDES, BACK, candle, fire, lamp, leaves, log, slab, stairs, st, trapdoor
@@ -157,10 +158,19 @@ class Build(kit.Build):
         side = lambda t: {'messages': t, 'color': 'black', 'has_glowing_text': Byte(0)}
         self.set(x, y, z, f'{wood}_wall_sign[facing={facing},waterlogged=false]', {'id': 'minecraft:sign', 'is_waxed': Byte(1), 'front_text': side(lines), 'back_text': side([''] * 4)})
 
+    def settle(self, lo, hi):
+        """Nobody begins in a block or beside somebody else."""
+        who = [n for n, (_, d) in enumerate(self.entities) if stand.alive(d['id'])]
+        busy = lambda d: 'grd_' in d['id'] or d.get('VillagerData', {}).get('profession', 'minecraft:none') != 'minecraft:none'
+        at = stand.settle(self.b, [(self.entities[n][1]['id'], self.entities[n][0], busy(self.entities[n][1])) for n in who], lo, hi)
+        for n, p in zip(who, at):
+            self.entities[n] = (p, self.entities[n][1])
+
     def save_piece(self, name):
         """The template as it is, its lowest corner at 0 0 0. Gives where 0 0 0 went."""
         self.finish()
         lo, hi = self.size()
+        self.settle(lo, hi)
         assert all(hi[k] - lo[k] < 48 for k in range(3)), (name, lo, hi)
         c = common.Canvas()
         for p, s in self.b.items():
