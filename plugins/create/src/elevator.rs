@@ -14,6 +14,7 @@
 
 use crate::contraption;
 use crate::kinetics::{Dir, Kind, Pos};
+use crate::lost::Stray;
 use crate::plugin::Create;
 use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
@@ -53,7 +54,6 @@ pub struct Run {
     pub v: f32,
     pub column: Column,
     pub arrived: bool,
-    pub moving: Vec<Pos>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -66,30 +66,87 @@ pub struct Elevator {
 fn save(c: &Create, k: &Key) {
     if let Some(e) = c.elevators.get(k) {
         let uuid = e.run.as_ref().map(|r| contraption::uuid(r.id)).unwrap_or_default();
-        save_thing(k, "elevator", uuid);
+        let target = if e.run.is_some() { e.target.map(|t| format!("|{t}")) } else { None };
+        save_thing(k, "elevator", uuid + &target.unwrap_or_default());
     }
 }
 
 pub fn load(c: &mut Create, k: Key, data: &str) {
     c.elevators.insert(k, Elevator::default());
-    if !data.is_empty() {
-        c.elevator_orphans.push((k, data.to_string()));
+    let (uuid, target) = data.split_once('|').unwrap_or((data, ""));
+    if !uuid.is_empty() {
+        c.elevator_orphans.push((k, uuid.to_string(), target.parse().ok()));
     }
 }
 
-/// After a restart a cabin is put down where it is, to the nearest block.
+/// After a restart a cabin goes on to the floor it was called to.
 fn restore(c: &mut Create) {
-    for (k, uuid) in std::mem::take(&mut c.elevator_orphans) {
+    for (k, uuid, target) in std::mem::take(&mut c.elevator_orphans) {
+        if !c.elevators.contains_key(&k) {
+            continue;
+        }
         if let Some(id) = contraption::find(&uuid) {
-            if let Some(st) = server::get_structure(id) {
-                let at = st.at;
-                let _ = server::move_structure(id, Vec3::new(at.x, (at.y - 0.5).round() + 0.5, at.z), Turn::NONE, 0);
+            if !resume(c, k, id, target) {
+                contraption::put_down_near(c, id);
             }
-            contraption::land(c, id);
+            save(c, &k);
         } else if crate::away::wait_for(&k, &uuid) {
-            c.elevator_orphans.push((k, uuid));
+            c.elevator_orphans.push((k, uuid, target));
+        } else {
+            save(c, &k);
         }
     }
+}
+
+/// The one redstone contact of a cabin that faces sideways: its place in it, and the way.
+fn contact_of(blocks: &[StructureBlock]) -> Option<(Pos, Dir)> {
+    let mut all = blocks.iter().filter(|b| world::id(&b.block) == CONTACT).filter_map(|b| {
+        let f = world::prop(&b.block, "facing").and_then(Dir::from_name).filter(|f| !matches!(f, Dir::Up | Dir::Down))?;
+        Some((Pos::new(b.x, b.y, b.z), f))
+    });
+    let one = all.next()?;
+    all.next().is_none().then_some(one)
+}
+
+/// Takes a cabin over where it hangs.
+fn resume(c: &mut Create, k: Key, id: i32, target: Option<i32>) -> bool {
+    let Some(st) = server::get_structure(id) else { return false };
+    let Some((cp, cf)) = contact_of(&server::structure_blocks(id)) else { return false };
+    let m = crate::lost::block_of(&st.at).1;
+    let wall = m.add(cp.x, cp.y, cp.z).offset(cf);
+    let column = (k.0, wall.x, wall.z);
+    if c.columns.get(&column).is_some_and(|o| *o != k) {
+        return false;
+    }
+    c.columns.insert(column, k);
+    let at = Location { y: m.y as f64 + 0.5, ..st.at };
+    let from = (m.y + cp.y) as f64;
+    let y = from + st.at.y - at.y;
+    let target = target.unwrap_or(y.round() as i32);
+    if let Some(e) = c.elevators.get_mut(&k) {
+        e.target = Some(target);
+        e.run = Some(Run { id, at, from, y, v: 0.0, column, arrived: (target as f64 - y).abs() < 0.5 });
+    }
+    true
+}
+
+/// A cabin nobody knows of goes back to its pulley, if that has none (lost.rs): on its way if
+/// one was under way when the server stopped, and else it is put down.
+pub fn take_back(c: &mut Create, s: &Stray) -> bool {
+    if contact_of(&server::structure_blocks(s.id)).is_none() {
+        return false;
+    }
+    let here = crate::lost::block_of(&s.at);
+    let Some(k) = (1..=MAX_ROPE).map(|i| (here.0, here.1.add(0, i, 0))).find(|k| c.elevators.contains_key(k)) else { return false };
+    let middle = state::block_pos(&k).center();
+    if c.elevators[&k].run.is_some() || (middle.x - s.at.x).abs() > 0.01 || (middle.z - s.at.z).abs() > 0.01 {
+        return false;
+    }
+    let was = c.elevator_orphans.iter().position(|o| o.0 == k).map(|i| c.elevator_orphans.remove(i));
+    let on = was.is_some() && resume(c, k, s.id, was.and_then(|o| o.2));
+    let took = on || contraption::put_down_near(c, s.id);
+    save(c, &k);
+    took
 }
 
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
@@ -144,6 +201,7 @@ pub fn call(c: &mut Create, pos: BlockPos) -> bool {
         if let Some(r) = el.run.as_mut() {
             r.arrived = false;
         }
+        save(c, &e);
         return true;
     }
     false
@@ -221,7 +279,7 @@ fn assemble(c: &mut Create, k: Key) -> Result<(), String> {
     let y = cp.y as f64;
     c.columns.insert(column, k);
     if let Some(e) = c.elevators.get_mut(&k) {
-        e.run = Some(Run { id, at, from: y, y, v: 0.0, column, arrived: true, moving: blocks });
+        e.run = Some(Run { id, at, from: y, y, v: 0.0, column, arrived: true });
         e.target = Some(cp.y);
     }
     Ok(())

@@ -2,6 +2,7 @@
 import math
 
 from base import BACK, CHAIN, NS, RIGHT, SIDES, Build, candle, fire, full, lamp, leaves, log, mc, slab, st, stairs, trapdoor
+from stand import walk
 
 POST = ('_log', '_wood', '_stem', 'basalt')
 FERN = ('fern', 'short_grass')
@@ -644,16 +645,19 @@ class House:
                     break
 
     def spot(self, level=0):
-        """Where somebody can stand."""
+        """Where the next one can stand: the first in the middle of the room, everybody else as far from the others as
+        it allows."""
         x0, z0, x1, z1 = self.rects[level]
         y = self.F + level * self.H + 1
-        all_ = [(abs(x - (x0 + x1) / 2) + abs(z - (z0 + z1) / 2), x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) if self.inside(x, z, level) == 1 and self.b.free(x, y, z) and self.b.free(x, y + 1, z) and self.b.get(x, y - 1, z) not in (None, 'air')]
-        self.stood = getattr(self, 'stood', set())
-        for _, x, z in sorted(all_):
-            if (level, x, z) not in self.stood:
-                self.stood.add((level, x, z))
-                return x, y, z
-        return self.door, self.F + 1, 1
+        self.stood = getattr(self, 'stood', [])
+        others = [(x, z) for l, x, z in self.stood if l == level]
+        # Only where one gets to from the door.
+        room = [(x, z) for x, h, z in walk(self.b.b, (self.door, self.F + 1, 1)) if h == y and self.inside(x, z, level) == 1 and (x, z) not in others]
+        if not room:
+            return self.door, self.F + 1, 1
+        x, z = min(room, key=lambda c: (-min((math.dist(c, q) for q in others), default=0), abs(c[0] - (x0 + x1) / 2) + abs(c[1] - (z0 + z1) / 2), c))
+        self.stood.append((level, x, z))
+        return x, y, z
 
     def people(self, *who):
         """(look, trade) of everybody who lives here."""

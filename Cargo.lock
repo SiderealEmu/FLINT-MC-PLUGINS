@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "claims",
  "crowd-now",
@@ -1329,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "townsfolk"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "crowd-now",
  "flint-plugin 0.156.0",
