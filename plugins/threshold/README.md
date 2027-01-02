@@ -25,10 +25,20 @@ their eyes are, and shows them those in the place behind it (`show_blocks`). Not
 likeness there that only those who look through the opening can see, and that nobody can touch, take or open. What really stands
 behind the frame is hidden from them for as long as it would be in the picture (`set_seen_by`).
 
+The picture has to follow each step, so the plugin is one of the few that ask for speed before all else (`show_blocks_now`, Flint's
+plugin API 0.163): the blocks go out in the same tick, and Bedrock games draw those near the player at once. They are worked out for
+where the player will be by the time they are on the screen, in each tick in which somebody moves. How deep one sees changes in steps,
+and a new far end is there before the old one goes, so that the sky over there stands still while one walks.
+
 ## Settings
 
 `plugins/threshold/config.toml` says how far one sees into the other side, from how far away, whether Nether portals are part
 of it, how large doorways may be, whether players may link them, and whether the way to the Nether has a loading screen.
+
+`shade = true` is to be tried out, for Bedrock players with Vibrant Visuals: what one sees of the Nether and the End lies where the
+Overworld really is, so the sun there throws the shadows of its trees and hills on it. A dark shell around the picture, where the frame
+hides it, keeps the sun off for the first 32 blocks. It costs more block changes and has not been seen on a real device yet, so it is off;
+`/threshold shade` turns it on and off at once.
 `/threshold reload` reads it again; the loading screen changes with the next start of the server.
 
 | Command | What it does | Who |
@@ -36,6 +46,7 @@ of it, how large doorways may be, whether players may link them, and whether the
 | `/threshold list` | The linked doorways | `threshold.admin` |
 | `/threshold unlink <number>` | Makes a pair ordinary doorways again | `threshold.admin` |
 | `/threshold reload` | Reads `config.toml` again | `threshold.admin` |
+| `/threshold shade` | Keeps your own world's shadows off the other side, or no longer (until the next start) | `threshold.admin` |
 
 ## Limits
 

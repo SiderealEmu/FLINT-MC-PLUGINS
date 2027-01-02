@@ -4,7 +4,7 @@
 //! tile's file, however many tiles many players far apart are at, and makes what comes of the tiles
 //! (`far`).
 
-use crate::far::{self, Far};
+use crate::far::{self, Far, Made};
 use crate::render::{STATE, TILES_AT, TileKey, tile_file};
 use crate::tile::{Part, Tile};
 use flint_plugin::prelude::*;
@@ -263,16 +263,18 @@ fn unpack(mut from: &[u8]) -> Option<(Batch, Option<Vec<u8>>, Far)> {
 /// which files changed, a line each.
 pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
     let (tiles, state, far) = unpack(input).ok_or("these are no files")?;
-    let mut new = write_tiles(TILES_AT, &tiles);
+    let mut made = Made::new();
+    let mut new = write_tiles(TILES_AT, &tiles, &mut made);
     if let Some(state) = state {
         write_new(STATE, &state);
     }
-    new.extend(far.make());
+    new.extend(far.make(made));
     Ok(new.join("\n").into_bytes())
 }
 
-/// Put chunks into the files of tiles: the paths of those that changed.
-fn write_tiles(root: &str, tiles: &Batch) -> Vec<String> {
+/// Put chunks into the files of tiles: the paths of those that changed. The tiles themselves go into
+/// `made`, as the zoomed out ones are made of them next.
+fn write_tiles(root: &str, tiles: &Batch, made: &mut Made) -> Vec<String> {
     let write = |(k, parts): (&TileKey, &Parts)| {
         let path = format!("{root}{}", tile_file(*k));
         let mut tile = std::fs::read(&path).ok().and_then(unpacked).and_then(|b| Tile::decode(&b)).unwrap_or_default();
@@ -281,7 +283,11 @@ fn write_tiles(root: &str, tiles: &Batch) -> Vec<String> {
             changed |= Part::decode(part).is_some_and(|p| tile.put((at % 8) as usize, (at / 8) as usize, &p));
         }
         // Often what changed in the world cannot be seen on the map.
-        if changed { write_new(&path, &tile.encode()) } else { None }
+        let new = changed.then(|| write_changed(&path, &tile)).flatten();
+        if new.is_some() {
+            made.insert(*k, tile);
+        }
+        new
     };
     tiles.iter().filter_map(write).collect()
 }
@@ -291,9 +297,13 @@ pub fn parents(tiles: &Batch) -> impl Iterator<Item = (TileKey, u8)> {
     tiles.keys().filter_map(|k| far::parent(*k))
 }
 
+/// How hard tiles are deflated. 6 takes twice the time for files 2% (3D) to 7% (flat) smaller, and nothing
+/// else Maps does takes longer.
+const PACKED: u8 = 3;
+
 /// A file as it goes to the disk: tiles are deflated, what is so already or is no tile stays.
 pub fn packed(data: &[u8]) -> Cow<'_, [u8]> {
-    if data.starts_with(b"FM") { Cow::Owned(miniz_oxide::deflate::compress_to_vec_zlib(data, 6)) } else { Cow::Borrowed(data) }
+    if data.starts_with(b"FM") { Cow::Owned(miniz_oxide::deflate::compress_to_vec_zlib(data, PACKED)) } else { Cow::Borrowed(data) }
 }
 
 /// A tile's file as it was before it was packed.
@@ -308,7 +318,16 @@ pub fn write_new(path: &str, data: &[u8]) -> Option<String> {
     if std::fs::read(path).ok().as_deref() == Some(&*data) {
         return None;
     }
-    write(path, &data).inspect_err(|e| warn!("cannot write {path}: {e}")).ok().map(|()| path.into())
+    put_down(path, &data)
+}
+
+/// The same for a tile that is known to have changed: what was there need not be read.
+pub fn write_changed(path: &str, tile: &Tile) -> Option<String> {
+    put_down(path, &packed(&tile.encode()))
+}
+
+fn put_down(path: &str, data: &[u8]) -> Option<String> {
+    write(path, data).inspect_err(|e| warn!("cannot write {path}: {e}")).ok().map(|()| path.into())
 }
 
 fn write(path: &str, data: &[u8]) -> std::io::Result<()> {
@@ -352,9 +371,10 @@ mod tests {
         assert_eq!(unpack(&packed[..packed.len() - 1]), None);
 
         let path = format!("{root}{}", tile_file(K));
-        assert_eq!(write_tiles(&root, &first), [path.as_str()]);
-        assert!(write_tiles(&root, &batch(&[(63, "minecraft:dirt")])).is_empty(), "nothing is new");
-        assert_eq!(write_tiles(&root, &batch(&[(63, "minecraft:sand"), (1, "minecraft:dirt")])).len(), 1);
+        let mut made = Made::new();
+        assert_eq!(write_tiles(&root, &first, &mut made), [path.as_str()]);
+        assert!(write_tiles(&root, &batch(&[(63, "minecraft:dirt")]), &mut made).is_empty(), "nothing is new");
+        assert_eq!(write_tiles(&root, &batch(&[(63, "minecraft:sand"), (1, "minecraft:dirt")]), &mut made).len(), 1);
         let t = Tile::decode(&unpacked(std::fs::read(path).unwrap()).unwrap()).unwrap();
         let at = |cx: usize, cz: usize| t.blocks[t.cells[cz * 16 * 128 + cx * 16].block as usize].as_str();
         assert_eq!([at(0, 0), at(1, 0), at(7, 7), at(2, 0)], ["stone", "dirt", "sand", ""]);

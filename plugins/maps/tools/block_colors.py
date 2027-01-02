@@ -173,7 +173,7 @@ def main():
             colors.append("%02x%02x%02x" % tuple(round(c) for c in color))
             tints.append(by or "-")
         out.append(f"{name} {colors[0]} {colors[1]} {''.join(tints)} {round(b[1] * 100)}")
-    write("blocks.txt", out + of_plugins())
+    write("blocks.txt", sorted(out + of_plugins()))
 
     maps = {k: Image.open(io.BytesIO(asset("textures", f"colormap/{k}", "png"))).convert("RGB") for k in ("grass", "foliage", "dry_foliage") if asset("textures", f"colormap/{k}", "png")}
 
@@ -213,6 +213,6 @@ def write(name, lines):
 
 if sys.argv[1] == "plugins":
     rest = [l for l in open(os.path.join(OUT, "blocks.txt")).read().splitlines() if ":" not in l]
-    write("blocks.txt", rest + of_plugins())
+    write("blocks.txt", sorted(rest + of_plugins()))
 else:
     main()
