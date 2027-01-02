@@ -123,7 +123,7 @@ async function main() {
   await go('Create')
   save(f, 'create')
   check('a plugin\'s category has groups too', names(p).includes('Toolboxes') && p.slice(0, 20).some(x => x && /\/create\//.test(x.path)), p.slice(0, 20))
-  f = await answer(names(p).indexOf('Search for anything'))
+  f = await answer(names(p).indexOf('Search...'))
   check('Search asks for a name', f.type === 'custom_form' && f.title.includes('Compendium'), f)
   f = await answer(['create wrench']); p = read(f)
   save(f, 'item')
