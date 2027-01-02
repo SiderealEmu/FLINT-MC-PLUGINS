@@ -56,7 +56,7 @@ fn dial(kind: Option<Kind>) -> &'static str {
 
 impl Tools {
     pub fn follow() -> Result<(), String> {
-        server::follow_blocks(&[VANE, BAROMETER], false)
+        Ok(server::follow_blocks(&[VANE, BAROMETER], false)?)
     }
 
     pub fn news(&mut self, b: &FollowedBlock) {
@@ -142,7 +142,7 @@ impl Tools {
         if !self.vanes.contains_key(&pos) && !self.glasses.contains_key(&pos) {
             return false;
         }
-        let id = server::get_block(pos);
+        let id = server::block(pos);
         let c = pos.center();
         if pos.dimension != Dimension::Overworld {
             if matches!(id_of(&id), VANE | BAROMETER) {
@@ -156,7 +156,7 @@ impl Tools {
                 let wind = sky.wind_at(c.x, c.z);
                 let strong = wind.strength();
                 p.send_action_bar(&if strong < 0.05 { format!("§f{}", words(strong)) } else { format!("§f{} from the {}", words(strong), from(wind)) });
-                server::play_sound("minecraft:block.copper.hit", c, 0.6, 1.4, None);
+                let _ = server::play_sound("minecraft:block.copper.hit", c, 0.6, 1.4, None);
                 feats::give(p, "tempest:vane");
                 true
             }
@@ -173,7 +173,7 @@ impl Tools {
                     (Some(k), None) => format!("§f{} right now, nothing worse ahead", k.title()),
                 };
                 p.send_action_bar(&line);
-                server::play_sound("minecraft:block.wood.hit", c, 0.5, 1.6, None);
+                let _ = server::play_sound("minecraft:block.wood.hit", c, 0.5, 1.6, None);
                 feats::give(p, "tempest:forecast");
                 true
             }

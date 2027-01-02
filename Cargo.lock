@@ -452,14 +452,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.127.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=b40168f2767626b0a8292a8adb4f3d2b38b48ede#b40168f2767626b0a8292a8adb4f3d2b38b48ede"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.128.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4e4ee789e3c42a2cc0949f3f2665d10046f3f494#4e4ee789e3c42a2cc0949f3f2665d10046f3f494"
 dependencies = [
@@ -1181,9 +1173,9 @@ dependencies = [
 
 [[package]]
 name = "tempest"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.157.0",
  "impact",
  "serde",
  "serde_json",

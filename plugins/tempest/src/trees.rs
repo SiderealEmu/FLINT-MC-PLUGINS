@@ -64,7 +64,7 @@ pub fn beat(groups: &[(Location, f64)], season: &Season, sky: &Sky, dice: &mut D
             let (x, z) = ((g.x + dice.either() * reach).floor() as i32, (g.z + dice.either() * reach).floor() as i32);
             let Some(y) = server::highest_block(g.dimension, x, z) else { continue };
             let top = BlockPos::in_dimension(g.dimension, x, y, z);
-            let block = server::get_block(top);
+            let block = server::block(top);
             if !id_of(&block).ends_with("leaves") {
                 continue;
             }
@@ -72,7 +72,7 @@ pub fn beat(groups: &[(Location, f64)], season: &Season, sky: &Sky, dice: &mut D
             let at = top.center();
             particle("leaf", LEAVES[look].1, dice.between((0.8, 1.4)), at.offset(wx * 0.7, 0.6, wz * 0.7), Vec3::new(wx + dice.either() * 0.3, dice.either() * 0.2, wz + dice.either() * 0.3), (0.1 + 0.5 * strong) as f32, None);
             if dice.part() < 0.03 {
-                server::play_sound("tempest:rustle", at, 0.5 * strong as f32 + 0.2, dice.between((0.85, 1.2)) as f32, None);
+                let _ = server::play_sound("tempest:rustle", at, 0.5 * strong as f32 + 0.2, dice.between((0.85, 1.2)) as f32, None);
             }
         }
     }

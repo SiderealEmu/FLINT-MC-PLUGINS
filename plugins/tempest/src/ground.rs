@@ -17,7 +17,7 @@ const SNOW: &str = "snow";
 fn top(dimension: Dimension, x: i32, z: i32) -> Option<(BlockPos, String)> {
     let y = server::highest_block(dimension, x, z)?;
     let at = BlockPos::in_dimension(dimension, x, y, z);
-    Some((at, server::get_block(at)))
+    Some((at, server::block(at)))
 }
 
 fn beside(at: &Location, reach: f64, dice: &mut Dice) -> (i32, i32) {
@@ -54,7 +54,7 @@ impl Bolts {
     pub fn beat(&mut self, now: u64, spared: impl Fn(&Location) -> bool) {
         self.due.retain(|(when, at)| {
             if now >= *when {
-                server::strike_lightning(*at, spared(at));
+                let _ = server::strike_lightning(*at, spared(at));
                 return false;
             }
             let _ = server::spawn_particle("minecraft:electric_spark", at.offset(0.0, 0.6, 0.0), 5, Vec3::new(0.3, 0.5, 0.3), 0.05, None);
@@ -111,7 +111,7 @@ impl Snow {
             // Flint lays the first layer itself, where snow falls and may lie.
             let Some(n) = layers(&block).filter(|n| *n < DEEPEST) else { continue };
             // It leans against what stands beside it.
-            let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dz)| server::get_block_info(&server::get_block(at.offset(*dx, 0, *dz))).is_some_and(|b| b.solid) || layers(&server::get_block(at.offset(*dx, 0, *dz))).is_some_and(|m| m > n));
+            let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dz)| server::get_block_info(&server::block(at.offset(*dx, 0, *dz))).is_some_and(|b| b.solid) || layers(&server::block(at.offset(*dx, 0, *dz))).is_some_and(|m| m > n));
             if (n < 2 || beside) && server::set_block_property(at, "layers", &(n + 1).to_string()).is_ok() && n == 1 {
                 self.at.push_back((at.x, at.y, at.z));
                 if self.at.len() > KEPT {
@@ -132,7 +132,7 @@ impl Snow {
             if !server::is_loaded(at) || keeps(at) {
                 continue;
             }
-            match layers(&server::get_block(at)) {
+            match layers(&server::block(at)) {
                 Some(l) if l > 1 => {
                     let _ = server::set_block_property(at, "layers", &(l - 1).to_string());
                 }
@@ -166,7 +166,7 @@ pub fn carry(near: &Location, reach: f64, wind: Wind) {
             continue;
         }
         let by = by * (strong - 0.35) / 0.65;
-        server::add_velocity(e.id, Vec3::new(wind.x / strong * by, if e.item.is_some() { 0.03 } else { 0.0 }, wind.z / strong * by));
+        let _ = server::add_velocity(e.id, Vec3::new(wind.x / strong * by, if e.item.is_some() { 0.03 } else { 0.0 }, wind.z / strong * by));
     }
 }
 
