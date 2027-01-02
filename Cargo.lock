@@ -225,17 +225,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "dims-152"
-version = "0.1.0"
-dependencies = [
- "flint-plugin 0.152.0",
-]
-
-[[package]]
 name = "dims-157"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.157.0",
+]
+
+[[package]]
+name = "dims-163"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.163.0",
 ]
 
 [[package]]
@@ -499,14 +499,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.152.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=8a09c1da14a5cea9ff38b3e5135f31c6e8d65184#8a09c1da14a5cea9ff38b3e5135f31c6e8d65184"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.155.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0ef4fcb3f452d59d77f49b28e285bce6a43d6bb1#0ef4fcb3f452d59d77f49b28e285bce6a43d6bb1"
 dependencies = [
@@ -557,6 +549,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.162.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=d40b1681e78b0495c3fb82e60e670af1b51d72b9#d40b1681e78b0495c3fb82e60e670af1b51d72b9"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.163.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c7a5b3421cf6b961a49d589758c731d12330836c#c7a5b3421cf6b961a49d589758c731d12330836c"
 dependencies = [
  "wit-bindgen",
 ]
@@ -1208,15 +1208,15 @@ dependencies = [
 
 [[package]]
 name = "threshold"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
- "dims-152",
- "flint-plugin 0.152.0",
+ "dims-163",
+ "flint-plugin 0.163.0",
  "impact",
  "serde",
  "serde_json",
  "toml",
- "worlds-152",
+ "worlds-163",
 ]
 
 [[package]]
@@ -1606,10 +1606,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "worlds-152"
+name = "worlds-163"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.152.0",
+ "flint-plugin 0.163.0",
 ]
 
 [[package]]

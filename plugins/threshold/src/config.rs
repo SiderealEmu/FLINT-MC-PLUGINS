@@ -18,6 +18,10 @@ nether_portals = true
 make_other_side = true
 # Mobs, players and all else that is no block can be seen on the other side too.
 mobs = true
+# To try out: no shadows of your own world on what one sees of the Nether and the End, for Bedrock players with Vibrant
+# Visuals. A dark shell around the picture, where the frame hides it, keeps the sun off. That is more work for their
+# games. `/threshold shade` turns it on and off at once.
+shade = false
 # The widest and highest a doorway can be to be linked, 2 to 21.
 largest = 9
 # Players can link doorways with a Threshold Key. Without this only operators can.
@@ -36,6 +40,7 @@ pub struct Config {
     pub nether_portals: bool,
     pub make_other_side: bool,
     pub mobs: bool,
+    pub shade: bool,
     pub largest: i32,
     pub players_link: bool,
     pub nether_loading_screen: bool,
@@ -43,7 +48,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { depth: 64, range: 28.0, nether_portals: true, make_other_side: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
+        Config { depth: 64, range: 28.0, nether_portals: true, make_other_side: true, mobs: true, shade: false, largest: 9, players_link: true, nether_loading_screen: false }
     }
 }
 
