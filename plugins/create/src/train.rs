@@ -716,9 +716,182 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
     true
 }
 
-/// Puts every train down (when the plugin stops).
-pub fn land_all(c: &mut Create) {
-    land_where(c, &|_| true);
+/// What the rows of trains begin with (rides.rs).
+pub const ROW: &str = "train\n";
+/// Between a schedule's stops, and a carriage's numbers.
+const SEP: char = '\u{1f}';
+
+/// What to save of a train.
+pub fn row(t: &Train, now: u64) -> String {
+    let some = |v: Option<f64>| v.map(|v| v.to_string()).unwrap_or_default();
+    let flags = [&DERAILED, &DOORS_OPEN].map(|f| f.with(|f| f.borrow().contains(&t.id)) as u8);
+    let horn = HORNS.with(|h| h.borrow().get(&t.id).map(|n| n.to_string())).unwrap_or_default();
+    let mut out = format!("{ROW}uuids {}\nat {} {} {} {} {}\n", t.uuids.join(" "), t.dim, t.a, t.yaw0, t.heading, some(t.b));
+    out += &format!("state {} {} {} {} {} {} {} {horn}\n", t.stop, t.wait, t.until.saturating_sub(now).div_ceil(20) * 20, t.fuel, t.backward as u8, flags[0], flags[1]);
+    for car in &t.cars {
+        out += &format!("car {} {} {} {}\n", car.da, car.yaw0, car.heading, some(car.db));
+    }
+    out += &format!("track {}\n", t.pts.iter().map(|p| format!("{},{},{}", p.x, p.y, p.z)).collect::<Vec<_>>().join(" "));
+    if !t.schedule.is_empty() {
+        out += &format!("schedule {}\n", t.schedule.join(&SEP.to_string()).replace('\n', " "));
+    }
+    out
+}
+
+/// The uuids of a saved train's structures.
+pub fn uuids_of(data: &str) -> Vec<String> {
+    let line = data.strip_prefix(ROW).and_then(|d| d.lines().next()).and_then(|l| l.strip_prefix("uuids "));
+    line.map(|l| l.split(' ').map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// A saved train, and whether it crashed, its doors are open, and its whistle's size.
+fn read(data: &str) -> Option<(Train, bool, bool, Option<u8>)> {
+    let mut t = Train {
+        id: 0, dim: 0, pts: Vec::new(), a: 0.0, b: None, yaw0: 0.0, speed: 0.0, driver: None, schedule: Vec::new(), stop: 0, wait: 5, until: 0,
+        heading: 0.0, pick: 0, held: None, cars: Vec::new(), fuel: 0, uuids: uuids_of(data), backward: false,
+    };
+    let (mut derailed, mut doors, mut horn) = (false, false, None);
+    for line in data.strip_prefix(ROW)?.lines() {
+        let (what, rest) = line.split_once(' ')?;
+        let w: Vec<&str> = rest.split(' ').collect();
+        let n = |i: usize| w.get(i)?.parse::<f64>().ok();
+        match what {
+            "at" => (t.dim, t.a, t.yaw0, t.heading, t.b) = (n(0)? as u8, n(1)?, n(2)?, n(3)?, n(4)),
+            "state" => {
+                (t.stop, t.wait, t.until, t.fuel, t.backward) = (n(0)? as usize, n(1)? as u32, n(2)? as u64, n(3)? as u32, n(4)? != 0.0);
+                (derailed, doors, horn) = (n(5)? != 0.0, n(6)? != 0.0, n(7).map(|v| v as u8));
+            }
+            "car" => t.cars.push(Car { id: 0, da: n(0)?, yaw0: n(1)?, heading: n(2)?, db: n(3) }),
+            "track" => {
+                for p in &w {
+                    let v: Vec<i32> = p.split(',').filter_map(|v| v.parse().ok()).collect();
+                    let [x, y, z] = v[..] else { return None };
+                    t.pts.push(Pos::new(x, y, z));
+                }
+            }
+            "schedule" => t.schedule = rest.split(SEP).map(str::to_string).collect(),
+            _ => {}
+        }
+    }
+    (t.pts.len() >= 2 && t.uuids.len() == t.cars.len() + 1).then_some((t, derailed, doors, horn))
+}
+
+/// After a restart: a train goes on with its schedule from where it is. False as long as not all
+/// its carriages are here.
+pub fn resume(c: &mut Create, w: &mut crate::rides::Waiting, here: &HashMap<String, i32>) -> bool {
+    /// How long a train waits for a carriage with players about, in looks.
+    const ALONE: u32 = 100;
+    let Some((mut t, derailed, doors, horn)) = read(&w.data) else { return true };
+    let Some(id) = here.get(&t.uuids[0]).copied() else {
+        // (Carriages whose first one is gone for good are put down, and not left in the air.)
+        let rest: Vec<i32> = t.uuids.iter().filter_map(|u| here.get(u).copied()).collect();
+        w.alone += rest.first().and_then(|r| server::get_structure(*r)).is_some_and(|s| world::in_play(&s.at)) as u32;
+        if w.alone > ALONE {
+            for r in rest {
+                contraption::put_down_near(c, r);
+            }
+        }
+        return w.alone > ALONE;
+    };
+    let Some(lead) = server::get_structure(id) else { return false };
+    if t.uuids.iter().any(|u| !here.contains_key(u)) {
+        w.alone += world::in_play(&lead.at) as u32;
+        if w.alone <= ALONE {
+            return false;
+        }
+        // A carriage that doesn't come any more is left out.
+        let there: Vec<bool> = t.uuids.iter().map(|u| here.contains_key(u)).collect();
+        let (mut i, mut j) = (0, 0);
+        t.cars.retain(|_| {
+            i += 1;
+            there[i]
+        });
+        t.uuids.retain(|_| {
+            j += 1;
+            there[j - 1]
+        });
+    }
+    for (car, u) in t.cars.iter_mut().zip(&t.uuids[1..]) {
+        car.id = here[u];
+    }
+    t.id = id;
+    t.until += c.tick;
+    if !on_track(&mut t, &lead.at, lead.turn) {
+        flint_plugin::warn!("A train at {:.0} {:.0} {:.0} has lost its track and is put down.", lead.at.x, lead.at.y, lead.at.z);
+        for id in t.cars.iter().map(|c| c.id).chain([id]) {
+            contraption::put_down_near(c, id);
+        }
+        return true;
+    }
+    for id in t.cars.iter().map(|c| c.id).chain([id]) {
+        contraption::wake(id);
+    }
+    for car in &t.cars {
+        c.train_cars.insert(car.id, id);
+    }
+    if derailed {
+        DERAILED.with(|d| d.borrow_mut().insert(id));
+    }
+    if doors {
+        DOORS_OPEN.with(|d| d.borrow_mut().insert(id));
+    }
+    if let Some(size) = horn {
+        HORNS.with(|h| h.borrow_mut().insert(id, size));
+    }
+    c.trains.insert(id, t);
+    true
+}
+
+/// Finds where on its track a train stands that has just come back. After a crash the world is older
+/// than what was saved of the train, and the train somewhere else on the line.
+fn on_track(t: &mut Train, lead: &Location, lead_turn: Turn) -> bool {
+    let off = |at: Vec3| (at.x - lead.x).abs() + (at.y - lead.y).abs() + (at.z - lead.z).abs();
+    let heading = t.heading;
+    if off(t.pose().0) < 0.5 {
+        return true;
+    }
+    let turned = 2.0 * lead_turn.y.atan2(lead_turn.w).to_degrees();
+    let heads = t.yaw0 + turned;
+    let (x, y, z) = (lead.x.floor() as i32, lead.y.floor() as i32 - 1, lead.z.floor() as i32);
+    let under = (-1..=1).flat_map(|dy| (-1..=1).flat_map(move |dx| (-1..=1).map(move |dz| (dx, dy, dz))));
+    let mut pieces: Vec<Pos> = under.map(|(dx, dy, dz)| Pos::new(x + dx, y + dy, z + dz)).filter(|p| track_at(t.dim, *p).is_some()).collect();
+    pieces.sort_by_key(|p| (p.x - x).abs() + (p.y - y).abs() + (p.z - z).abs());
+    for p in pieces {
+        let line = station_line(t.dim, p);
+        if line.len() < 2 {
+            continue;
+        }
+        for back in [false, true] {
+            let mut new = t.clone();
+            new.pts = line.clone();
+            if back {
+                new.pts.reverse();
+            }
+            new.heading = heads;
+            let Some(i) = new.pts.iter().position(|q| *q == p) else { continue };
+            let best = (-75..=75).map(|n| i as f64 + f64::from(n) / 50.0).filter(|s| *s >= 0.0 && *s <= (line.len() - 1) as f64).min_by(|a, b| {
+                let d = |s: f64| {
+                    let (x, y, z) = new.point(s);
+                    off(Vec3::new(x, y + 1.0, z))
+                };
+                d(*a).total_cmp(&d(*b))
+            });
+            let Some(a) = best else { continue };
+            new.b = t.b.map(|b| b - t.a + a);
+            new.a = a;
+            let (at, turn) = new.pose();
+            if off(at) < 1.0 && wrap(turn - turned).abs() < 60.0 && new.lo() >= 0.0 && new.hi() <= (line.len() - 1) as f64 {
+                for car in new.cars.iter_mut() {
+                    car.heading = unwrap_near(heads, car.heading);
+                }
+                *t = new;
+                return true;
+            }
+        }
+    }
+    // (Not far from where it was noted, it goes there.)
+    t.heading = heading;
+    off(t.pose().0) < 16.0
 }
 
 /// Puts down the trains whose first carriage is in some place.
@@ -1763,6 +1936,18 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_are_read_as_they_are_written() {
+        let pts = (0..9).map(|i| Pos::new(i, 64, -3)).collect();
+        let car = Car { id: 0, da: -4.0, db: None, yaw0: 90.0, heading: 91.5 };
+        let t = Train { id: 0, dim: 2, pts, a: 5.25, b: Some(3.25), yaw0: 90.0, speed: 0.0, driver: None, schedule: vec!["A 5".into(), "B [redstone]".into()], stop: 3, wait: 7, until: 140, heading: 88.0, pick: 0, held: None, cars: vec![car], fuel: 9, uuids: vec!["a".into(), "b".into()], backward: true };
+        let text = row(&t, 100);
+        let (back, derailed, doors, horn) = read(&text).unwrap();
+        assert_eq!((back.until, back.b, back.schedule.len(), derailed, doors, horn), (40, Some(3.25), 2, false, false, None));
+        assert_eq!(row(&back, 0), text);
+        assert_eq!(uuids_of(&text), ["a", "b"]);
+    }
 
     #[test]
     fn fuel_raises_top_speed() {

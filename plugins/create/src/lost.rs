@@ -62,6 +62,7 @@ pub fn tick(c: &mut Create) {
         .chain(c.elevator_orphans.iter().map(|o| &o.1))
         .filter(|u| !u.is_empty())
         .cloned()
+        .chain(crate::rides::awaited(c))
         .collect();
     let now = c.tick;
     c.strays.retain(|id, _| all.contains(id));

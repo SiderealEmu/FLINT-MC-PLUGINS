@@ -19,6 +19,8 @@ use flint_plugin::warn;
 /// For so long (in ticks) a row stays after its structure was put down. The world is saved
 /// more often than that.
 const KEPT: u64 = 18_000;
+/// The world is saved at least this often, in ticks.
+const SAVED: u64 = 7_000;
 /// So many of its blocks tell whether a structure's blocks stand where they were picked up.
 const TELLING: usize = 8;
 /// The row that says that the server stopped as it should.
@@ -46,6 +48,8 @@ pub struct Landed {
     /// The glue and the chassis that came of it in the world.
     pub glue: Vec<Glue>,
     pub chassis: Vec<Key>,
+    /// Where Create's own blocks came to stand.
+    pub laid: Vec<(Key, String)>,
 }
 
 fn add(a: Pos, b: Pos) -> Pos {
@@ -80,6 +84,7 @@ fn encode(c: &Carried, landed: Option<&Landed>) -> String {
         out.push(format!("landed {}", l.when));
         out.extend(l.glue.iter().map(|g| format!("put {} {} {}", g.dim, at(&g.min), at(&g.max))));
         out.extend(l.chassis.iter().map(|k| format!("set {} {}", k.0, at(&k.1))));
+        out.extend(l.laid.iter().map(|(k, id)| format!("laid {} {} {id}", k.0, at(&k.1))));
     }
     out.join("\n")
 }
@@ -90,7 +95,7 @@ fn decode(uuid: &str, text: &str) -> (Carried, Option<Landed>) {
     for line in text.lines() {
         let Some((what, rest)) = line.split_once(' ') else { continue };
         if what == "landed" {
-            landed = Some(Landed { uuid: uuid.to_string(), was: Carried::default(), when: rest.parse().unwrap_or(0), glue: Vec::new(), chassis: Vec::new() });
+            landed = Some(Landed { uuid: uuid.to_string(), was: Carried::default(), when: rest.parse().unwrap_or(0), glue: Vec::new(), chassis: Vec::new(), laid: Vec::new() });
             continue;
         }
         let words: Vec<&str> = rest.split(' ').collect();
@@ -103,6 +108,7 @@ fn decode(uuid: &str, text: &str) -> (Carried, Option<Landed>) {
             ("glue", &[x, y, z, a, b, d]) => c.glue.push((Pos::new(x, y, z), Pos::new(a, b, d))),
             ("put", &[dim, x, y, z, a, b, d]) => landed.iter_mut().for_each(|l| l.glue.push(Glue { dim: dim as u8, min: Pos::new(x, y, z), max: Pos::new(a, b, d) })),
             ("set", &[dim, x, y, z]) => landed.iter_mut().for_each(|l| l.chassis.push((dim as u8, Pos::new(x, y, z)))),
+            ("laid", &[dim, x, y, z]) => landed.iter_mut().for_each(|l| l.laid.push(((dim as u8, Pos::new(x, y, z)), words.get(4).unwrap_or(&"").to_string()))),
             _ => {}
         }
     }
@@ -119,6 +125,7 @@ fn write(uuid: &str, text: String) {
 }
 
 fn delete(uuid: &str) {
+    contraption::forget_cargo(uuid);
     let _ = db::execute("DELETE FROM carried WHERE uuid = ?", &[uuid.into()]);
 }
 
@@ -144,7 +151,11 @@ pub fn load(c: &mut Create) -> Result<(), String> {
         // The world is as it was left.
         std::mem::take(&mut c.landed).iter().for_each(|l| delete(&l.uuid));
     } else {
-        c.unsure = c.carried.values().chain(c.landed.iter().map(|l| &l.was)).filter(|w| w.home.is_some() && !w.telling.is_empty()).cloned().collect();
+        // (The newest first: what a machine held comes back from the first one that fits.)
+        c.landed.sort_by_key(|l| std::cmp::Reverse(l.when));
+        let all = c.carried.iter().map(|(u, w)| (u, w)).chain(c.landed.iter().map(|l| (&l.uuid, &l.was)));
+        c.unsure = all.filter(|(_, w)| w.home.is_some() && !w.telling.is_empty()).map(|(u, w)| (u.clone(), w.clone())).collect();
+        c.ghosts = c.landed.iter().map(|l| l.laid.clone()).filter(|l| !l.is_empty()).collect();
     }
     Ok(())
 }
@@ -182,13 +193,14 @@ pub fn of(c: &mut Create, uuid: &str) -> Carried {
 }
 
 /// A structure has been put down, and that came of what it carried.
-pub fn landed(c: &mut Create, uuid: &str, glue: Vec<Glue>, chassis: Vec<Key>) {
+pub fn landed(c: &mut Create, uuid: &str, glue: Vec<Glue>, chassis: Vec<Key>, laid: Vec<(Key, String)>) {
     let Some(was) = c.carried.remove(uuid).filter(|w| !w.is_empty()) else { return };
-    // (One that goes to and fro all day leaves one row for each end.)
-    let same = |l: &Landed| l.was == was;
+    // (One that goes to and fro all day leaves one row for each end, and those since the world was last saved.)
+    let now = server::game_time();
+    let same = |l: &Landed| l.was == was && now.abs_diff(l.when) > SAVED;
     c.landed.iter().filter(|l| same(l)).for_each(|l| delete(&l.uuid));
     c.landed.retain(|l| !same(l));
-    let l = Landed { uuid: uuid.to_string(), was, when: server::game_time(), glue, chassis };
+    let l = Landed { uuid: uuid.to_string(), was, when: now, glue, chassis, laid };
     write(uuid, encode(&l.was, Some(&l)));
     c.landed.push(l);
 }
@@ -203,11 +215,16 @@ pub fn forget(c: &mut Create, uuid: &str) {
 /// A structure goes on as another one, in another dimension.
 pub fn rename(c: &mut Create, old: &str, new: &str) {
     if let Some(mut was) = c.carried.remove(old) {
+        if !was.is_empty() {
+            // (After a crash it may be back under its old name.)
+            let l = Landed { uuid: old.to_string(), was: was.clone(), when: server::game_time(), glue: Vec::new(), chassis: Vec::new(), laid: Vec::new() };
+            write(old, encode(&l.was, Some(&l)));
+            c.landed.push(l);
+        }
         was.home = None;
         was.telling.clear();
         was.own.clear();
         lifted(c, new.to_string(), was);
-        delete(old);
     }
 }
 
@@ -225,25 +242,34 @@ pub fn tick(c: &mut Create) {
         old.iter().for_each(|l| delete(&l.uuid));
         c.landed = young;
     }
-    if c.unsure.is_empty() {
-        return;
+    for laid in std::mem::take(&mut c.ghosts) {
+        if !laid.iter().all(|(k, _)| world::loaded(k)) {
+            c.ghosts.push(laid);
+            continue;
+        }
+        let ghosts: Vec<(Key, String)> = laid.into_iter().filter(|(k, id)| world::id(&contraption::block(k.0, k.1)) != id && known(c, k)).collect();
+        contraption::forget_ghosts(c, &ghosts);
     }
-    for w in std::mem::take(&mut c.unsure) {
+    for (uuid, w) in std::mem::take(&mut c.unsure) {
         let Some((dim, home)) = w.home else { continue };
         if !w.telling.iter().all(|(p, _)| world::loaded(&(dim, add(home, *p)))) {
-            c.unsure.push(w);
+            c.unsure.push((uuid, w));
             continue;
         }
         if !w.telling.iter().all(|(p, id)| world::id(&contraption::block(dim, add(home, *p))) == id) {
             continue;
         }
         // Its machines stand there again too, and were forgotten when they were picked up.
+        let fresh: std::collections::HashSet<Pos> = w.own.iter().map(|o| o.0).filter(|p| !known(c, &(dim, add(home, *p)))).collect();
         for (p, id) in &w.own {
             let k = (dim, add(home, *p));
             let s = contraption::block(dim, k.1);
-            if world::id(&s) == id && !known(c, &k) {
+            if world::id(&s) == id && fresh.contains(p) {
                 c.changed(crate::state::block_pos(&k), "minecraft:air", &s);
             }
+        }
+        if !fresh.is_empty() {
+            contraption::unpack(c, &uuid, dim, &|r| add(home, r), &|r| fresh.contains(&r));
         }
         for (a, b) in &w.glue {
             contraption::add_glue(c, dim, add(home, *a), add(home, *b));
@@ -266,7 +292,7 @@ mod tests {
         assert!(was.telling.len() <= TELLING && was.telling[0] == (p(0, 0, 0), "minecraft:oak_log".into()));
         assert_eq!(was.own, [(p(0, 7, 0), "create:mechanical_drill".to_string())]);
         assert_eq!(decode("a", &encode(&was, None)), (was.clone(), None));
-        let l = Landed { uuid: "a".into(), was: was.clone(), when: 77, glue: vec![Glue { dim: 1, min: p(6, 0, 9), max: p(8, 7, 9) }], chassis: vec![(1, p(2, 2, 2))] };
+        let l = Landed { uuid: "a".into(), was: was.clone(), when: 77, glue: vec![Glue { dim: 1, min: p(6, 0, 9), max: p(8, 7, 9) }], chassis: vec![(1, p(2, 2, 2))], laid: vec![((1, p(7, 4, 9)), "create:mechanical_drill".into())] };
         assert_eq!(decode("a", &encode(&was, Some(&l))), (was, Some(l)));
     }
 }

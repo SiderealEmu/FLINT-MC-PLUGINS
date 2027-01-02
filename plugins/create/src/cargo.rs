@@ -1,13 +1,11 @@
 //! Item vaults riding a moving structure (`Contraption.storage`, `MountedStorageManager`):
 //! a vault lifted with its blocks keeps its items while it travels, storage interfaces and
 //! schedules' cargo conditions reach them there, and it has them again where it is put down.
-//! Kept by structure (its entity's uuid) and by the vault's place in it, and saved in the
-//! plugin's storage so a restart keeps them.
+//! Kept by structure (its entity's uuid) and by the vault's place in it, and saved
+//! (kept.rs) so a restart keeps them.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-
-use flint_plugin::storage;
 
 use crate::kinetics::Pos;
 use crate::state::Stack;
@@ -23,18 +21,18 @@ fn key(uuid: &str) -> String {
 
 fn save(uuid: &str, list: &[(Pos, Vault)]) {
     if list.is_empty() {
-        storage::delete(&key(uuid));
+        crate::kept::delete(&key(uuid));
         return;
     }
     let text: Vec<String> = list.iter().map(|(p, v)| format!("{},{},{}#{}", p.x, p.y, p.z, vault::encode(v))).collect();
-    let _ = storage::set(&key(uuid), text.join("\n"));
+    crate::kept::set(&key(uuid), text.join("\n"));
 }
 
 fn with<R>(uuid: &str, f: impl FnOnce(&mut Vec<(Pos, Vault)>) -> R) -> R {
     MOVING.with(|m| {
         let mut m = m.borrow_mut();
         let list = m.entry(uuid.to_string()).or_insert_with(|| {
-            storage::get(&key(uuid))
+            crate::kept::get(&key(uuid))
                 .unwrap_or_default()
                 .lines()
                 .filter_map(|l| {
@@ -57,12 +55,20 @@ pub fn stash(uuid: &str, r: Pos, v: Vault) {
     });
 }
 
-/// The vaults a structure carried, as it is put down.
+/// The vaults a structure carried, as it is put down. (The saved copy stays until `forget`: after a crash the
+/// structure may be on its way again.)
 pub fn take_all(uuid: &str) -> Vec<(Pos, Vault)> {
     let out = with(uuid, std::mem::take);
-    storage::delete(&key(uuid));
     MOVING.with(|m| m.borrow_mut().remove(uuid));
     out
+}
+
+/// The saved copies of what a structure carried go.
+pub fn forget(uuid: &str) {
+    crate::kept::delete(&key(uuid));
+    crate::kept::delete(&tank_key(uuid));
+    MOVING.with(|m| m.borrow_mut().remove(uuid));
+    TANKS.with(|m| m.borrow_mut().remove(uuid));
 }
 
 pub fn has(uuid: &str) -> bool {
@@ -122,14 +128,14 @@ fn tank_key(uuid: &str) -> String {
 
 fn save_tanks(uuid: &str, list: &[(Pos, u32, Option<crate::fluids::Amount>)]) {
     if list.is_empty() {
-        storage::delete(&tank_key(uuid));
+        crate::kept::delete(&tank_key(uuid));
         return;
     }
     let text: Vec<String> = list
         .iter()
         .map(|(p, cap, f)| format!("{},{},{},{cap},{}", p.x, p.y, p.z, f.as_ref().map(|(f, n)| format!("{f}*{n}")).unwrap_or_default()))
         .collect();
-    let _ = storage::set(&tank_key(uuid), text.join("\n"));
+    crate::kept::set(&tank_key(uuid), text.join("\n"));
 }
 
 type TankList = Vec<(Pos, u32, Option<crate::fluids::Amount>)>;
@@ -138,7 +144,7 @@ fn with_tanks<R>(uuid: &str, f: impl FnOnce(&mut TankList) -> R) -> R {
     TANKS.with(|m| {
         let mut m = m.borrow_mut();
         let list = m.entry(uuid.to_string()).or_insert_with(|| {
-            storage::get(&tank_key(uuid))
+            crate::kept::get(&tank_key(uuid))
                 .unwrap_or_default()
                 .lines()
                 .filter_map(|l| {
@@ -166,7 +172,6 @@ pub fn stash_tank(uuid: &str, r: Pos, capacity: u32, fluid: Option<crate::fluids
 
 pub fn take_tanks(uuid: &str) -> TankList {
     let out = with_tanks(uuid, std::mem::take);
-    storage::delete(&tank_key(uuid));
     TANKS.with(|m| m.borrow_mut().remove(uuid));
     out
 }

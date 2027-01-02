@@ -35,6 +35,8 @@ pub struct Assembler {
 #[derive(Clone, Debug)]
 pub struct Mount {
     pub id: i32,
+    /// The structure's uuid, which lasts.
+    pub name: String,
     pub mode: u8,
     /// How high the structure's middle is above the cart.
     pub rise: f64,
@@ -172,7 +174,7 @@ fn assemble(c: &mut Create, k: Key, cart: &Entity, rail: &str) -> Result<(), Str
         }
         None => (heading, (0.0, 0.0), None),
     };
-    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading, partner, off, uuid: cart.uuid.clone(), last: cart.location, gone: 0 });
+    c.mounts.insert(cart.id, Mount { id, name: contraption::uuid(id), mode, rise: mid.y - cart.location.y, heading, start: heading, partner, off, uuid: cart.uuid.clone(), last: cart.location, gone: 0 });
     if let Some(p) = partner {
         crate::coupling::carrying(cart.id, p);
     }
@@ -192,9 +194,84 @@ fn disassemble(c: &mut Create, k: Key, cart: i32) -> bool {
     true
 }
 
-/// Puts down every structure riding a cart where it is (when the plugin stops).
-pub fn land_all(c: &mut Create) {
-    land_where(c, &|_| true);
+/// What the rows of loaded carts begin with (rides.rs).
+const ROW: &str = "cart ";
+
+pub fn row(m: &Mount) -> String {
+    format!("{ROW}{} {} {} {} {} {} {} {}", m.uuid, m.mode, m.rise, m.heading, m.start, m.partner.is_some() as u8, m.off.0, m.off.1)
+}
+
+/// Whether this is the row of this cart's load.
+pub fn is_row_of(data: &str, cart: &str) -> bool {
+    data.strip_prefix(ROW).is_some_and(|d| d.split(' ').next() == Some(cart))
+}
+
+fn read(data: &str) -> Option<Mount> {
+    let w: Vec<&str> = data.strip_prefix(ROW)?.split(' ').collect();
+    let n = |i: usize| w.get(i)?.parse::<f64>().ok();
+    let last = Location { x: 0.0, y: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0, dimension: Dimension::Overworld };
+    Some(Mount {
+        id: 0,
+        name: String::new(),
+        mode: n(1)? as u8,
+        rise: n(2)?,
+        heading: n(3)?,
+        start: n(4)?,
+        partner: (n(5)? != 0.0).then_some(i32::MIN),
+        off: (n(6)?, n(7)?),
+        uuid: w[0].to_string(),
+        last,
+        gone: 0,
+    })
+}
+
+/// After a restart: a load rides on with its cart. False as long as they are not both here.
+pub fn resume(c: &mut Create, w: &mut crate::rides::Waiting, here: &std::collections::HashMap<String, i32>) -> bool {
+    /// How long a load waits for its cart with players about, in looks.
+    const ALONE: u32 = 40;
+    let Some(mut m) = read(&w.data) else { return true };
+    let Some(id) = here.get(&w.name).copied() else { return false };
+    let Some(st) = server::get_structure(id) else { return false };
+    (m.id, m.name, m.last) = (id, w.name.clone(), st.at);
+    // (It may be older than its row: its turn tells how it stands.)
+    let turned = 2.0 * st.turn.y.atan2(st.turn.w).to_degrees();
+    m.heading = follow_exact(m.heading, m.start + turned);
+    // Two coupled carts have it between them.
+    let reach = if m.partner.is_some() { 34.0 } else { 6.0 };
+    match server::entities_near(st.at, reach).into_iter().find(|e| e.uuid == m.uuid) {
+        Some(cart) => {
+            m.last = cart.location;
+            contraption::wake(id);
+            c.mounts.insert(cart.id, m);
+            true
+        }
+        None => {
+            w.alone += world::in_play(&st.at) as u32;
+            if w.alone > ALONE {
+                put_down(c, &m);
+            }
+            w.alone > ALONE
+        }
+    }
+}
+
+/// Carts that a storage interface holds go on as they were going once the server is back.
+pub fn let_go() {
+    HELD.with(|h| {
+        for (cart, was) in h.borrow_mut().drain() {
+            server::set_velocity(cart, was);
+        }
+    });
+}
+
+/// Puts a load down square, on the nearest block.
+fn put_down(c: &mut Create, m: &Mount) -> bool {
+    if let Some(st) = server::get_structure(m.id) {
+        let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
+        let at = st.at;
+        let _ = server::move_structure(m.id, Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5), Turn::about(up(), quarter), 0);
+    }
+    contraption::land(c, m.id)
 }
 
 /// Puts down what rides a cart in some place, where it is.
@@ -202,12 +279,7 @@ pub fn land_where(c: &mut Create, there: &dyn Fn(&Location) -> bool) {
     let here: Vec<i32> = c.mounts.iter().filter(|(_, m)| there(&m.last)).map(|(cart, _)| *cart).collect();
     for cart in here {
         let Some(m) = c.mounts.remove(&cart) else { continue };
-        if let Some(st) = server::get_structure(m.id) {
-            let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
-            let at = st.at;
-            let _ = server::move_structure(m.id, Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5), Turn::about(up(), quarter), 0);
-        }
-        contraption::land(c, m.id);
+        put_down(c, &m);
     }
 }
 
@@ -254,7 +326,7 @@ thread_local! {
 }
 
 pub fn tick(c: &mut Create) {
-    crate::coupling::tick();
+    crate::coupling::tick(c.tick);
     // Assemblers meet carts.
     let keys: Vec<Key> = c.assemblers.keys().copied().collect();
     for k in keys {
@@ -268,6 +340,9 @@ pub fn tick(c: &mut Create) {
         }
         let mid = state::block_pos(&(k.0, rail_at)).center();
         let Some(cart) = server::entities_near(mid, 0.8).into_iter().find(|e| is_cart(&e.kind)) else { continue };
+        if crate::rides::awaits_load(c, &cart.uuid) {
+            continue;
+        }
         let pos = state::block_pos(&k);
         let powered = server::redstone_power(pos) > 0 || world::prop(&rail, "powered") == Some("true");
         let loaded = c.mounts.contains_key(&cart.id);
@@ -325,12 +400,7 @@ pub fn tick(c: &mut Create) {
                 continue;
             }
             // The cart is gone: the structure is put down where it is.
-            if let Some(st) = server::get_structure(m.id) {
-                let at = st.at;
-                let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
-                let _ = server::move_structure(m.id, Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5), Turn::about(up(), quarter), 0);
-            }
-            contraption::land(c, m.id);
+            put_down(c, &m);
             c.mounts.remove(&cart);
             continue;
         };
@@ -341,7 +411,18 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         // Shared with a coupled cart: between the two, turned the way they line up.
-        if let Some(p) = m.partner.and_then(server::get_entity) {
+        let other = m.partner.and_then(server::get_entity).or_else(|| {
+            let back = m.partner.and(crate::coupling::partner(cart)).and_then(server::get_entity)?;
+            if let Some(mm) = c.mounts.get_mut(&cart) {
+                mm.partner = Some(back.id);
+            }
+            Some(back)
+        });
+        if other.is_none() && m.partner.is_some() && crate::coupling::partner(cart).is_some() {
+            // It is away and comes back.
+            continue;
+        }
+        if let Some(p) = other {
             let l = e.location;
             let (dx, dz) = (l.x - p.location.x, l.z - p.location.z);
             let heading = if dx * dx + dz * dz > 1e-4 { follow_exact(m.heading, (-dz).atan2(dx).to_degrees()) } else { m.heading };
@@ -408,6 +489,13 @@ mod tests {
         assert_eq!(action("minecraft:rail[shape=east_west]", false, true), Action::Disassemble);
         assert_eq!(action("minecraft:activator_rail[powered=false,shape=east_west]", false, true), Action::Pass);
         assert_eq!(action("minecraft:detector_rail[powered=false,shape=east_west]", false, false), Action::AssembleAccelerate);
+    }
+
+    #[test]
+    fn rows_are_read_as_they_are_written() {
+        let text = "cart aa-bb 1 0.4375 92.5 90 1 0.5 -0.25";
+        assert_eq!(row(&read(text).unwrap()), text);
+        assert!(is_row_of(text, "aa-bb") && !is_row_of(text, "aa") && read("cart aa 1").is_none());
     }
 
     #[test]
@@ -550,7 +638,7 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
     let heading = rail_heading(&server::get_block(rail));
     let rise = 0.5 - 0.0625;
     let last = state::block_pos(&k).center();
-    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading, partner: None, off: (0.0, 0.0), uuid: contraption::uuid(cart), last, gone: 0 });
+    c.mounts.insert(cart, Mount { id, name: contraption::uuid(id), mode: 0, rise, heading, start: heading, partner: None, off: (0.0, 0.0), uuid: contraption::uuid(cart), last, gone: 0 });
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, ITEM, 1);
     }

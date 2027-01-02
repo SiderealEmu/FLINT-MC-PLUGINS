@@ -16,7 +16,6 @@ use crate::recipes::{self, FanKind};
 use crate::state::{self, Key, State};
 use crate::{blocks, world};
 use flint_plugin::prelude::*;
-use flint_plugin::{storage, warn};
 
 pub const CONNECTOR: &str = "create:belt_connector";
 /// `maxBeltLength`.
@@ -469,25 +468,26 @@ pub fn stash(c: &mut Create, dim: u8, blocks: &std::collections::HashSet<Pos>, m
         kept.push(encode(&b));
     }
     if !kept.is_empty() {
-        if let Err(e) = storage::set(&riding_key(uuid), kept.join("\n")) {
-            warn!("the belts of a structure cannot be saved: {e}");
-        }
+        crate::kept::set(&riding_key(uuid), kept.join("\n"));
     }
 }
 
 /// The structure has another entity now.
 pub fn moved(old: &str, new: &str) {
-    if let Some(v) = storage::get(&riding_key(old)) {
-        storage::delete(&riding_key(old));
-        let _ = storage::set(&riding_key(new), v);
+    if let Some(v) = crate::kept::get(&riding_key(old)) {
+        crate::kept::set(&riding_key(new), v);
     }
+}
+
+/// The saved copy of the belts a structure carried goes.
+pub fn forget_riding(uuid: &str) {
+    crate::kept::delete(&riding_key(uuid));
 }
 
 /// The belts a structure carried run again where it was put down; `place` tells where one
 /// of its blocks landed.
 pub fn land(c: &mut Create, dim: u8, uuid: &str, place: &dyn Fn(Pos) -> Pos) {
-    let Some(kept) = storage::get(&riding_key(uuid)) else { return };
-    storage::delete(&riding_key(uuid));
+    let Some(kept) = crate::kept::get(&riding_key(uuid)) else { return };
     let zero = place(Pos::new(0, 0, 0));
     for mut b in kept.lines().filter_map(load_belt) {
         let turned = |d: Dir| {
@@ -502,6 +502,9 @@ pub fn land(c: &mut Create, dim: u8, uuid: &str, place: &dyn Fn(Pos) -> Pos) {
         let (Some(facing), Some(Dir::Up), true) = (turned(b.facing), turned(Dir::Up), whole) else { continue };
         b.facing = facing;
         let ck = (dim, b.segs[0]);
+        if b.segs.iter().any(|s| c.belt_of.contains_key(&(dim, *s))) {
+            continue;
+        }
         for s in &b.segs {
             c.dirty.insert((dim, *s));
         }

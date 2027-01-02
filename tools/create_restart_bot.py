@@ -5,7 +5,8 @@ and whether the clock towers of Landmarks mend that an older Create left standin
     python3 tools/create_restart_bot.py <flint binary> <flint tools folder> <folder with create.wasm and landmarks.wasm> [old=<folder with the two before 0.1.26>] [part ...]
 
 Parts: clean, piston, crash, mended, wheels, others; and for pistons, pulleys, elevators and gantries on their way:
-stopped, killed, rest, putdown, again, ridden. mended, wheels and others need the old files. About a minute each;
+stopped, killed, rest, putdown, again, ridden; for loaded carts, trains, couplings and what they hold: rolled,
+rollkilled, rollrest, rolldown, shared. mended, wheels and others need the old files. About a minute each;
 each has a server of its own.
 """
 
@@ -616,9 +617,276 @@ def ridden():
     return s
 
 
+class Rollers:
+    """A cart with a load that runs to and fro between two stones, a train of two carriages that goes round two
+    stations, and two coupled carts. The cart carries a vault, a chest and a deployer, the train a vault and a chest."""
+    FAR = 40  # the length of the cart's rails
+    DOWN = 20  # where its load is taken down
+    TRACK = 70
+
+    def __init__(self, s):
+        self.s = s
+        s.run("gamemode creative")
+        s.run(f"tp CreateOp 14 {G + 8} 6", 2)
+        full = '{Items:[{Slot:0b,id:"minecraft:%s",count:%d}]}'
+        g, t = G, self.TRACK
+        for line in (
+            f"fill 0 {g - 1} 0 {self.FAR} {g - 1} 0 redstone_block", f"setblock 3 {g - 1} 0 create:cart_assembler", f"fill 0 {g} 0 {self.FAR} {g} 0 powered_rail[powered=true,shape=east_west]",
+            f"setblock -1 {g} 0 stone", f"setblock {self.FAR + 1} {g} 0 stone",
+            f"setblock 3 {g + 1} 0 create:item_vault[facing=east]", f"setblock 3 {g + 2} 0 hopper[facing=down]" + full % ("iron_ingot", 5),
+            f"fill 0 {g} 6 40 {g} 6 rail[shape=east_west]", f"setblock -1 {g} 6 stone", f"setblock 41 {g} 6 stone",
+            f"fill 0 {g} 12 {t} {g} 12 create:track[facing=east]", f"setblock 4 {g} 13 create:track_station", f"setblock {t - 6} {g} 13 create:track_station",
+            f"setblock 5 {g + 1} 12 create:small_bogey[facing=east]", f"setblock 6 {g + 1} 12 create:railway_casing", f"setblock 7 {g + 1} 12 create:controls[facing=east]", f"setblock 8 {g + 1} 12 create:small_bogey[facing=east]",
+            f"setblock 10 {g + 1} 12 create:small_bogey[facing=east]", f"setblock 11 {g + 1} 12 create:railway_casing",
+            f"setblock 11 {g + 2} 12 create:item_vault[facing=east]", f"setblock 11 {g + 3} 12 hopper[facing=down]" + full % ("gold_ingot", 9), f"setblock 6 {g + 2} 12 chest" + full % ("emerald", 11),
+            f"create station 4 {g} 13 name Alpha", f"create station {t - 6} {g} 13 name Beta",
+        ):
+            s.run(line)
+        s.op.pump(5)
+        for line in (f"setblock 3 {g + 2} 0 chest" + full % ("diamond", 7), f"setblock 3 {g + 3} 0 gold_block", f"setblock 3 {g + 4} 0 create:deployer[facing=up]", f"create glue 3 {g + 1} 0 3 {g + 4} 0",
+                     f"setblock 11 {g + 3} 12 air", f"create glue 5 {g + 1} 12 8 {g + 2} 12", f"create glue 10 {g + 1} 12 11 {g + 2} 12"):
+            s.run(line)
+        # The deployer gets a stick, the pair of carts its coupling.
+        self.hold("stick")
+        s.run(f"tp CreateOp 3.5 {g + 3} 3.5 180 0", 0.6)
+        s.op.use_on(3, g + 4, 0, 3)
+        s.op.pump(0.6)
+        self.stick = "stick" in self.info(3, g + 4, 0)
+        self.at_rest()
+
+    def at_rest(self):
+        self.s.run("clear CreateOp")
+        self.s.run("gamemode spectator")
+        self.s.run(f"tp CreateOp 30 {G + 12} 6", 0.5)
+
+    def hold(self, item):
+        self.s.run("clear CreateOp")
+        self.s.run(f"give CreateOp {item}", 0.5)
+
+    def info(self, x, y, z):
+        return re.sub("\u00a7.", "", self.s.run(f"create info {x} {y} {z}", 0.4))
+
+    def go(self, pair=True):
+        s, g = self.s, G
+        if pair:
+            s.run("gamemode creative")
+            ids = []
+            for x, tag in ((10, "front"), (7, "back")):
+                n = len(s.op.events)
+                s.run(f'summon minecart {x}.5 {g} 6.5 {{Tags:["{tag}"]}}', 0.6)
+                ids += [e[1] for e in s.op.events[n:] if e[0] == "add_entity"][:1]
+            self.hold("create:minecart_coupling")
+            s.run(f"tp CreateOp 9 {g} 8 180 30", 0.5)
+            for e in ids:
+                s.op.send(26, javabot.vi(e) + javabot.vi(0) + b"\0\0")
+                s.op.pump(0.4)
+            self.at_rest()
+        s.run(f"create station 4 {g} 13 assemble", 0.6)
+        s.run(f"create station 4 {g} 13 schedule 6 Beta, Alpha", 0.3)
+        s.run(f'summon minecart 1.5 {g} 0.5 {{Motion:[0.4d,0d,0d],Tags:["cart"]}}')
+        s.op.pump(2)
+
+    def where(self, what):
+        m = re.search(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", self.s.run(f"execute as @e[{what},limit=1] run data get entity @s Pos", 0.3))
+        return float(m.group(1)) if m else None
+
+    def loads(self, z):
+        """How many blocks each structure on a line has."""
+        said = self.s.op.run(f"execute as @e[type=block_display,x=-10,dx=100,y={G - 3},dy=20,z={z - 2},dz=4] run data get entity @s flint:structure", 0.5)
+        return sorted(len(re.findall(r"\bat: ?\[", v)) for v in said if "turn" in v)
+
+    def rolling(self, what):
+        """Whether all is on its way: whole, the load on its cart, the train going."""
+        cart, train = self.loads(0), self.loads(12)
+        near = self.s.run("execute as @e[tag=cart] at @s if entity @e[type=block_display,distance=..2] run say HERE", 0.5)
+        seen = {round(self.where(f"type=block_display,x=-10,dx=100,y={G - 3},dy=20,z=10,dz=4") or 0, 1)}
+        for _ in range(12):
+            self.s.op.pump(1)
+            seen.add(round(self.where(f"type=block_display,x=-10,dx=100,y={G - 3},dy=20,z=10,dz=4") or 0, 1))
+            if len(seen) > 2:
+                break
+        expect(cart == [4] and "HERE" in near and train == [3, 5] and len(seen) > 2, f"{what}: the load rides its cart and the train goes on (cart {cart} {'HERE' in near}, train {train}, {sorted(seen)})")
+
+    def pair(self, what):
+        s = self.s
+        a, b = self.where("tag=front"), self.where("tag=back")
+        s.run("execute as @e[tag=front] run data merge entity @s {Motion:[%sd,0d,0d]}" % (0.8 if (a or 0) < 20 else -0.8), 2.5)
+        a2, b2 = self.where("tag=front"), self.where("tag=back")
+        ok = None not in (a, b, a2, b2) and abs(b2 - b) > 0.5 and abs(a2 - b2) < 5
+        loose = "HERE" in s.run('execute as @e[type=item] run say HERE', 0.4)
+        expect(ok and not loose, f"{what}: the two carts are still coupled ({a}, {b} -> {a2}, {b2}, something lies about: {loose})")
+
+    def down(self):
+        """Takes the load down and the train apart."""
+        s, g, d = self.s, G, self.DOWN
+        s.run(f"setblock {d} {g - 1} 0 create:cart_assembler")
+        s.run(f"setblock {d} {g} 0 activator_rail[powered=true,shape=east_west]")
+        for _ in range(20):
+            s.op.pump(1)
+            if s.block(d, g + 3, 0, "gold_block"):
+                break
+        for _ in range(60):
+            if "a train is here" in self.info(self.TRACK - 6, g, 13):
+                break
+            s.op.pump(0.5)
+        s.op.pump(1)
+        s.run(f"create station {self.TRACK - 6} {g} 13 apart", 1)
+
+    def count(self, what):
+        s, g, d = self.s, G, self.DOWN
+        found = {}
+        for z, kinds in ((0, {"gold_block": 1, "create:item_vault": 1, "chest": 1, "create:deployer": 1}), (12, {"create:small_bogey": 3, "create:railway_casing": 2, "create:controls": 1, "create:item_vault": 1, "chest": 1})):
+            for kind, n in kinds.items():
+                m = re.search(r"cloned (\d+)", s.run(f"clone -5 {g} {z} 75 {g + 6} {z} -5 {g + 60} {z} filtered {kind}", 0.3))
+                if (int(m.group(1)) if m else 0) != n:
+                    found[(z, kind)] = m and m.group(1)
+        at = next((x for x in range(0, self.TRACK + 1) if s.block(x, g + 2, 12, "create:item_vault")), None)
+        box = next((x for x in range(0, self.TRACK + 1) if s.block(x, g + 2, 12, "chest")), None)
+        held = {"iron": "iron_ingot x5" in self.info(d, g + 1, 0), "diamonds": "count: 7" in s.run(f"data get block {d} {g + 2} 0 Items", 0.4), "stick": not self.stick or "stick" in self.info(d, g + 4, 0),
+                "gold": at is not None and "gold_ingot x9" in self.info(at, g + 2, 12), "emeralds": box is not None and "count: 11" in s.run(f"data get block {box} {g + 2} 12 Items", 0.4)}
+        left = self.loads(0) + self.loads(12)
+        loose = s.run("execute as @e[type=item] run data get entity @s Item", 0.5)
+        loose = re.findall(r'id: "([^"]*)"', loose)
+        expect(not found and all(held.values()) and not left and not loose, f"{what}: every block and every item is there once (wrong: {found}, held: {held}, structures: {left}, items: {loose})")
+
+
+def rollers(save=False):
+    s = Server(new)
+    level(s)
+    r = Rollers(s)
+    expect(r.stick, "the deployer holds its stick")
+    if save:
+        s.save()
+    r.go()
+    r.rolling("at first")
+    r.pair("at first")
+    return s, r
+
+
+def rolled():
+    s, r = rollers()
+    for what in ("after a restart", "after a second one"):
+        s.again(secs=3)
+        r.rolling(what)
+        r.pair(what)
+    r.down()
+    r.count("after two restarts")
+    return s
+
+
+def rollkilled():
+    s, r = rollers()
+    s.save()
+    s.op.pump(5)
+    s.again(kill=True, secs=3)
+    r.rolling("killed on their way")
+    r.pair("killed on their way")
+    r.down()
+    r.count("killed on their way")
+    return s
+
+
+def rollrest():
+    """The world is from before they set out."""
+    s, r = rollers(save=True)
+    s.again(kill=True, secs=5)
+    left = r.loads(0) + r.loads(12)
+    expect(not left and s.block(3, G + 3, 0, "gold_block"), f"killed after they set out: all stands where it was {left}")
+    r.go(pair=False)
+    r.rolling("killed after they set out")
+    r.down()
+    r.count("killed after they set out")
+    return s
+
+
+def rolldown():
+    """The world has them on their way, and since then they were taken down."""
+    s, r = rollers()
+    s.save()
+    r.down()
+    r.count("taken down")
+    s.again(kill=True, secs=4)
+    r.rolling("killed after they were taken down")
+    r.pair("killed after they were taken down")
+    r.down()
+    r.count("killed after they were taken down")
+    return s
+
+
+def shared():
+    """Two coupled carts with one load between them, and a train on a bend."""
+    s = Server(new)
+    level(s)
+    r = Rollers.__new__(Rollers)
+    r.s = s
+    g = G
+    s.run("gamemode creative")
+    s.run(f"tp CreateOp 18 {g + 6} 16", 2)
+    for line in (
+        f"fill 0 {g} 0 40 {g} 0 rail[shape=east_west]", f"setblock -1 {g} 0 stone", f"setblock 41 {g} 0 stone", f"setblock 20 {g - 1} 0 create:cart_assembler",
+        f"fill 0 {g} 12 30 {g} 12 create:track[facing=east]", f"fill 30 {g} 13 30 {g} 50 create:track[facing=south]",
+        f"setblock 4 {g} 11 create:track_station", f"setblock 31 {g} 14 create:track_station", f"setblock 31 {g} 44 create:track_station",
+        f"setblock 5 {g + 1} 12 create:small_bogey[facing=east]", f"setblock 6 {g + 1} 12 create:railway_casing", f"setblock 7 {g + 1} 12 create:controls[facing=east]", f"setblock 8 {g + 1} 12 create:small_bogey[facing=east]",
+        f"create glue 5 {g + 1} 12 8 {g + 1} 12", f"create station 4 {g} 11 name Alpha", f"create station 31 {g} 14 name Bend", f"create station 31 {g} 44 name Beta",
+    ):
+        s.run(line)
+    ids = []
+    for x, tag in ((20, "front"), (17, "back")):
+        n = len(s.op.events)
+        s.run(f'summon minecart {x}.5 {g} 0.5 {{Tags:["{tag}"]}}', 0.6)
+        ids += [e[1] for e in s.op.events[n:] if e[0] == "add_entity"][:1]
+    r.hold("create:minecart_coupling")
+    s.run(f"tp CreateOp 19 {g} 2 180 30", 0.5)
+    for e in ids:
+        s.op.send(26, javabot.vi(e) + javabot.vi(0) + b"\0\0")
+        s.op.pump(0.4)
+    s.run("gamemode spectator")
+    s.run(f"tp CreateOp 20 {g + 12} 20", 0.5)
+    for line in (f"setblock 20 {g + 1} 0 gold_block", f"setblock 20 {g + 2} 0 diamond_block", f"create glue 20 {g + 1} 0 20 {g + 2} 0"):
+        s.run(line)
+    s.run(f"setblock 20 {g - 1} 1 redstone_block", 1)
+    s.run(f"setblock 20 {g - 1} 0 dirt")
+    s.run(f"setblock 20 {g - 1} 1 air")
+    s.run(f"create station 4 {g} 11 assemble", 0.6)
+    s.run(f"create station 4 {g} 11 schedule 8 Bend, Beta", 0.3)
+
+    def both(what):
+        for push in (0.6, -0.6):
+            s.run("execute as @e[tag=front] run data merge entity @s {Motion:[%sd,0d,0d]}" % push, 2)
+            a, b = r.where("tag=front"), r.where("tag=back")
+            m = r.where(f"type=block_display,x=-10,dx=100,y={g - 3},dy=20,z=-2,dz=4")
+            expect(None not in (a, b, m) and r.loads(0) == [2] and 2 < abs(a - b) < 4 and abs(m - (a + b) / 2) < 2, f"{what}: two carts carry one load ({a}, {b}, {m}, {r.loads(0)})")
+    both("at first")
+    for _ in range(30):
+        if "a train is here" in r.info(31, g, 14):
+            break
+        s.op.pump(0.5)
+    s.save()
+    for _ in range(40):
+        if "a train is here" in r.info(31, g, 44):
+            break
+        s.op.pump(0.5)
+    expect("a train is here" in r.info(31, g, 44), "the train gets round the bend")
+    s.again(kill=True, secs=1)
+    z = re.search(r"([-\d.]+)d\]", s.run(f"execute as @e[type=block_display,x=20,dx=20,y={g - 3},dy=20,z=10,dz=40,limit=1] run data get entity @s Pos", 0.3))
+    expect(z and 11 < float(z.group(1)) < 30, f"killed: it is back where the world has it {z and z.group(1)}")
+    both("killed on their way")
+    for _ in range(40):
+        if "a train is here" in r.info(31, g, 44):
+            break
+        s.op.pump(0.5)
+    s.run(f"create station 31 {g} 44 apart", 1)
+    n = [k for z in range(36, 51) for k in ("create:small_bogey", "create:railway_casing", "create:controls") if s.block(30, g + 1, z, k)]
+    expect(sorted(n) == ["create:controls", "create:railway_casing", "create:small_bogey", "create:small_bogey"], f"it goes on to its station and comes down whole {n}")
+    s.again(secs=3)
+    both("after a restart")
+    return s
+
+
 if __name__ == "__main__":
     PARTS = {"clean": clean, "piston": piston, "crash": crash, "mended": mended, "wheels": wheels, "others": others,
-             "stopped": stopped, "killed": killed, "rest": rest, "putdown": putdown, "again": again, "ridden": ridden}
+             "stopped": stopped, "killed": killed, "rest": rest, "putdown": putdown, "again": again, "ridden": ridden,
+             "rolled": rolled, "rollkilled": rollkilled, "rollrest": rollrest, "rolldown": rolldown, "shared": shared}
     for name in [a for a in sys.argv[4:] if not a.startswith("old=")] or [p for p in PARTS if old or p not in ("mended", "wheels", "others")]:
         s = PARTS[name]()
         log = open(f"{s.dir}/log").read()
