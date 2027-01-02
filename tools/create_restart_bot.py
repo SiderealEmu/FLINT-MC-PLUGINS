@@ -237,9 +237,13 @@ def tower(s):
     x, y, z = T
     s.run(f"tp CreateOp {x + 20} {y + 42} {z}", 3)
     s.run(f"place structure landmarks:clock_tower {x} {y} {z}", 6)
-    r = s.run("execute as @e[type=block_display,distance=..60] run data get entity @s Pos", 1.5)
-    at = [tuple(int(float(v) // 1) for v in m) for m in re.findall(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", r)]
-    return sorted(set(at))
+    at = set()
+    for _ in range(10):  # (Landmarks looks for its markers only every second, and once the land is there.)
+        r = s.run("execute as @e[type=block_display,distance=..60] run data get entity @s Pos", 1.5)
+        at = {tuple(int(float(v) // 1) for v in m) for m in re.findall(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", r)}
+        if len(at) == 8:
+            break
+    return sorted(at)
 
 
 def dials(s, hours):
