@@ -108,6 +108,11 @@ pub fn biome(id: &'static str, like: &'static str, temperature: f32, downfall: f
 const DRY_SOIL: [&str; 12] =
     ["sand", "red_sand", "coarse_dirt", "gravel", "grass_block", "dirt", "podzol", "terracotta", "sandstone", "red_sandstone", "mud", "moss_block"];
 
+/// Plants that are whole blocks: no rule of the game keeps them on the ground.
+pub const FRUIT: [&str; 2] = ["pumpkin", "melon"];
+
+const FRUIT_SOIL: [&str; 6] = ["grass_block", "dirt", "coarse_dirt", "podzol", "mud", "moss_block"];
+
 impl Biome {
     /// Grass and leaves in this colour.
     pub fn green(mut self, grass: &'static str, foliage: &'static str) -> Self {
@@ -212,6 +217,10 @@ impl Biome {
         let mut p = vec![rate(per_chunk), square(), heightmap("MOTION_BLOCKING"), here()];
         p.extend(scatter(tries, spread, 3));
         p.push(only(air()));
+        // The game lets these stand on anything, and on nothing.
+        if plants.iter().any(|(plant, _)| FRUIT.contains(plant)) {
+            p.push(on(&FRUIT_SOIL));
+        }
         self.place(step::PLANTS, "plants", json!({"type": "minecraft:simple_block", "to_place": pick(plants)}), p)
     }
 

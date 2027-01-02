@@ -186,6 +186,23 @@ mod tests {
         println!("{} files, {} bytes", files.len(), files.iter().map(|f| f.contents.len()).sum::<usize>());
     }
 
+    /// Pumpkins and melons stay where they are put, in the air too: the file has to ask for ground.
+    #[test]
+    fn no_fruit_floats() {
+        let mut seen = 0;
+        for f in build(&crate::list::all()).iter().filter(|f| f.path.contains("placed_feature") && f.path.ends_with("_plants.json")) {
+            let v: Value = serde_json::from_slice(&f.contents).unwrap();
+            let feature = v["feature"].to_string();
+            if crate::biome::FRUIT.iter().any(|b| feature.contains(&format!("\"minecraft:{b}\""))) {
+                seen += 1;
+                let last = v["placement"].as_array().unwrap().last().unwrap();
+                assert_eq!(last["predicate"]["offset"], json!([0, -1, 0]), "{}", f.path);
+                assert!(last["predicate"]["blocks"].as_array().unwrap().contains(&json!("minecraft:grass_block")), "{}", f.path);
+            }
+        }
+        assert_eq!(seen, 2);
+    }
+
     /// A server that finds a larger offset in a file does not start.
     #[test]
     fn no_offset_is_too_large() {

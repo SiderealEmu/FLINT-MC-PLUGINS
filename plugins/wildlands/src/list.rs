@@ -174,7 +174,7 @@ fn temperate() -> Vec<Biome> {
             .trees(6.5, &[("red_maple", 5), ("orange_maple", 5), ("yellow_maple", 3), ("small_red_maple", 2), ("fallen_oak", 1)])
             .plants(8.0, 48, 7, &[("leaf_litter", 1)])
             .plants(3.0, 28, 7, &[("short_grass", 3), ("red_shrub", 1), ("bush", 1)])
-            .plants(0.2, 10, 5, &[("pumpkin", 1)]),
+            .plants(0.2, 40, 5, &[("pumpkin", 1)]),
         biome("gloomwood", "dark_forest", 0.65, 0.9, Swamp)
             .green("#4f6b3c", "#47602f")
             .water("#3c5a55")
@@ -258,7 +258,7 @@ fn warm() -> Vec<Biome> {
             .plants(12.0, 32, 7, &[("fern", 3), ("large_fern", 2), ("short_grass", 3), ("bush", 1)])
             .game(step::PLANTS, 3.0, "vines")
             .shape(0.1, "pond", Shape::Pond(5), LAKE)
-            .plants(0.1, 10, 5, &[("melon", 1)]),
+            .plants(0.1, 40, 5, &[("melon", 1)]),
         biome("azalea_thicket", "sparse_jungle", 0.9, 0.8, Jungle)
             .green("#74b84f", "#66ad45")
             .ground(&["moss_block:-0.2..0.4", "rooted_dirt:0.6..0.8", "grass_block"], "dirt")
