@@ -8,6 +8,7 @@
 
 use crate::contraption;
 use crate::kinetics::{Dir, Kind, Orient, Pos};
+use crate::lost::Stray;
 use crate::plugin::Create;
 use crate::state::{self, Key};
 use crate::world;
@@ -25,7 +26,6 @@ pub struct Run {
     pub v: f32,
     pub moved: f32,
     pub limit: f32,
-    pub moving: Vec<Pos>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -97,14 +97,16 @@ fn assemble(c: &mut Create, k: Key, shaft: Key, line: Dir, v: f32) -> Result<Run
     }
     let id = contraption::lift(c, k.0, &blocks, k.1)?;
     contraption::drive(id, d, v.abs() as f64);
-    Ok(Run { id, at: state::block_pos(&k).center(), shaft, d, v, moved: 0.0, limit: free as f32, moving: blocks })
+    Ok(Run { id, at: state::block_pos(&k).center(), shaft, d, v, moved: 0.0, limit: free as f32 })
 }
 
-fn finish(c: &mut Create, i: usize, n: i32) -> bool {
+/// Puts a carriage down `n` blocks from where it started; `gently`: not before who stands on it
+/// has come to rest.
+fn finish(c: &mut Create, i: usize, n: i32, gently: bool) -> bool {
     let r = c.gantry_runs[i].clone();
     let (x, y, z) = r.d.normal();
     let to = Vec3::new(r.at.x + x as f64 * n as f64, r.at.y + y as f64 * n as f64, r.at.z + z as f64 * n as f64);
-    if contraption::settles(r.id, to) {
+    if gently && contraption::settles(r.id, to) {
         c.gantry_runs[i].v = 0.0;
         c.gantry_runs[i].limit = n as f32;
         return false;
@@ -163,7 +165,7 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         if r.v == 0.0 {
-            if !finish(c, i, r.limit as i32) {
+            if !finish(c, i, r.limit as i32, true) {
                 i += 1;
             }
             continue;
@@ -173,7 +175,7 @@ pub fn tick(c: &mut Create) {
         let v = if powered { 0.0 } else { (-c.speed_at(&r.shaft) / 512.0).clamp(-0.49, 0.49) };
         if v == 0.0 || v.signum() != r.v.signum() {
             let n = (moved.round() as i32).min(r.limit as i32);
-            if !finish(c, i, n) {
+            if !finish(c, i, n, true) {
                 i += 1;
             }
             continue;
@@ -190,7 +192,7 @@ pub fn tick(c: &mut Create) {
             contraption::act(r.id);
         }
         if next >= r.limit {
-            if !finish(c, i, r.limit as i32) {
+            if !finish(c, i, r.limit as i32, true) {
                 i += 1;
             }
             continue;
@@ -201,15 +203,36 @@ pub fn tick(c: &mut Create) {
     }
 }
 
-/// Moving carriages are put down at once when the plugin stops (they are not saved).
-pub fn land_all(c: &mut Create) {
+/// Moving carriages are put down at once when the plugin stops (they are not saved). False if
+/// one could not be.
+pub fn land_all(c: &mut Create) -> bool {
+    let mut all = true;
     while !c.gantry_runs.is_empty() {
         let r = c.gantry_runs[0].clone();
         let n = r.moved.round() as i32;
-        if !finish(c, 0, n.min(r.limit as i32)) {
+        if !finish(c, 0, n.min(r.limit as i32), false) {
             c.gantry_runs.remove(0);
+            all = false;
         }
     }
+    all
+}
+
+/// A carriage nobody knows of is put down on its line of shafts, on the nearest block that has
+/// room for it (lost.rs).
+pub fn take_back(c: &mut Create, s: &Stray) -> bool {
+    /// How far it may have run on by itself.
+    const FAR: i32 = 64;
+    let Some(f) = world::prop(&s.middle, "facing").and_then(Dir::from_name) else { return false };
+    let (dim, here) = crate::lost::block_of(&s.at);
+    let cells: Vec<Pos> = server::structure_blocks(s.id).iter().map(|b| Pos::new(b.x, b.y, b.z)).collect();
+    let ways: Vec<Dir> = Dir::ALL.into_iter().filter(|d| d.axis() != f.axis()).collect();
+    let room = |c: &Create, p: Pos, d: Dir| is_shaft(c, &(dim, p.offset(f.opposite())), d) && cells.iter().all(|q| !contraption::needs_moving(&contraption::block(dim, p.add(q.x, q.y, q.z))));
+    let Some(to) = (0..=FAR).find_map(|n| ways.iter().find(|d| room(c, here.offset_by(**d, n), **d)).map(|d| here.offset_by(*d, n))) else { return false };
+    let _ = server::drive_structure(s.id, StructureMotion::STILL);
+    let at = state::block_pos(&(dim, to)).center();
+    let _ = server::move_structure(s.id, Vec3::new(at.x, at.y, at.z), Turn::NONE, 0);
+    contraption::land(c, s.id)
 }
 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {

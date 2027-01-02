@@ -4,8 +4,9 @@ and whether the clock towers of Landmarks mend that an older Create left standin
 
     python3 tools/create_restart_bot.py <flint binary> <flint tools folder> <folder with create.wasm and landmarks.wasm> [old=<folder with the two before 0.1.26>] [part ...]
 
-Parts: clean, piston, crash, mended, wheels, others. The last three need the old files. About a minute each; each
-has a server of its own.
+Parts: clean, piston, crash, mended, wheels, others; and for pistons, pulleys, elevators and gantries on their way:
+stopped, killed, rest, putdown, again, ridden. mended, wheels and others need the old files. About a minute each;
+each has a server of its own.
 """
 
 import glob
@@ -189,6 +190,8 @@ def piston():
             break
     expect(s.block(1, G + 3, 20, "air"), "the piston takes its load along")
     s.again()
+    for z in (19, 21):  # (It has gone on.)
+        s.run(f"setblock 0 {G + 1} {z} air", 0.5)
     at = [x for x in range(1, 27) if s.block(x, G + 3, 20, "gold_block") and s.block(x, G + 2, 20, "gold_block")]
     s.stop()
     db = sqlite3.connect(glob.glob(f"{s.dir}/plugins/sqlite.databases/**/create*", recursive=True)[0])
@@ -352,9 +355,271 @@ def others():
     return s
 
 
+class Movers:
+    """A sticky piston, a pulley, an elevator and a gantry, each with blocks of its own on it, and all of them
+    with a long way to go."""
+    PISTON, PULLEY, LIFT, LINE = (0, G + 1, 0), (10, G + 30, 12), (20, G + 36, 12), (30, G, 30)
+    POLES = 24
+
+    def __init__(self, s):
+        self.s = s
+        (x, y, z), (px, py, pz), (ex, ey, ez), (gx, gy, gz) = self.PISTON, self.PULLEY, self.LIFT, self.LINE
+        s.run(f"tp CreateOp 17 {G + 34} 14", 2)
+        for line in (
+            f"fill {x - self.POLES} {y} {z} {x - 1} {y} {z} create:piston_extension_pole[facing=east]", f"setblock {x} {y} {z} create:sticky_mechanical_piston[facing=east]",
+            f"setblock {x + 1} {y} {z} gold_block", f"setblock {x + 1} {y + 1} {z} diamond_block", f"setblock {x + 1} {y + 2} {z} emerald_block", f"create glue {x + 1} {y} {z} {x + 1} {y + 2} {z}",
+            f"setblock {px} {py} {pz} create:rope_pulley[facing=east]",
+            f"setblock {px} {py - 1} {pz} lapis_block", f"setblock {px} {py - 2} {pz} iron_block", f"setblock {px} {py - 3} {pz} coal_block", f"create glue {px} {py - 3} {pz} {px} {py - 1} {pz}",
+            f"setblock {ex} {ey} {ez} create:elevator_pulley[facing=east]", f"setblock {ex - 1} {ey} {ez} create:creative_motor[facing=east]",
+            f"setblock {ex} {G + 1} {ez} slime_block", f"setblock {ex} {G + 2} {ez} copper_block", f"setblock {ex + 1} {G + 1} {ez} create:redstone_contact[facing=east]",
+            f"setblock {ex + 2} {G + 1} {ez} create:elevator_contact[facing=west]", f"setblock {ex + 2} {G + 31} {ez} create:elevator_contact[facing=west]",
+            f"fill {gx} {gy} {gz} {gx + 25} {gy} {gz} create:gantry_shaft[facing=east]", f"setblock {gx + 2} {gy + 1} {gz} create:gantry_carriage[facing=up]", f"setblock {gx + 2} {gy + 2} {gz} bookshelf",
+        ):
+            s.run(line)
+        s.op.pump(1)
+        # Which side a motor belongs on so that they go out.
+        self.side = {"piston": 0, "pulley": 0, "gantry": 1}
+
+    def motor(self, what, out):
+        """A motor that moves one of them out (True) or back (False), or none (None)."""
+        (x, y, z), (px, py, pz), (gx, gy, gz) = self.PISTON, self.PULLEY, self.LINE
+        ends = {"piston": ((x, y, z - 1, "south"), (x, y, z + 1, "north")), "pulley": ((px - 1, py, pz, "east"), (px + 1, py, pz, "west")),
+                "gantry": ((gx - 1, gy, gz, "east"), (gx + 26, gy, gz, "west"))}[what]
+        for a, b, c, _ in ends:
+            self.s.run(f"setblock {a} {b} {c} air")
+        if out is not None:
+            a, b, c, f = ends[self.side[what] ^ (not out)]
+            self.s.run(f"setblock {a} {b} {c} create:creative_motor[facing={f}]")
+
+    def info(self, at):
+        return re.sub("\u00a7.", "", self.s.run("create info {} {} {}".format(*at), 0.4))
+
+    def out(self):
+        """How far out the piston, the rope, the cabin and the gantry are."""
+        def number(what, at):
+            m = re.search(what, self.info(at))
+            return int(m.group(1)) if m else None
+        gx, gy, gz = self.LINE
+        g = None
+        for said in self.s.op.run(f"execute positioned {gx + 13} {gy + 1} {gz} as @e[type=block_display,distance=..16] run data get entity @s Pos", 0.4):
+            m = re.search(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", said)
+            if m and abs(float(m.group(3)) - gz - 0.5) < 0.1 and abs(float(m.group(2)) - gy - 1.5) < 0.1:
+                g = int(float(m.group(1)) // 1) - gx
+        if g is None:
+            g = next((i for i in range(26) if self.s.block(gx + i, gy + 2, gz, "bookshelf")), None)
+        return [number(r"out (\d+)", self.PISTON), number(r"rope (\d+)", self.PULLEY), self.cabin(), g]
+
+    def cabin(self):
+        ex, ey, ez = self.LIFT
+        for said in self.s.op.run(f"execute as @e[type=block_display,x={ex},dx=0,y={G},dy=40,z={ez},dz=0] run data get entity @s Pos", 0.4):
+            m = re.search(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", said)
+            if m:
+                return int(float(m.group(2)) // 1) - G - 1
+        return None
+
+    def click(self):
+        ex, ey, ez = self.LIFT
+        s = self.s
+        s.run("gamemode creative")
+        s.run(f"tp CreateOp {ex - 1}.5 {ey - 1} {ez + 2}.5 180 0", 0.6)
+        s.op.use_on(ex, ey, ez, 3)
+        s.op.pump(0.8)
+        s.run("gamemode spectator")
+        s.run(f"tp CreateOp 17 {G + 34} 14", 0.3)
+
+    def call(self, up):
+        ex, _, ez = self.LIFT
+        for y in (1, 31):
+            s = self.s
+            s.run(f"setblock {ex + 3} {G + y} {ez} air")
+        self.s.run(f"setblock {ex + 3} {G + (31 if up else 1)} {ez} redstone_block")
+
+    def go(self, secs):
+        """Sets them all going, out."""
+        for what, field in (("piston", 0), ("pulley", 1)):
+            self.motor(what, True)
+            self.s.op.pump(2)
+            if not self.out()[field]:
+                self.side[what] ^= 1
+                self.motor(what, True)
+        self.motor("gantry", True)
+        self.click()
+        self.call(True)
+        self.s.op.pump(secs)
+
+    def there(self, lift=True):
+        """What is not where it belongs once all are out."""
+        (x, y, z), (px, py, pz), (ex, ey, ez), (gx, gy, gz) = self.PISTON, self.PULLEY, self.LIFT, self.LINE
+        n = self.POLES
+        want = {"the piston's head": (x + n, y, z, "create:mechanical_piston_head[facing=east]"), "its last pole": (x + 1, y, z, "create:piston_extension_pole"),
+                "the gold at its head": (x + n + 1, y, z, "gold_block"), "the diamond": (x + n + 1, y + 1, z, "diamond_block"), "the emerald": (x + n + 1, y + 2, z, "emerald_block"),
+                "the rope": (px, py - 1, pz, "create:rope"), "the magnet": (px, G + 3, pz, "create:pulley_magnet"), "the lapis below it": (px, G + 2, pz, "lapis_block"),
+                "the iron": (px, G + 1, pz, "iron_block"), "the coal": (px, G, pz, "coal_block"),
+                "the carriage": (gx + 25, gy + 1, gz, "create:gantry_carriage"), "its books": (gx + 25, gy + 2, gz, "bookshelf")}
+        bad = [k for k, v in want.items() if not self.s.block(*v)]
+        if lift and self.cabin() != 31:
+            bad.append("the cabin")
+        return bad
+
+    def arrive(self, what, lift=True):
+        until = time.time() + 75
+        while (bad := self.there(lift)) and time.time() < until:
+            self.s.op.pump(2)
+        expect(not bad, f"{what}: all go on to their ends, whole (not there: {bad}, {self.out()})")
+
+    def count(self, what):
+        """Counts the blocks: none lost, none twice."""
+        if self.cabin() is not None:
+            self.click()
+        s = self.s
+        left = [v for v in s.op.run("execute as @e[type=block_display,distance=..120] run data get entity @s flint:structure", 0.8) if "turn" in v]
+        items = s.op.run("execute as @e[type=item,distance=..120] run data get entity @s Item", 0.5)
+        items = [v for v in items if "has the following" in v]
+        found = {}
+        for box, kinds in (((-26, G, -1, 30, G + 4, 1), ("gold_block", "diamond_block", "emerald_block", "create:piston_extension_pole", "create:mechanical_piston_head")),
+                           ((9, G, 11, 11, G + 30, 13), ("lapis_block", "iron_block", "coal_block", "create:pulley_magnet")),
+                           ((19, G, 11, 21, G + 36, 13), ("slime_block", "copper_block", "create:redstone_contact")),
+                           ((28, G, 29, 60, G + 3, 31), ("create:gantry_carriage", "bookshelf"))):
+            for kind in kinds:
+                m = re.search(r"cloned (\d+)", s.run("clone {} {} {} {} {} {} {} {} {} filtered {}".format(*box, box[0], G + 60, box[2], kind), 0.3))
+                found[kind] = int(m.group(1)) if m else 0
+        wrong = {k: n for k, n in found.items() if n != (self.POLES - 1 if k.endswith("extension_pole") else 1)}
+        expect(not wrong and not left and not items, f"{what}: no block lost or there twice, nothing left over (wrong: {wrong}, structures: {len(left)}, items: {items})")
+
+
+def near(was, now, fast=8):
+    """Whether they went on from where they were and not from somewhere else."""
+    return all(a is not None and b is not None and a - 1 <= b <= a + f for a, b, f in zip(was, now, (fast, fast, 2 * fast, fast)))
+
+
+def movers(save=False):
+    s = Server(new)
+    level(s)
+    m = Movers(s)
+    if save:
+        s.save()
+    m.go(3)
+    was = m.out()
+    expect(all(was), f"the piston, the pulley, the elevator and the gantry are on their way {was}")
+    return s, m
+
+
+def stopped():
+    s, m = movers()
+    for what in ("a restart", "a second one"):
+        was = m.out()
+        s.again(secs=4)
+        now = m.out()
+        expect(near(was, now), f"after {what} on their way they go on from where they were {was} {now}")
+    m.arrive("after two restarts")
+    m.count("after two restarts")
+    return s
+
+
+def killed():
+    """The world is from a moment on their way, and Create's own notes are a little newer."""
+    s, m = movers()
+    s.save()
+    was = m.out()
+    s.op.pump(4)
+    s.again(kill=True, secs=4)
+    now = m.out()
+    expect(near(was, now, 12), f"killed on their way they go on from where the world has them {was} {now}")
+    m.arrive("killed on their way")
+    m.count("killed on their way")
+    return s
+
+
+def rest():
+    """The world is from before they set out."""
+    s, m = movers(save=True)
+    s.again(kill=True, secs=12)
+    now = m.out()
+    expect(now[2] is None and s.block(20, G + 1, 12, "slime_block"), f"killed after they set out, the cabin stands where it was {now}")
+    m.motor("gantry", None)
+    for what in ("piston", "pulley", "gantry"):
+        m.motor(what, True)
+    m.click()
+    m.call(True)
+    m.arrive("killed after they set out")
+    m.count("killed after they set out")
+    return s
+
+
+def putdown():
+    """The world has them on their way, Create knows that they were put down."""
+    s, m = movers()
+    s.save()
+    was = m.out()
+    s.op.pump(2)
+    for what in ("piston", "pulley", "gantry"):
+        m.motor(what, None)
+    m.click()
+    s.again(kill=True, secs=8)
+    now = m.out()
+    left = [v for v in s.op.run("execute as @e[type=block_display,distance=..120] run data get entity @s flint:structure", 0.8) if "turn" in v]
+    expect(not left and now[2] is None, f"killed after they were put down: they are put down again ({was}, {now}, {len(left)})")
+    for what in ("piston", "pulley", "gantry"):
+        m.motor(what, True)
+    m.arrive("killed after they were put down", lift=False)
+    m.count("killed after they were put down")
+    return s
+
+
+def again():
+    """The world has them on their way, and since then they were put down and set out anew."""
+    s, m = movers()
+    s.save()
+    for what in ("piston", "pulley", "gantry"):
+        m.motor(what, None)
+    s.op.pump(0.5)
+    for what in ("piston", "pulley", "gantry"):
+        m.motor(what, True)
+    m.click()
+    m.click()
+    m.call(True)
+    s.op.pump(2)
+    s.again(kill=True, secs=8)
+    m.arrive("killed after they were put down and set out again", lift=False)
+    m.count("killed after they were put down and set out again")
+    return s
+
+
+def ridden():
+    """Back in again, and somebody stands on the gantry when the server stops."""
+    s, m = movers()
+    for what in ("piston", "pulley"):
+        m.motor(what, False)
+    s.op.pump(1)
+    s.run("gamemode creative")
+    for _ in range(3):
+        x = m.LINE[0] + (m.out()[3] or 0)
+        s.run(f"tp CreateOp {x + 0.5} {G + 3.05} {m.LINE[2] + 0.5}", 0.2)
+    was = m.out()
+    s.again(secs=6)
+    now = m.out()
+    expect(now[3] is not None and was[3] - 1 <= now[3], f"the gantry somebody stood on goes on {was} {now}")
+    s.run("gamemode spectator")
+    s.run(f"tp CreateOp 17 {G + 34} 14", 1)
+    (x, y, z), (px, py, pz) = m.PISTON, m.PULLEY
+    for _ in range(20):
+        back = [s.block(x + 1, y + i, z, b) for i, b in enumerate(("gold_block", "diamond_block", "emerald_block"))] + [s.block(px, py - 1 - i, pz, b) for i, b in enumerate(("lapis_block", "iron_block", "coal_block"))]
+        if all(back):
+            break
+        s.op.pump(2)
+    poles = sum(s.block(x - i, y, z, "create:piston_extension_pole") for i in range(1, m.POLES + 1))
+    expect(all(back) and poles == m.POLES, f"the piston and the pulley bring their loads home over the restart ({back}, {poles} poles)")
+    for what in ("piston", "pulley"):
+        m.motor(what, True)
+    m.arrive("out once more")
+    m.count("out once more")
+    return s
+
+
 if __name__ == "__main__":
-    PARTS = {"clean": clean, "piston": piston, "crash": crash, "mended": mended, "wheels": wheels, "others": others}
-    for name in [a for a in sys.argv[4:] if not a.startswith("old=")] or [p for p in PARTS if old or p in ("clean", "piston", "crash")]:
+    PARTS = {"clean": clean, "piston": piston, "crash": crash, "mended": mended, "wheels": wheels, "others": others,
+             "stopped": stopped, "killed": killed, "rest": rest, "putdown": putdown, "again": again, "ridden": ridden}
+    for name in [a for a in sys.argv[4:] if not a.startswith("old=")] or [p for p in PARTS if old or p not in ("mended", "wheels", "others")]:
         s = PARTS[name]()
         log = open(f"{s.dir}/log").read()
         bad = [line for line in log.splitlines() if re.search(r"WARN|ERROR|panicked", line) and "LAN games" not in line]

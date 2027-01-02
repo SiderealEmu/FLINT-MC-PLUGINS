@@ -48,6 +48,11 @@ impl Pos {
         let (dx, dy, dz) = d.normal();
         Pos::new(self.x + dx, self.y + dy, self.z + dz)
     }
+    /// The place `n` blocks on that way.
+    pub fn offset_by(self, d: Dir, n: i32) -> Pos {
+        let (x, y, z) = d.normal();
+        self.add(x * n, y * n, z * n)
+    }
     pub fn add(self, dx: i32, dy: i32, dz: i32) -> Pos {
         Pos::new(self.x + dx, self.y + dy, self.z + dz)
     }

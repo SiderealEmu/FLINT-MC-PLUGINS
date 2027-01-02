@@ -7,7 +7,8 @@
 //! a block in the way or when the shaft stops, and puts everything down there.
 
 use crate::contraption;
-use crate::kinetics::{Dir, Kind, Pos};
+use crate::kinetics::{Axis, Dir, Kind, Pos};
+use crate::lost::Stray;
 use crate::plugin::Create;
 use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
@@ -34,8 +35,6 @@ pub struct Run {
     /// Blocks a tick (out when positive), and the extension it stops at.
     pub v: f32,
     pub limit: f32,
-    /// The blocks that move, where they started.
-    pub moving: Vec<Pos>,
     /// How many poles it has.
     pub poles: i32,
 }
@@ -60,16 +59,27 @@ pub fn is_piston(id: &str) -> bool {
 
 fn save(c: &Create, k: &Key) {
     if let Some(p) = c.pistons.get(k) {
-        // A move under way is saved as where it will stop: after a restart the blocks are
-        // put down there.
+        // (Of a move under way: where it will stop.)
         let offset = p.run.as_ref().map(|r| r.limit).unwrap_or(p.offset);
-        let run = p.run.as_ref().map(|r| format!("{}|{}|{}", r.poles, contraption::uuid(r.arm), r.load.map(contraption::uuid).unwrap_or_default())).unwrap_or_default();
+        let run = p.run.as_ref().map(|r| format!("{}|{}|{}|{}", r.poles, contraption::uuid(r.arm), r.load.map(contraption::uuid).unwrap_or_default(), r.from)).unwrap_or_default();
         save_thing(k, "piston", format!("{}|{}|{}|{}", p.facing.name(), p.sticky as u8, offset, run));
     }
 }
 
-/// Saved pistons; one that was moving when the server stopped is put down where it was
-/// going (`land` is told by `on_structure_arrive`... or here, when it was driven).
+/// A move that was under way when the server stopped.
+#[derive(Clone, Debug)]
+pub struct Orphan {
+    pub k: Key,
+    pub poles: i32,
+    /// The uuids of its structures (the second one empty if it pushed nothing).
+    pub arm: String,
+    pub load: String,
+    /// The extension it started from and the one it was going to.
+    pub from: f32,
+    pub limit: f32,
+}
+
+/// Saved pistons; one that was moving when the server stopped goes on from where it was.
 pub fn load(c: &mut Create, k: Key, data: &str) {
     let p: Vec<&str> = data.split('|').collect();
     let Some(facing) = p.first().and_then(|s| Dir::from_name(s)) else { return };
@@ -78,32 +88,101 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
     let poles: i32 = p.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
     let (arm, load) = (p.get(4).copied().unwrap_or(""), p.get(5).copied().unwrap_or(""));
     if poles > 0 {
-        c.piston_orphans.push((k, poles, arm.to_string(), load.to_string()));
+        // (Until 0.1.26 it was not saved where it came from.)
+        let from = p.get(6).and_then(|s| s.parse().ok()).unwrap_or(if offset > 0.0 { 0.0 } else { poles as f32 });
+        c.piston_orphans.push(Orphan { k, poles, arm: arm.to_string(), load: load.to_string(), from, limit: offset });
     }
 }
 
-/// After a restart, structures left moving are put down at the place their piston was
-/// going to.
+/// After a restart: what was moving is put down on the nearest block, and goes on from there
+/// with its shaft.
 pub fn restore(c: &mut Create) {
-    for (k, poles, arm, load) in std::mem::take(&mut c.piston_orphans) {
-        let Some(p) = c.pistons.get(&k).cloned() else { continue };
-        if contraption::find(&arm).is_none() && crate::away::wait_for(&k, &arm) {
-            c.piston_orphans.push((k, poles, arm, load));
+    for o in std::mem::take(&mut c.piston_orphans) {
+        let Some(p) = c.pistons.get(&o.k).cloned() else { continue };
+        let (arm, load) = (contraption::find(&o.arm), contraption::find(&o.load));
+        // (One wait for both: two would take turns for ever.)
+        let missing = if arm.is_none() { Some(&o.arm) } else { Some(&o.load).filter(|u| load.is_none() && !u.is_empty()) };
+        if missing.is_some_and(|u| crate::away::wait_for(&o.k, u)) {
+            for id in arm.into_iter().chain(load) {
+                let _ = server::drive_structure(id, StructureMotion::STILL);
+            }
+            c.piston_orphans.push(o);
             continue;
         }
-        if let Some(id) = contraption::find(&load) {
-            let _ = server::drive_structure(id, StructureMotion::STILL);
-            if let Some(st) = server::get_structure(id) {
-                let at = st.at;
-                let snapped = Vec3::new(at.x.floor() + 0.5, at.y.floor() + 0.5, at.z.floor() + 0.5);
-                let _ = server::move_structure(id, snapped, Turn::NONE, 0);
+        if let Some(arm) = arm {
+            resume(c, o.k, arm, load, o.poles, (o.from.min(o.limit), o.from.max(o.limit)));
+            continue;
+        }
+        // The world is from before a crash: the arm stands in it, or has gone with its land.
+        if let Some(id) = load {
+            contraption::put_down_near(c, id);
+        }
+        let (front, back) = standing(c, &o.k, &p);
+        if front + back == 0 {
+            for q in (1..=o.poles).map(|i| state::block_pos(&(o.k.0, at(&o.k, p.facing, -i)))) {
+                if contraption::needs_moving(&server::get_block(q)) {
+                    let _ = server::drop_item(&ItemStack::new(POLE, 1), q.center());
+                } else {
+                    let _ = server::set_block(q, &format!("{POLE}[facing={}]", p.facing.name()));
+                }
             }
-            contraption::land(c, id);
         }
-        if let Some(id) = contraption::find(&arm) {
-            server::remove_entity(id);
+        if let Some(p) = c.pistons.get_mut(&o.k) {
+            p.offset = front as f32;
         }
-        place_arm(&k, p.facing, p.offset as i32, poles);
+        save(c, &o.k);
+    }
+}
+
+/// How many poles stand in front (with the head) and behind.
+fn standing(c: &Create, k: &Key, p: &Piston) -> (i32, i32) {
+    extensions(c, k, &Piston { offset: 1.0, ..p.clone() }).unwrap_or((0, 0))
+}
+
+/// Takes an arm and its load that are somewhere on their way: both are put down on the nearest
+/// block between `least` and `most` (`tick` does that, as often as it takes).
+fn resume(c: &mut Create, k: Key, arm: i32, load: Option<i32>, poles: i32, (least, most): (f32, f32)) {
+    let Some(f) = c.pistons.get(&k).map(|p| p.facing) else { return };
+    let arm_at = state::block_pos(&k).center();
+    let Some(n) = contraption::come(arm, &arm_at, f) else { return };
+    let limit = contraption::nearest_room(&k, f, load, n, least, most);
+    // (The load begins right in front of the head.)
+    let load_at = load.map(|_| state::block_pos(&(k.0, at(&k, f, 1))).center());
+    for id in load.into_iter().chain([arm]) {
+        let _ = server::drive_structure(id, StructureMotion::STILL);
+    }
+    if let Some(p) = c.pistons.get_mut(&k) {
+        p.offset = n;
+        p.run = Some(Run { arm, load, arm_at, load_at, from: 0.0, v: 0.0, limit, poles });
+    }
+    save(c, &k);
+}
+
+/// An arm nobody knows of goes back to its piston, if that has none (lost.rs).
+pub fn take_back(c: &mut Create, s: &Stray, strays: &[Stray]) -> bool {
+    let Some(f) = world::prop(&s.middle, "facing").and_then(Dir::from_name) else { return false };
+    let poles = server::structure_blocks(s.id).len() as i32 - 1;
+    let here = crate::lost::block_of(&s.at);
+    let Some(k) = (0..=poles + 1).map(|i| (here.0, here.1.offset_by(f, -i))).find(|k| {
+        c.pistons.get(k).is_some_and(|p| {
+            let (a, b) = (state::block_pos(k).center(), &s.at);
+            let off = [(a.x - b.x, f.axis() == Axis::X), (a.y - b.y, f.axis() == Axis::Y), (a.z - b.z, f.axis() == Axis::Z)];
+            p.facing == f && p.run.is_none() && off.iter().all(|(d, along)| *along || d.abs() < 0.01) && standing(c, k, p) == (0, 0)
+        })
+    }) else {
+        return false;
+    };
+    c.piston_orphans.retain(|o| o.k != k);
+    resume(c, k, s.id, crate::lost::beside(strays, &s.at, f), poles, (0.0, poles as f32));
+    true
+}
+
+/// Holds what moves: the plugin stops, and nobody would stop it at its end.
+pub fn hold_all(c: &Create) {
+    for r in c.pistons.values().filter_map(|p| p.run.as_ref()) {
+        for id in r.load.into_iter().chain([r.arm]) {
+            let _ = server::drive_structure(id, StructureMotion::STILL);
+        }
     }
 }
 
@@ -179,7 +258,7 @@ fn extensions(c: &Create, k: &Key, p: &Piston) -> Result<(i32, i32), String> {
         let mut i = 1;
         loop {
             let s = contraption::block(k.0, at(k, p.facing, i));
-            if world::id(&s) == HEAD {
+            if world::id(&s) == HEAD && world::prop(&s, "facing").and_then(Dir::from_name) == Some(p.facing) {
                 front = i;
                 break;
             }
@@ -206,6 +285,10 @@ fn extensions(c: &Create, k: &Key, p: &Piston) -> Result<(i32, i32), String> {
 /// Starts moving at `v` blocks a tick (`assemble`).
 fn assemble(c: &mut Create, k: Key, v: f32) -> Result<(), String> {
     let mut p = c.pistons.get(&k).cloned().ok_or("gone")?;
+    if c.killed && p.offset == 0.0 {
+        // The world may be from a time when it was out.
+        p.offset = standing(c, &k, &p).0 as f32;
+    }
     let (front, back) = extensions(c, &k, &p)?;
     let range = front + back;
     p.offset = front as f32;
@@ -274,7 +357,7 @@ fn assemble(c: &mut Create, k: Key, v: f32) -> Result<(), String> {
         contraption::drive(id, f, v as f64);
     }
     server::play_sound("minecraft:block.piston.extend", state::block_pos(&k).center(), 0.3, 0.7, None);
-    p.run = Some(Run { arm: arm_id, load: load_id, arm_at, load_at, from: front as f32, v, limit, moving: moving.into_iter().collect(), poles: range });
+    p.run = Some(Run { arm: arm_id, load: load_id, arm_at, load_at, from: front as f32, v, limit, poles: range });
     p.problem = None;
     c.pistons.insert(k, p);
     save(c, &k);
@@ -288,6 +371,12 @@ fn place_arm(k: &Key, f: Dir, n: i32, poles: i32) {
         let q = at(k, f, n - i);
         if q == k.1 {
             continue;
+        }
+        // What came in its way meanwhile drops.
+        let b = state::block_pos(&(k.0, q));
+        let here = server::get_block(b);
+        if contraption::needs_moving(&here) && !matches!(world::id(&here), POLE | HEAD) {
+            server::break_block(b, true);
         }
         let id = if i == 0 { format!("{HEAD}[facing={}]", f.name()) } else { format!("{POLE}[facing={}]", f.name()) };
         let _ = server::set_block(state::block_pos(&(k.0, q)), &id);
@@ -352,7 +441,7 @@ pub fn tick(c: &mut Create) {
         }
         let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::Piston || e.part.kind == Kind::StickyPiston) { c.speed_at(&k) } else { 0.0 };
         let Some(p) = c.pistons.get(&k).cloned() else { continue };
-        if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.arm).chain(r.load))) || c.piston_orphans.iter().any(|o| o.0 == k) {
+        if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.arm).chain(r.load))) || c.piston_orphans.iter().any(|o| o.k == k) {
             continue;
         }
         let v = movement(speed, p.facing);
