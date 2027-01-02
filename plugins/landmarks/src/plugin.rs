@@ -10,7 +10,7 @@ use crate::places::{self, GROUPS, Group};
 use crate::rng::Rng;
 use crate::mend::Mender;
 use crate::works::Works;
-use crate::{files, gear};
+use crate::{files, gear, works};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
 use std::collections::{HashMap, HashSet};
@@ -121,9 +121,12 @@ impl Plugin for Landmarks {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         if topic == "maps:ready" {
             self.tell_maps();
+        }
+        if topic == "create:glue_lost" && from == "create" && let Some(answer) = works::mend(&payload) {
+            server::publish("create:mend", &answer);
         }
         Outcome::Allow
     }

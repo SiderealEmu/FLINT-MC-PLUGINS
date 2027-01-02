@@ -18,6 +18,7 @@ pub mod coupling;
 pub mod blueprint;
 pub mod blocks;
 pub mod cardboard;
+pub mod carried;
 pub mod creative;
 pub mod worldgen;
 pub mod crafter;
