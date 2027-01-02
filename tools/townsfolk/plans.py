@@ -837,7 +837,7 @@ def orchard(s, seed):
     b.set(1, 1, 6, 'bee_nest[facing=west,honey_level=3]' if False else 'beehive[facing=north,honey_level=2]', {'id': 'minecraft:beehive'})
     b.set(1, 0, 6, s.soil)
     b.set(-1, 1, 6, 'composter[level=2]')
-    b.person(0, 1, 3, who(s, 'farmer'), 'farmer')
+    b.person(2, 1, 0, who(s, 'farmer'), 'farmer')  # outside: they cannot open the gate
     return joint(b)
 
 

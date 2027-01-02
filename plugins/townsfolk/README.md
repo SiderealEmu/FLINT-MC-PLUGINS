@@ -98,6 +98,7 @@ Houses, streets, looks and loot are drawn by `tools/townsfolk`; do not edit `dat
     python3 tools/townsfolk/gen.py                       # houses, streets, structures, loot
     python3 tools/townsfolk/folk.py [preview.png]        # people and guards
     python3 tools/townsfolk/check.py <vanilla reports and data>
+    python3 tools/townsfolk/stand.py                     # nobody begins in a block, shut in or beside another
     cargo test -p townsfolk
 
 `tools/townsfolk_bot.py` plays it on a real server; the top of the file says how. After a
