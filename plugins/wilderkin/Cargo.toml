@@ -1,6 +1,6 @@
 [package]
 name = "wilderkin"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "82 new animals in the lands they belong to, a few of them out of legends, that live there: they graze, hunt, sleep in caves, nests and burrows, and can be befriended, ridden and bred"
 authors = ["Flint MC plugins"]
