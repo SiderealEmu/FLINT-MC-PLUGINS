@@ -8,6 +8,7 @@ They are in `shared/`. They are no plugins, and a plugin builds them in.
 
 | Library | What it does |
 |---|---|
+| `bars` | Who has a boss's bar on the screen. Every plugin that shows one for a boss has to say so, or `whatsit` puts its line over it on Bedrock |
 | `claims` | Says whether a plugin may change blocks somewhere, by the claims of `homestead`. Every plugin that changes blocks itself, for a player or a machine, has to ask it, since Flint tells no plugin of another one's changes |
 | `corner` | Where the minimap is on a player's screen, for plugins that draw beside it |
 | `crowd` | Groups players who stand together, so that a plugin looks around them once |
@@ -102,6 +103,7 @@ Some look at one thing only:
 |---|---|
 | `advancements_bot.py` | The advancements of all plugins |
 | `create_away_bot.py`, `create_chassis_bedrock.js`, `create_glue_bedrock.js`, `create_looks_bot.py` | Create: machines left and come back to, chassis, super glue, the machines of Create's look tests |
+| `create_restart_bot.py` | Create: whether what moves keeps its glue when the server is restarted or killed, and the mending of Landmarks' clock towers |
 | `homestead_others_bot.py` | Whether the other plugins leave claimed land alone |
 | `helmet_view_bedrock.js` | The view through diving helmets |
 | `leaves_bedrock.js` | Daybreak's leaves, calm and in a storm |

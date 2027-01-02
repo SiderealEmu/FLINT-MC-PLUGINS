@@ -39,6 +39,8 @@ pub struct Work {
     pub parts: &'static [(&'static str, &'static [Cell])],
     /// Boxes whose blocks hold together.
     pub glue: &'static [(Cell, Cell)],
+    /// The building's own blocks in those boxes.
+    pub held: &'static [(&'static str, &'static [Cell])],
     /// Windmills that are set going.
     pub start: &'static [Cell],
     /// Chests that get some parts of the other plugin's.
@@ -179,6 +181,72 @@ impl Works {
     }
 }
 
+/// Whether a block of the world is that block, whatever else its state says.
+fn is(here: &str, wanted: &str) -> bool {
+    let (id, props) = wanted.split_once('[').unwrap_or((wanted, ""));
+    let (here, state) = here.split_once('[').unwrap_or((here, ""));
+    let state: Vec<&str> = state.trim_end_matches(']').split(',').collect();
+    id == here && props.trim_end_matches(']').split(',').filter(|p| !p.is_empty()).all(|p| state.contains(&p))
+}
+
+/// What grows or falls there by itself.
+fn of_nature(block: &str) -> bool {
+    let id = block.split('[').next().unwrap_or(block);
+    matches!(id, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:vine" | "minecraft:snow" | "minecraft:water" | "minecraft:fire")
+}
+
+/// What a bearing at `p`, which shows as `block`, takes along: the boxes in front of it.
+fn in_front((a, b): (BlockPos, BlockPos), p: BlockPos, block: &str) -> bool {
+    /// The hands of a clock go one before the other.
+    const FAR: i32 = 2;
+    let way = [("north", (0, 0, -1)), ("south", (0, 0, 1)), ("west", (-1, 0, 0)), ("east", (1, 0, 0)), ("up", (0, 1, 0))];
+    let Some((_, (x, y, z))) = way.into_iter().find(|(w, _)| is(block, &format!("{}[facing={w}]", block.split('[').next().unwrap_or(block)))) else { return false };
+    let within = |a: i32, b: i32, v: i32| (a.min(b)..=a.max(b)).contains(&v);
+    (1..=FAR).any(|n| within(a.x, b.x, p.x + x * n) && within(a.y, b.y, p.y + y * n) && within(a.z, b.z, p.z + z * n))
+}
+
+/// Create asks whose bearing that is, as an older version of it lost the glue of what it turns
+/// (plugins/create/README.md, "Machines that another plugin builds"). None while the land of the
+/// place is not all there: it asks again.
+pub fn mend(asked: &str) -> Option<String> {
+    let mut lines = asked.lines();
+    let dim = lines.next()?;
+    let n: Vec<i32> = lines.next()?.strip_prefix("bearing ")?.split(' ').filter_map(|w| w.parse().ok()).collect();
+    let &[x, y, z] = &n[..] else { return None };
+    let p = BlockPos::new(x, y, z);
+    let mut text = format!("{dim}\nbearing {x} {y} {z}");
+    if dim != "in 0" {
+        return Some(text);
+    }
+    let block = server::get_block(p);
+    let mut sites: Vec<(usize, Site)> = Vec::new();
+    for work in WORKS.iter().filter(|w| !w.glue.is_empty()) {
+        for (part, at) in work.parts.iter().filter(|(b, _)| b.contains("bearing[")) {
+            for q in (0..4).filter(|q| is(&block, &turned_block(part, *q))) {
+                for c in *at {
+                    let (x, y, z) = turned(*c, q);
+                    let site = Site { work, at: p.offset(-x, -y, -z), q };
+                    if let Some(odd) = site.odd() {
+                        sites.push((odd, site));
+                    }
+                }
+            }
+        }
+    }
+    if let Some((_, site)) = sites.into_iter().min_by_key(|s| s.0) {
+        if !site.is_there() {
+            return None;
+        }
+        let glue: Vec<(BlockPos, BlockPos)> = site.work.glue.iter().map(|(a, b)| (site.block(*a), site.block(*b))).filter(|g| in_front(*g, p, &block)).collect();
+        if glue.iter().all(|g| site.untouched(*g)) {
+            for (a, b) in glue {
+                text += &format!("\nglue {} {} {} {} {} {}", a.x, a.y, a.z, b.x, b.y, b.z);
+            }
+        }
+    }
+    Some(text)
+}
+
 /// A work in the world.
 struct Site {
     work: &'static Work,
@@ -200,6 +268,39 @@ impl Site {
         chunks.sort_unstable();
         chunks.dedup();
         chunks.iter().all(|(x, z)| server::is_loaded(BlockPos::new(x << 4, self.at.y, z << 4)))
+    }
+
+    /// How many of its parts are not where they belong, as far as the land is there. None if that
+    /// is so many that this is not the place.
+    fn odd(&self) -> Option<usize> {
+        let most = self.work.parts.iter().map(|(_, at)| at.len()).sum::<usize>() / 4;
+        let mut odd = 0;
+        for (block, at) in self.work.parts {
+            let block = turned_block(block, self.q);
+            for c in *at {
+                let p = self.block(*c);
+                odd += usize::from(server::is_loaded(p) && !is(&server::get_block(p), &block));
+                if odd > most {
+                    return None;
+                }
+            }
+        }
+        Some(odd)
+    }
+
+    /// Whether nothing stands in a box but what the building had there. (Some of it may be
+    /// missing, or turn.)
+    fn untouched(&self, (a, b): (BlockPos, BlockPos)) -> bool {
+        let held: std::collections::HashMap<BlockPos, &str> = self.work.held.iter().flat_map(|(block, at)| at.iter().map(move |c| (self.block(*c), *block))).collect();
+        (a.x.min(b.x)..=a.x.max(b.x)).all(|x| {
+            (a.y.min(b.y)..=a.y.max(b.y)).all(|y| {
+                (a.z.min(b.z)..=a.z.max(b.z)).all(|z| {
+                    let p = BlockPos::new(x, y, z);
+                    let here = server::get_block(p);
+                    of_nature(&here) || held.get(&p).is_some_and(|b| is(&here, b))
+                })
+            })
+        })
     }
 
     fn build(&self, rng: &mut Rng) -> Result<(), String> {
@@ -309,6 +410,27 @@ mod tests {
             assert_eq!(turned(turned((4, 1, 7), q), -q), (4, 1, 7));
         }
         assert_eq!((quarters(0.0), quarters(90.0).rem_euclid(4), quarters(-90.0).rem_euclid(4), quarters(-180.0).rem_euclid(4)), (0, 1, 3, 2));
+    }
+
+    #[test]
+    fn a_block_is_known_whatever_else_its_state_says() {
+        assert!(is("create:shaft[axis=x,turning=still]", "create:shaft[axis=x]") && is("minecraft:gold_block", "minecraft:gold_block"));
+        assert!(!is("create:shaft[axis=y,turning=still]", "create:shaft[axis=x]") && !is("create:shaft", "create:shaft[axis=x]") && !is("create:cogwheel[axis=x]", "create:shaft[axis=x]"));
+    }
+
+    #[test]
+    fn a_bearing_has_its_own_glue_and_no_other() {
+        for w in WORKS.iter().filter(|w| !w.glue.is_empty()) {
+            let site = Site { work: w, at: BlockPos::new(100, 64, -7), q: 1 };
+            for (b, at) in w.parts.iter().filter(|(b, _)| b.contains("bearing[")) {
+                for c in *at {
+                    let n = w.glue.iter().filter(|(a, z)| in_front((site.block(*a), site.block(*z)), site.block(*c), &turned_block(b, 1))).count();
+                    assert_eq!(n, if b.contains("clockwork") { 2 } else { 1 }, "{} {b}", w.id);
+                }
+            }
+            // All that is glued is known.
+            assert!(!w.held.is_empty(), "{}", w.id);
+        }
     }
 
     #[test]

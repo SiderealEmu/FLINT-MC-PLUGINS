@@ -53,7 +53,7 @@ STORAGE = {
 }
 # The same in the databases: a table, and the values of a row.
 TABLES = {
-    "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
+    "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("carried", ("test", "")), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
     "essentials": ([("homes", (WHO, "home", LOC)), ("places", ("warp", "test", LOC, "x", 1))], [("mail", (1, WHO, "x", 1, 0, 0, "hello")), ("worth", ("minecraft:dirt", 5))]),
     "gravestones": ([("graves", (900, WHO, "Test", "minecraft:overworld", 9000, 70, 9000, "north", "stone", "", 1, 7, "fell", "[]", 0))], []),
     "homegrown": ([("soil", ("minecraft:overworld", 9000, 70, 9000, 1, 2, 0, 0))], []),
@@ -82,6 +82,7 @@ class Server:
     def __init__(self, flint, folder):
         self.flint, self.dir, self.runs = flint, folder, 0
         self.filled = set()
+        self.newer = set()
 
     def install(self, plugins):
         os.makedirs(f"{self.dir}/plugins", exist_ok=True)
@@ -135,6 +136,9 @@ class Server:
             if self.here(plugin):
                 with self.db(plugin) as db:
                     for table, row in world + stays:
+                        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
+                            self.newer.add((plugin, table))  # (An older set had no such table.)
+                            continue
                         db.execute(f"INSERT INTO {table} VALUES ({','.join('?' * len(row))})", row)
         if self.here("essentials"):
             with self.db("essentials") as db:
@@ -156,6 +160,8 @@ class Server:
             if self.here(plugin):
                 with self.db(plugin) as db:
                     for table, row in world + stays:
+                        if (plugin, table) in self.newer:
+                            continue
                         found = any(r == row for r in db.execute(f"SELECT * FROM {table}"))
                         if found != (there or (table, row) in stays):
                             wrong.append(f"{plugin} table {table}")

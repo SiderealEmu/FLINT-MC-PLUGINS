@@ -36,8 +36,9 @@ reaches, how often it looks, what players start with, and other names for blocks
 
 - Names are in English.
 - Bedrock shows one bar at the top at a time. So for Bedrock players the line steps
-  aside while a boss or raiders are within 64 blocks. Other bars, such as a `/bossbar` of the owner's,
-  it can hide; `/whatsit hotbar` avoids that.
+  aside while they see the bar of a boss or a raid. Plugins have to say that they show one (the
+  topic `bars:up`, see [`shared/bars`](../../shared/bars/src/lib.rs)); all of ours with bosses do. Other bars,
+  such as a `/bossbar` of the owner's, it can hide; `/whatsit hotbar` avoids that.
 - Above the hotbar it shares its place with other short messages, such as those of Skills
   and of Create's goggles.
 - The server is not told what blocks are called, so names are made from their ids, with a
@@ -48,4 +49,4 @@ reaches, how often it looks, what players start with, and other names for blocks
 
 `cargo test -p whatsit` (with `WHATSIT_LANG=<unpacked Bedrock pack>/texts/en_US.lang` it checks the
 name of every plugin block), then `tools/whatsit_bot.py` (Java) and `tools/whatsit_bedrock.js` on
-a running server.
+a running server. The Bedrock one with `bosses` at the end calls a boss of each plugin that has any.

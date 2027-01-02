@@ -371,6 +371,19 @@ start 12 80 3
 Send it after the last block is set. A message with a line that makes no sense is left alone
 as a whole.
 
+Until 0.1.25 a server's restart lost the glue of whatever was turning or moving. Where the glue
+of a built-in machine was, only its builder knows. So Create asks about each bearing from that
+time with `create:glue_lost`, once a player is near, and the builder answers with `create:mend`:
+
+```
+in 0
+bearing 12 80 3
+glue 9 60 4 15 80 4
+```
+
+Without `glue` lines the bearing is left as it is for good; without any answer Create asks again.
+Create puts the glue back once, and not where somebody has glued anew. Only Landmarks is asked.
+
 ## What is different from Create, for now
 
 Shafts, cogwheels, large cogwheels, flywheels, water wheels and hand cranks have shapes

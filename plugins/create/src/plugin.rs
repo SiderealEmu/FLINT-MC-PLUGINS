@@ -188,7 +188,10 @@ pub struct Create {
     pub chassis: KeyMap<crate::contraption::Chassis>,
     pub chassis_forms: HashMap<u32, Key>,
     /// Chassis and glue riding on moving structures, by the structure's uuid.
-    pub carried: HashMap<String, crate::contraption::Carried>,
+    pub carried: HashMap<String, crate::carried::Carried>,
+    /// The same of structures put down a short while ago, and what to look at after a crash.
+    pub landed: Vec<crate::carried::Landed>,
+    pub unsure: Vec<crate::carried::Carried>,
     pub bearings: KeyMap<crate::bearing::Bearing>,
     /// The wind of the plugin Tempest, if it is there.
     pub winds: winds::Winds,
@@ -562,6 +565,7 @@ impl Create {
         crate::nixie::tick(self);
         crate::seat::tick(self);
         crate::away::tick(self);
+        crate::carried::tick(self);
         crate::elevator::tick(self);
         crate::cart::tick(self);
         crate::display::tick(self);
@@ -1143,18 +1147,20 @@ impl Plugin for Create {
         crate::train::land_all(self);
         crate::extendo::clear(self);
         crate::store::flush();
+        crate::carried::stop();
     }
 
     fn enable() -> Result<Self, String> {
         let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
         // Schematics stay: they are what players drew, not what stands somewhere.
         worlds::storage(&["cargo/", "cargofluid/", "cargobelt/", "guest/"]);
-        worlds::tables(&["parts", "things", "packages", "fragments"])?;
+        worlds::tables(&["parts", "things", "packages", "fragments", "carried"])?;
         state::init()?;
         crate::processing::init()?;
         crate::schematic::init()?;
         crate::packages::init()?;
         crate::processing::load(&mut me)?;
+        crate::carried::load(&mut me)?;
         crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
             me.parts.insert(k, Entry { part, st });
@@ -1413,6 +1419,13 @@ impl Plugin for Create {
             match crate::adopt::read(&payload) {
                 Some((dim, lines)) => drop(crate::adopt::adopt(self, dim, &lines)),
                 None => flint_plugin::warn!("{from} sent create:adopt with something else than a machine"),
+            }
+            return Outcome::Allow;
+        }
+        if topic == crate::adopt::MEND {
+            match crate::adopt::read(&payload) {
+                Some((dim, lines)) => crate::adopt::mend(self, dim, &lines),
+                None => flint_plugin::warn!("{from} sent {topic} with something else than a bearing and its glue"),
             }
             return Outcome::Allow;
         }

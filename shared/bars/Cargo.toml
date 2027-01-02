@@ -1,0 +1,7 @@
+[package]
+name = "bars"
+version = "0.1.0"
+edition = "2024"
+description = "Who has a boss bar of a plugin on the screen, for plugins that share the place"
+authors = ["Flint MC plugins"]
+license = "MIT"

@@ -202,7 +202,7 @@ fn clear(c: &mut Create, dim: u8, (a, b): (Pos, Pos)) -> String {
     c.crushers.retain(|k, _| k.0 != dim || !within(k.1, a, b));
     for id in server::structures() {
         if c.carried.contains_key(&contraption::uuid(id)) && server::get_structure(id).is_some_and(|s| inside(&s.at, 1.0)) {
-            c.carried.remove(&contraption::uuid(id));
+            crate::carried::forget(c, &contraption::uuid(id));
             server::remove_entity(id);
         }
     }

@@ -10,7 +10,7 @@
 //! eight sails, up to 16, with 512 SU of capacity for each RPM.
 
 use crate::contraption;
-use crate::kinetics::{Dir, Kind};
+use crate::kinetics::{Dir, Kind, Pos};
 use crate::plugin::Create;
 use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
@@ -66,6 +66,9 @@ pub struct Bearing {
     pub minute: Option<i32>,
     pub minute_angle: f32,
     pub mode: u8,
+    /// Saved by a version that lost the glue of what turns when the server was restarted: whoever
+    /// built it is asked where that was (adopt.rs).
+    pub old: bool,
 }
 
 pub fn is_bearing(id: &str) -> bool {
@@ -92,7 +95,7 @@ fn save(c: &Create, k: &Key) {
         let uuid = b.run.as_ref().map(|r| contraption::uuid(r.id)).unwrap_or_default();
         let sails = b.run.as_ref().map(|r| r.sails).unwrap_or(0);
         let minute = b.minute.map(contraption::uuid).unwrap_or_default();
-        save_thing(k, "bearing", format!("{}|{}|{}|{}|{}|{}|{}|{}|{}", b.facing.name(), b.windmill as u8, b.clockwise as u8, b.on as u8, sails, uuid, b.clock as u8, b.mode, minute));
+        save_thing(k, "bearing", format!("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", b.facing.name(), b.windmill as u8, b.clockwise as u8, b.on as u8, sails, uuid, b.clock as u8, b.mode, minute, !b.old as u8));
     }
 }
 
@@ -113,6 +116,7 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
         minute: None,
         minute_angle: 0.0,
         mode: p.get(7).and_then(|s| s.parse().ok()).unwrap_or(0) % 3,
+        old: p.get(9) != Some(&"1"),
     };
     let sails: u32 = p.get(4).and_then(|s| s.parse().ok()).unwrap_or(0);
     if let Some(uuid) = p.get(5).filter(|s| !s.is_empty()) {
@@ -127,33 +131,118 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 /// After a restart the structures are found again by their uuid and keep turning.
 fn restore(c: &mut Create) {
     for (k, uuid, sails) in std::mem::take(&mut c.bearing_orphans) {
+        let minute = sails == u32::MAX;
         let Some(id) = contraption::find(&uuid) else {
             if crate::away::wait_for(&k, &uuid) {
                 c.bearing_orphans.push((k, uuid, sails));
-                continue;
+            } else if let Some(b) = c.bearings.get_mut(&k).filter(|b| b.clock) {
+                // The world is from before a crash. What is left of the two goes down as well, and
+                // they start together.
+                b.tried = f32::NAN;
             }
-            if let Some(b) = c.bearings.get_mut(&k) {
-                b.on = false;
-            }
+            // (A windmill picks up its sails once more, or finds them gone.)
             continue;
         };
-        let at = server::get_structure(id).map(|s| s.at).unwrap_or_else(|| state::block_pos(&k).center());
-        if c.bearings.get(&k).is_some_and(|b| b.clock) || sails == u32::MAX {
-            // Clock hands go back to twelve and down; they pick themselves up again and
-            // find the time.
-            let _ = server::move_structure(id, Vec3::new(at.x, at.y, at.z), Turn::NONE, 0);
-            contraption::land(c, id);
-            if let Some(b) = c.bearings.get_mut(&k) {
-                b.run = None;
-                b.minute = None;
-                b.tried = 0.0;
-            }
-            continue;
-        }
-        if let Some(b) = c.bearings.get_mut(&k) {
+        let st = server::get_structure(id);
+        let Some(b) = c.bearings.get_mut(&k) else { continue };
+        let angle = st.as_ref().map_or(0.0, |s| turned(&s.turn, b.facing));
+        if minute {
+            (b.minute, b.minute_angle) = (Some(id), angle);
+        } else {
+            let at = st.map(|s| s.at).unwrap_or_else(|| state::block_pos(&k).center());
+            b.angle = angle;
             b.run = Some(Spin { id, at, sails, rate: f32::NAN });
         }
     }
+    let torn: Vec<Key> = c.bearings.iter().filter(|(k, b)| b.clock && b.tried.is_nan() && !c.bearing_orphans.iter().any(|o| o.0 == **k)).map(|(k, _)| *k).collect();
+    for k in torn {
+        start_over(c, k);
+    }
+}
+
+/// Puts down what it turns where that was picked up, for it to begin anew. False if something is
+/// in the way.
+fn start_over(c: &mut Create, k: Key) -> bool {
+    let Some(b) = c.bearings.get(&k).cloned() else { return false };
+    for id in b.run.iter().map(|r| r.id).chain(b.minute) {
+        let _ = server::drive_structure(id, StructureMotion::STILL);
+        if let Some(at) = server::get_structure(id).map(|s| s.at) {
+            let _ = server::move_structure(id, Vec3::new(at.x, at.y, at.z), Turn::NONE, 0);
+        }
+        if !contraption::land(c, id) {
+            return false;
+        }
+        if let Some(b) = c.bearings.get_mut(&k) {
+            if b.minute == Some(id) {
+                b.minute = None;
+            } else {
+                b.run = None;
+            }
+        }
+    }
+    if let Some(b) = c.bearings.get_mut(&k) {
+        (b.angle, b.minute_angle, b.tried) = (0.0, 0.0, 0.0);
+    }
+    save(c, &k);
+    true
+}
+
+/// Bearings in play that an older version may have robbed of their glue.
+pub fn without_glue(c: &Create) -> Vec<Key> {
+    c.bearings
+        .iter()
+        .filter(|(k, b)| {
+            b.old && world::loaded(k) && world::in_play(&state::block_pos(k).center()) && !c.bearing_orphans.iter().any(|o| o.0 == **k) && !crate::away::any(b.run.iter().map(|r| r.id).chain(b.minute))
+        })
+        .map(|(k, _)| *k)
+        .collect()
+}
+
+/// Gives a bearing the glue back that an older version lost, in the boxes `glue`. Once only, and
+/// not where somebody has glued anew. Without any, it was not ours to mend.
+pub fn mend(c: &mut Create, k: Key, glue: &[(Pos, Pos)]) {
+    let Some(b) = c.bearings.get(&k).cloned().filter(|b| b.old) else { return };
+    if !without_glue(c).contains(&k) {
+        return;
+    }
+    let within = |p: &Pos, (a, z): &(Pos, Pos)| (a.x..=z.x).contains(&p.x) && (a.y..=z.y).contains(&p.y) && (a.z..=z.z).contains(&p.z);
+    let glued = c.glue.iter().any(|g| g.dim == k.0 && glue.iter().any(|(a, z)| g.min.x <= z.x && g.max.x >= a.x && g.min.y <= z.y && g.max.y >= a.y && g.min.z <= z.z && g.max.z >= a.z));
+    // What it turns, and where that was picked up.
+    let mut turning: Vec<(i32, Pos, Vec<Pos>)> = Vec::new();
+    for id in b.run.iter().map(|r| r.id).chain(b.minute) {
+        let Some(st) = server::get_structure(id) else { return };
+        let m = Pos::new(st.at.x.floor() as i32, st.at.y.floor() as i32, st.at.z.floor() as i32);
+        turning.push((id, m, server::structure_blocks(id).iter().map(|b| m.add(b.x, b.y, b.z)).collect()));
+    }
+    let ours = turning.iter().flat_map(|t| &t.2).all(|p| glue.iter().any(|g| within(p, g)));
+    let knows = turning.iter().any(|t| c.carried.get(&contraption::uuid(t.0)).is_some_and(|w| !w.glue.is_empty()));
+    if !glue.is_empty() && !glued && ours && !knows {
+        let left = glue.iter().any(|(a, z)| {
+            (a.x..=z.x).any(|x| (a.y..=z.y).any(|y| (a.z..=z.z).any(|zz| contraption::needs_moving(&contraption::block(k.0, Pos::new(x, y, zz))))))
+        });
+        if left || turning.is_empty() {
+            // Some of it was left behind: all of it starts anew.
+            if !start_over(c, k) {
+                return;
+            }
+            glue.iter().for_each(|(a, z)| contraption::add_glue(c, k.0, *a, *z));
+        } else {
+            // It turns as a whole, and only would not do so a second time.
+            for (id, m, cells) in turning {
+                let back = |p: &Pos| p.add(-m.x, -m.y, -m.z);
+                let of_it = glue.iter().filter(|g| cells.iter().any(|p| within(p, g))).map(|(a, z)| (back(a), back(z))).collect();
+                let uuid = contraption::uuid(id);
+                let mut was = crate::carried::of(c, &uuid);
+                was.glue = of_it;
+                crate::carried::lifted(c, uuid, was);
+            }
+        }
+        flint_plugin::info!("The glue of a bearing at {} {} {} is back.", k.1.x, k.1.y, k.1.z);
+    }
+    if let Some(b) = c.bearings.get_mut(&k) {
+        b.old = false;
+    }
+    save(c, &k);
 }
 
 /// How far a structure has been turned about the way a bearing faces, in degrees.
@@ -206,6 +295,10 @@ fn find_lost(c: &mut Create) {
         let Some((id, s)) = take(1) else { continue };
         let minute = if b.clock { (2..=17).find_map(&mut take) } else { None };
         let sails = server::structure_blocks(id).iter().filter(|b| is_sail(world::id(&b.block))).count() as u32;
+        // (If it was put down and a crash took that back, its glue is with it again.)
+        for id in std::iter::once(id).chain(minute.as_ref().map(|m| m.0)) {
+            crate::carried::of(c, &contraption::uuid(id));
+        }
         if let Some(b) = c.bearings.get_mut(&k) {
             b.angle = turned(&s.turn, b.facing);
             b.run = Some(Spin { id, at: s.at, sails, rate: f32::NAN });
@@ -250,6 +343,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
             minute: None,
             minute_angle: 0.0,
             mode: 0,
+            old: false,
         });
         save(c, &k);
     }
@@ -351,6 +445,9 @@ pub fn tick(c: &mut Create) {
     }
     if c.tick > 40 && c.tick % 40 == 0 {
         find_lost(c);
+    }
+    if c.tick % 100 == 75 {
+        crate::adopt::ask(c);
     }
     if c.tick % 60 == 0 {
         feel_wind(c);
@@ -651,7 +748,7 @@ mod tests {
     fn sails() {
         assert!(is_sail("create:white_sail") && is_sail("create:sail_frame") && is_sail("minecraft:red_wool"));
         assert!(!is_sail("minecraft:stone"));
-        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, wind: 1.0, clock: false, minute: None, minute_angle: 0.0, mode: 0 };
+        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, wind: 1.0, clock: false, minute: None, minute_angle: 0.0, mode: 0, old: false };
         assert_eq!(windmill_rpm(&b, 8), -1);
         assert_eq!(windmill_rpm(&b, 200), -16);
         let rpm = |wind| windmill_rpm(&Bearing { wind, ..b.clone() }, 64);
