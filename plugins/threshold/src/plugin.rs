@@ -7,7 +7,7 @@ use crate::gate::{self, Along, Cell, Opening, Point, Way};
 use crate::ghosts::Ghosts;
 use crate::land::{Land, Names};
 use crate::store::{self, Link};
-use crate::view::{self, AIR, Limits, Sides, State};
+use crate::view::{self, AIR, Cone, Limits, Sides, Sight, State};
 use flint_plugin::prelude::*;
 use flint_plugin::{permission, warn};
 use std::collections::{HashMap, HashSet};
@@ -25,6 +25,14 @@ const PLACES: usize = 40_000;
 const READS: usize = 3;
 /// So many lights at most (a plugin may show 256).
 const LIGHTS: usize = 240;
+/// Lights are looked at again so often only: a game works out the light of all that is around for each that changes.
+const LIGHTS_EVERY: u64 = 5;
+/// What is shown is on a player's screen so many ticks after they were where the server sees them, and the way to them and
+/// back. So it is worked out for where they will be.
+const AHEAD: f64 = 2.0;
+/// So many can look through gates in each tick. With more of them it is every second one's turn, or third one's.
+const LOOKERS: usize = 6;
+const MOST_AHEAD: f64 = 6.0;
 /// The Nether is never quite dark. Shown elsewhere it needs lights for that.
 const NETHER_GLOW: u8 = 10;
 /// Chunks were looked through for portals so many ticks ago: look again.
@@ -62,7 +70,17 @@ struct Watcher {
     lights: Vec<(Cell, u8)>,
     eye: Point,
     gates: Vec<Opening>,
+    /// How they look through each of them.
+    sights: HashMap<Opening, Sight>,
     edition: u64,
+    /// Where their eyes really were last, and how fast they go: blocks in a tick.
+    was_at: Option<(u8, Point, u64)>,
+    speed: Point,
+    /// When the lights were last looked at, and whether that was before the last step.
+    lit: u64,
+    unlit: bool,
+    /// There are so many places for lights that a part of them has to do.
+    few: bool,
     at: Option<(u8, Point)>,
     /// The first doorway they chose with a key.
     first: Option<(Opening, u8)>,
@@ -84,6 +102,7 @@ pub struct Threshold {
     /// Where things near linked doorways were.
     things: HashMap<i32, Point>,
     veils: [State; 4],
+    shade: State,
     now: u64,
 }
 
@@ -127,10 +146,48 @@ fn distance(a: Point, b: Point) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
+impl Watcher {
+    /// Notes where their eyes are now, and how fast they go.
+    fn follow(&mut self, dim: u8, eye: Point, now: u64) {
+        let before = self.was_at.replace((dim, eye, now));
+        let Some((_, was, then)) = before.filter(|b| b.0 == dim && b.2 < now) else { return };
+        let step: Point = std::array::from_fn(|i| (eye[i] - was[i]) / (now - then) as f64);
+        // (Two steps in a tick and then none is how they come in over the network. And nobody runs as fast as a teleport.)
+        let far = step.iter().any(|v| v.abs() > 2.0);
+        self.speed = std::array::from_fn(|i| if far { 0.0 } else { (self.speed[i] + step[i]) / 2.0 });
+        if self.speed.iter().all(|v| v.abs() < 0.01) {
+            self.speed = [0.0; 3];
+        }
+    }
+}
+
+/// Where somebody's eyes will be when what they are shown now is on their screen. `ping`: there and back, in milliseconds.
+fn ahead(eye: Point, speed: Point, ping: u32) -> Point {
+    let ticks = (AHEAD + f64::from(ping) / 50.0).min(MOST_AHEAD);
+    // (A jump is soon over.)
+    [eye[0] + speed[0] * ticks, eye[1] + speed[1] * ticks / 3.0, eye[2] + speed[2] * ticks]
+}
+
+/// Where to look through a gate from, for eyes that are `here` and will be at `eye`. Nobody is on the other side before they
+/// have gone through. And right before the opening each step shows so much more that one who turns back would see all of it
+/// beside the frame.
+fn before(way: &Way, here: Point, eye: Point) -> Point {
+    if way.from.crossed(here, eye) {
+        return here;
+    }
+    let (n, off) = (f64::from(way.from.at) + 0.5, way.from.own(here)[2] - f64::from(way.from.at) - 0.5);
+    let mut e = way.from.own(eye);
+    let least = off.abs() * 0.7;
+    if (e[2] > n) == (off > 0.0) && (e[2] - n).abs() < least {
+        e[2] = n + least.copysign(off);
+    }
+    way.from.own(e)
+}
+
 /// How bright the sky of a dimension is now, 0 to 15.
 fn daylight(dim: u8) -> u8 {
     match dim {
-        0 => match server::time_of_day() % 24000 {
+        0 => match server::time_of_day(None) % 24000 {
             0..12000 | 23500.. => 15,
             12000..13000 | 22500..23500 => 10,
             _ => 4,
@@ -304,7 +361,7 @@ impl Threshold {
         if linked {
             return o.rim().all(|c| !passable(o.dim, c));
         }
-        o.cells().all(|c| server::get_block(pos(o.dim, c)).starts_with(PORTAL))
+        o.cells().all(|c| server::block(pos(o.dim, c)).starts_with(PORTAL))
     }
 
     /// Twice a second: gates that are gone, those near players, and the land at their far ends.
@@ -370,7 +427,7 @@ impl Threshold {
             store::save(&self.links);
             self.put_links();
             let c = o.center();
-            server::play_sound("minecraft:block.amethyst_block.break", place(o.dim, c, 0.0, 0.0), 1.0, 0.6, None);
+            let _ = server::play_sound("minecraft:block.amethyst_block.break", place(o.dim, c, 0.0, 0.0), 1.0, 0.6, None);
         } else {
             self.searched.clear();
         }
@@ -405,57 +462,102 @@ impl Threshold {
         }])
     }
 
+    /// What keeps the sun off a world that has none, for games that draw its shadows.
+    fn shade(&self, p: &Player, way: &Way) -> Option<State> {
+        (self.cfg.shade && p.edition == Edition::Bedrock && way.from.dim == 0 && way.to.dim != 0).then_some(self.shade)
+    }
+
     fn see(&mut self, p: &Player) {
-        let dim = dims::code(p.location.dimension);
-        let eyes = p.eyes();
-        let eye = point(&eyes);
-        self.watchers.entry(p.id).or_default();
-        let ways = if p.health > 0.0 { self.in_sight(dim, eye) } else { Vec::new() };
+        let (dim, now) = (dims::code(p.location.dimension), self.now);
+        let here = point(&p.eyes());
+        let ways = if p.health > 0.0 { self.in_sight(dim, here) } else { Vec::new() };
+        let w = self.watchers.entry(p.id).or_default();
+        w.follow(dim, here, now);
+        // (Somebody who stands still is where they are.)
+        let eye = if ways.is_empty() || w.speed == [0.0; 3] { here } else { ahead(here, w.speed, server::ping(p.id).unwrap_or(0)) };
         let Some(w) = self.watchers.get_mut(&p.id).filter(|w| !ways.is_empty() || !w.gates.is_empty() || !w.shown.is_empty() || !w.lights.is_empty()) else {
             return;
         };
-        if w.dim == dim && w.edition == self.land.edition && distance(w.eye, eye) < 0.05 && w.gates.len() == ways.len() {
+        let due = w.sights.values().any(|s| s.due(now, eye, self.cfg.depth)) || w.unlit && now >= w.lit + LIGHTS_EVERY;
+        let gates: Vec<Opening> = ways.iter().map(|w| w.from).collect();
+        if w.dim == dim && w.edition == self.land.edition && distance(w.eye, eye) < 0.05 && w.gates == gates && !due {
             return;
         }
+        let same_gates = w.dim == dim && w.gates == gates;
         (w.eye, w.edition) = (eye, self.land.edition);
-        w.gates = ways.iter().map(|w| w.from).collect();
+        w.gates = gates;
+        let mut sights = std::mem::take(&mut w.sights);
+        sights.retain(|o, _| w.gates.contains(o));
         let was = if w.dim == dim { std::mem::take(&mut w.shown) } else { self.unshow(p.id) };
         let info = p.location.dimension.info();
         let (lowest, highest) = info.map_or((-64, 319), |i| (i.lowest, i.highest));
-        let (mut shown, mut lights, mut places): (Vec<(Cell, State)>, Vec<(Cell, u8)>, usize) = (Vec::new(), Vec::new(), PLACES);
+        let (mut shown, mut airy, mut places): (Vec<(Cell, State)>, Vec<(Way, Cell)>, usize) = (Vec::new(), Vec::new(), PLACES);
         for way in &ways {
-            let limits = Limits { depth: self.cfg.depth, places, lowest, highest, veil: self.veil(way) };
-            let v = view::look(way, eye, &limits, &mut Both { land: &mut self.land, way: *way });
+            let eye = before(way, here, eye);
+            let limits = Limits { depth: self.cfg.depth, places, lowest, highest, veil: self.veil(way), shade: self.shade(p, way) };
+            let sight = sights.entry(way.from).or_default();
+            let v = sight.look(way, eye, &limits, now, &was, &mut Both { land: &mut self.land, way: *way });
             places = places.saturating_sub(v.shown.len()).max(2000);
             if !self.gates.get(&way.from).is_some_and(|g| g.linked) {
                 shown.extend(way.from.cells().map(|c| (c, AIR)));
             }
             shown.extend(v.shown);
-            // What is bright over there is bright here too. (Under the open sky on both sides it is so by itself. Else
-            // what is shown shuts the light of the sky out in the player's game, however bright it is here.)
-            let day = daylight(way.to.dim);
-            let few = v.airy.len() + lights.len() > LIGHTS;
-            for c in v.airy.iter().filter(|c| !few || (c[0] & 7 < 4) == (c[2] & 7 < 4) && c[1] & 7 < 4) {
-                let (block, sky) = self.land.light(way.to.dim, way.cell(*c));
-                let same_sky = way.to.dim == 0 && way.from.dim == 0 && sky == 15 && self.land.light(0, *c).1 == 15;
-                let least = if way.to.dim == 1 { NETHER_GLOW } else { 0 };
-                let level = block.max((sky + day).saturating_sub(15)).max(least);
-                if !same_sky && level > 3 && lights.len() < LIGHTS {
-                    lights.push((*c, level));
-                }
-            }
+            airy.extend(v.airy.into_iter().map(|c| (*way, c)));
         }
         // (Where two overlap, the nearer gate's comes first.)
         shown.sort_by_key(|s| s.0);
         shown.dedup_by_key(|s| s.0);
         self.tell(p.id, dim, &was, &shown);
-        let same = self.watchers.get(&p.id).is_some_and(|w| w.lights == lights);
-        if !same && let Err(e) = p.show_lights(lights.iter().map(|(c, l)| (pos(dim, *c), *l))) {
+        let Some(w) = self.watchers.get_mut(&p.id) else { return };
+        (w.dim, w.shown, w.sights) = (dim, shown, sights);
+        if !same_gates || now >= w.lit + LIGHTS_EVERY {
+            (w.lit, w.unlit) = (now, false);
+            let lights = self.lights(p.id, &ways, &airy);
+            self.light_up(p, dim, lights);
+        } else {
+            w.unlit = true;
+        }
+    }
+
+    /// What is bright over there is bright here too. (Under the open sky on both sides it is so by itself. Else what is
+    /// shown shuts the light of the sky out in the player's game, however bright it is here.)
+    fn lights(&mut self, player: i32, ways: &[Way], airy: &[(Way, Cell)]) -> Vec<(Cell, u8)> {
+        let Some(w) = self.watchers.get_mut(&player) else { return Vec::new() };
+        // (Not back and forth between all and a part of them.)
+        w.few = airy.len() > if w.few { LIGHTS * 3 / 4 } else { LIGHTS };
+        let (few, eye, before) = (w.few, w.eye, w.lights.clone());
+        let coarse = |c: &Cell| (c[0] & 7 < 4) == (c[2] & 7 < 4) && c[1] & 7 < 4;
+        let mut lights = Vec::new();
+        for (way, c) in airy.iter().filter(|(_, c)| !few || coarse(c)) {
+            let day = daylight(way.to.dim);
+            let (block, sky) = self.land.light(way.to.dim, way.cell(*c));
+            let same_sky = way.to.dim == 0 && way.from.dim == 0 && sky == 15 && self.land.light(0, *c).1 == 15;
+            let least = if way.to.dim == 1 { NETHER_GLOW } else { 0 };
+            let level = block.max((sky + day).saturating_sub(15)).max(least);
+            if !same_sky && level > 3 && lights.len() < LIGHTS {
+                lights.push((*c, level));
+            }
+        }
+        // Those that only just went out of sight stay, as long as the frame hides where they are.
+        let known: HashSet<Cell> = airy.iter().map(|a| a.1).collect();
+        let cones: Vec<(&Way, Cone)> = ways.iter().map(|w| (w, Cone::new(w, eye))).collect();
+        for (c, level) in before.iter().filter(|(c, _)| !known.contains(c) && (!few || coarse(c))) {
+            let middle = c.map(|v| f64::from(v) + 0.5);
+            if lights.len() < LIGHTS && cones.iter().any(|(way, cone)| cone.nearly_sees(way, middle, 0.8)) {
+                lights.push((*c, *level));
+            }
+        }
+        lights.sort_unstable();
+        lights.dedup_by_key(|l| l.0);
+        lights
+    }
+
+    fn light_up(&mut self, p: &Player, dim: u8, lights: Vec<(Cell, u8)>) {
+        let Some(w) = self.watchers.get_mut(&p.id).filter(|w| w.lights != lights) else { return };
+        if let Err(e) = p.show_lights(lights.iter().map(|(c, l)| (pos(dim, *c), *l))) {
             warn!("no light behind a gate for {}: {e}", p.name);
         }
-        if let Some(w) = self.watchers.get_mut(&p.id) {
-            (w.dim, w.shown, w.lights) = (dim, shown, lights);
-        }
+        w.lights = lights;
     }
 
     fn tell(&self, player: i32, dim: u8, was: &[(Cell, State)], now: &[(Cell, State)]) {
@@ -465,7 +567,7 @@ impl Threshold {
         let names: &Names = &self.land.names;
         let blocks: Vec<ShownBlock> = news.into_iter().map(|(c, s)| ShownBlock { pos: pos(dim, c), block: s.map(|s| names.name(s).to_string()) }).collect();
         if !blocks.is_empty()
-            && let Err(e) = server::show_blocks(player, &blocks)
+            && let Err(e) = server::show_blocks_now(player, &blocks)
         {
             warn!("the other side of a gate cannot be shown: {e}");
         }
@@ -511,11 +613,16 @@ impl Threshold {
         let speed = gate::turned([at[0] - from[0], at[1] - from[1], at[2] - from[2]], way.quarters);
         // (Whoever rides goes with what they ride.)
         let who = server::vehicle(p.id).unwrap_or(p.id);
-        server::teleport(who, there);
+        if let Err(e) = server::teleport(who, there) {
+            warn!("{} cannot go through: {e}", p.name);
+            return;
+        }
         let grip = if server::on_ground(p.id) { GRIP } else { 0.91 };
-        server::set_velocity(who, Vec3::new(speed[0] * grip, speed[1] * 0.98, speed[2] * grip));
+        let _ = server::set_velocity(who, Vec3::new(speed[0] * grip, speed[1] * 0.98, speed[2] * grip));
         if let Some(w) = self.watchers.get_mut(&p.id) {
             w.at = Some((way.to.dim, to));
+            w.was_at = None;
+            w.speed = gate::turned(w.speed, way.quarters);
         }
         if let Some(now) = server::get_player(p.id) {
             self.see(&now);
@@ -546,8 +653,8 @@ impl Threshold {
                 to[1] = to[1].max(f64::from(way.to.low));
                 let v = server::velocity(e.id).map_or([at[0] - from[0], at[1] - from[1], at[2] - from[2]], |v| [v.x, v.y, v.z]);
                 let v = gate::turned(v, way.quarters);
-                server::teleport(e.id, place(way.to.dim, to, way.yaw(e.location.yaw), e.location.pitch));
-                server::set_velocity(e.id, Vec3::new(v[0], v[1], v[2]));
+                let _ = server::teleport(e.id, place(way.to.dim, to, way.yaw(e.location.yaw), e.location.pitch));
+                let _ = server::set_velocity(e.id, Vec3::new(v[0], v[1], v[2]));
                 seen.insert(e.id, to);
             }
         }
@@ -642,7 +749,7 @@ impl Threshold {
         store::save(&self.links);
         self.put_links();
         self.land.edition += 1;
-        server::play_sound("minecraft:block.end_portal_frame.fill", place(o.dim, o.center(), 0.0, 0.0), 1.0, 1.2, None);
+        let _ = server::play_sound("minecraft:block.end_portal_frame.fill", place(o.dim, o.center(), 0.0, 0.0), 1.0, 1.2, None);
         Ok("§dDoorways linked! Walk on through.".into())
     }
 
@@ -652,6 +759,12 @@ impl Threshold {
                 self.cfg = Config::load()?;
                 self.land.edition += 1;
                 server::reply("§aReloaded Threshold config.");
+            }
+            ["shade"] => {
+                self.cfg.shade = !self.cfg.shade;
+                self.land.edition += 1;
+                let now = if self.cfg.shade { "on: no shadows of this world on what one sees of another one" } else { "off" };
+                server::reply(&format!("§aShade is {now} (Bedrock with Vibrant Visuals). For good: shade = {} in config.toml.", self.cfg.shade));
             }
             ["list"] => {
                 server::reply(&format!("§7{} linked doorway pairs ({} active gates)", self.links.len(), self.gates.values().filter(|g| g.way.is_some() && self.now < g.used + 40).count()));
@@ -676,7 +789,7 @@ impl Threshold {
                 let out = serde_json::json!({"shown": w.map_or(0, |w| w.shown.len()), "lights": w.map_or(0, |w| w.lights.len()), "gates": w.map_or(0, |w| w.gates.len())});
                 server::reply(&out.to_string());
             }
-            _ => return Err("/threshold [list | unlink <number> | reload | status]".into()),
+            _ => return Err("/threshold [list | unlink <number> | reload | shade | status]".into()),
         }
         Ok(())
     }
@@ -684,7 +797,7 @@ impl Threshold {
 
 /// Whether a doorway may have this in it.
 fn passable(dim: u8, c: Cell) -> bool {
-    let b = server::get_block(pos(dim, c));
+    let b = server::block(pos(dim, c));
     matches!(&*b, "minecraft:air" | "minecraft:cave_air") || server::get_block_info(&b).is_some_and(|i| !i.solid && i.replaceable)
 }
 
@@ -702,12 +815,13 @@ impl Plugin for Threshold {
         let links = store::open();
         let cfg = Config::load()?;
         permission::declare(ADMIN, "Manage linked doorways and reload Threshold config", 2)?;
-        Command::new("threshold").description("Manage see-through portal doorways").usage("/threshold [list | unlink <number> | reload | status]").permission(ADMIN).register()?;
-        LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
+        Command::new("threshold").description("Manage see-through portal doorways").usage("/threshold [list | unlink <number> | reload | shade | status]").permission(ADMIN).register()?;
+        LOOK_TESTS.iter().for_each(|t| _ = server::publish("testbench:test", t));
         server::schedule(1, 1);
         server::hear_with("on_interact", &[KEY])?;
         let mut land = Land::default();
         land.names.number("minecraft:air");
+        let shade = land.names.number("minecraft:black_concrete");
         let veils = ["day", "night", "nether", "end"].map(|s| land.names.number(&content::veil(s)));
         let mut t = Threshold {
             cfg,
@@ -722,6 +836,7 @@ impl Plugin for Threshold {
             since: [0; 2],
             things: HashMap::new(),
             veils,
+            shade,
             now: 0,
         };
         t.put_links();
@@ -733,14 +848,14 @@ impl Plugin for Threshold {
         self.ghosts.keep_only(&[]);
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         self.now += 1;
         self.land.now = self.now;
         let players = server::online_players();
         if players.is_empty() {
             self.behind.show_all();
             self.ghosts.keep_only(&[]);
-            return Outcome::Allow;
+            return;
         }
         if self.cfg.nether_portals {
             self.search(&players);
@@ -757,30 +872,28 @@ impl Plugin for Threshold {
         }
         if self.gates.is_empty() && self.watchers.values().all(|w| w.shown.is_empty()) {
             self.behind.show_all();
-            return Outcome::Allow;
+            return;
         }
         for p in &players {
             self.step(p);
         }
         self.things_step();
         self.land.read_some(READS);
+        let turns = 1 + (self.watchers.values().filter(|w| !w.gates.is_empty()).count() / LOOKERS) as u64;
         for p in &players {
-            // (Each second tick, and not all in the same one.)
-            if (self.now + p.id as u64).is_multiple_of(2)
-                && let Some(p) = server::get_player(p.id)
-            {
+            // (In each tick: with every step one sees something else. Who was taken somewhere is there by now.)
+            if (self.now + p.id as u64).is_multiple_of(turns)
+                && let Some(p) = server::get_player(p.id) {
                 self.see(&p);
             }
         }
         if self.now.is_multiple_of(2) {
             self.show_mobs(&players);
         }
-        Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.watchers.remove(&player.id);
-        Outcome::Allow
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
@@ -821,11 +934,10 @@ impl Plugin for Threshold {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+    fn on_message(&mut self, _from: String, topic: String, _payload: String) {
         if topic == "testbench:tests?" {
-            LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
+            LOOK_TESTS.iter().for_each(|t| _ = server::publish("testbench:test", t));
         }
-        Outcome::Allow
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
@@ -834,5 +946,32 @@ impl Plugin for Threshold {
             server::refuse(&e);
         }
         Outcome::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_looks_from_where_one_will_be() {
+        let a = Opening { dim: 0, along: Along::X, at: 0, lo: 0, hi: 1, low: 0, high: 2 };
+        let way = Way::new(a, Opening { dim: 1, at: 100, ..a }, 0);
+        let mut w = Watcher::default();
+        for i in 0..20u32 {
+            w.follow(0, [1.0, 1.6, 9.0 - 0.2 * f64::from(i)], u64::from(i));
+        }
+        assert!((w.speed[2] + 0.2).abs() < 0.001 && w.speed[0] == 0.0);
+        let eye = ahead([1.0, 1.6, 5.0], w.speed, 50);
+        assert!((eye[2] - 4.4).abs() < 0.01, "{eye:?}");
+        // Right before the gate not as far, and never through it. Past its side one is on the other side at once.
+        assert_eq!(before(&way, [1.0, 1.6, 5.0], eye), eye);
+        assert!((before(&way, [1.0, 1.6, 1.5], [1.0, 1.6, 0.8])[2] - 1.2).abs() < 0.001);
+        assert_eq!(before(&way, [1.0, 1.6, 0.7], [1.0, 1.6, 0.1]), [1.0, 1.6, 0.7]);
+        assert_eq!(before(&way, [5.0, 1.6, 0.7], [5.0, 1.6, 0.1]), [5.0, 1.6, 0.1]);
+        // A teleport is no run, and who stops is where they are.
+        w.follow(0, [300.0, 1.6, 5.0], 20);
+        assert_eq!(w.speed, [0.0; 3]);
+        assert_eq!(ahead([1.0; 3], w.speed, 500), [1.0; 3]);
     }
 }

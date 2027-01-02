@@ -282,7 +282,7 @@ impl Ghosts {
         let looks = visible(&data);
         let id = match sort {
             // (Fireworks, clouds and the like are none of what is told of above.)
-            Sort::Mob if server::get_mob(e.id).is_none() => return Err("it is no mob".into()),
+            Sort::Mob if server::mob(e.id).is_none() => return Err("it is no mob".into()),
             Sort::Person => {
                 let npc = Npc { watches: 0.0, immovable: true, invulnerable: true, ..server::get_npc(e.id).ok_or("it is gone")? };
                 let id = npc.spawn(at)?.id;
@@ -398,7 +398,7 @@ impl Ghosts {
                         return false;
                     }
                     if (off || moved) && g.rides.is_none() {
-                        server::teleport(g.id, place);
+                        let _ = server::teleport(g.id, place);
                     }
                     (g.at, g.yaw, g.pitch) = (at, yaw, pitch);
                     true
