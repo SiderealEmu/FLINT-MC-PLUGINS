@@ -121,11 +121,11 @@ dependencies = [
 
 [[package]]
 name = "compendium"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
- "flint-plugin 0.156.0",
+ "flint-plugin 0.157.0",
  "impact",
- "panels",
+ "panels-157",
 ]
 
 [[package]]

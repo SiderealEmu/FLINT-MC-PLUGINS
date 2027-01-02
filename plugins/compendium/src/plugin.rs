@@ -195,15 +195,14 @@ impl Plugin for Compendium {
         })
     }
 
-    fn on_timer(&mut self, task: u32) -> Outcome {
+    fn on_timer(&mut self, task: u32) {
         if task == self.asks {
             self.made.clear();
-            server::publish("compendium:recipes?", "");
+            let _ = server::publish("compendium:recipes?", "");
         }
-        Outcome::Allow
     }
 
-    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) {
         if topic == "compendium:recipes" {
             let room = MOST_MADE.saturating_sub(self.made.values().map(Vec::len).sum());
             let mut bad = 0;
@@ -213,7 +212,6 @@ impl Plugin for Compendium {
             }
             self.made.entry(from).or_default().extend(read);
         }
-        Outcome::Allow
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
@@ -228,7 +226,7 @@ impl Plugin for Compendium {
         if item.is_none_or(|i| i.id != BOOK) {
             return Outcome::Allow;
         }
-        if block.is_some_and(|b| panels::answers_clicks(&server::get_block(b)) && !player.sneaking) {
+        if block.is_some_and(|b| panels::answers_clicks(&server::block(b)) && !player.sneaking) {
             return Outcome::Allow;
         }
         let now = server::current_tick();
@@ -238,15 +236,15 @@ impl Plugin for Compendium {
         Outcome::Cancel
     }
 
-    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) {
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.pressed(&player, press);
-            return Outcome::Allow;
+            return;
         }
         if self.searching.get(&player.id).is_none_or(|s| s.0 != form) {
-            return Outcome::Allow;
+            return;
         }
-        let Some((_, was)) = self.searching.remove(&player.id) else { return Outcome::Allow };
+        let Some((_, was)) = self.searching.remove(&player.id) else { return };
         let (page, mut trail) = was.unwrap_or((Page::new(List::Home), Vec::new()));
         let text = match response {
             FormResponse::Values(v) => match v.first() {
@@ -264,14 +262,12 @@ impl Plugin for Compendium {
             }
             self.find(&player, &text, trail);
         }
-        Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.reading.remove(&player.id);
         self.panels.forget(player.id);
         self.searching.remove(&player.id);
         self.last_use.remove(&player.id);
-        Outcome::Allow
     }
 }

@@ -52,7 +52,7 @@ def main():
         return page.look().names()
 
     def search(words):
-        page.click("Search for anything")
+        page.click("Search...")
         title = dialog(me) or {}
         form = (title.get("actions") or [{}])[0].get("action", {}).get("additions", {}).get("form", -1)
         me.chat.clear()
@@ -88,7 +88,7 @@ def main():
     # A big category has groups, and they have pages.
     page.pick("Building Blocks")
     groups = page.every()
-    expect({"Stairs", "Slabs", "Doors", "The rest"} <= set(groups), f"a big category has groups ({groups})")
+    expect({"Stairs", "Slabs", "Doors", "Other"} <= set(groups), f"a big category has groups ({groups})")
     page.click("Previous page")
     page.pick("Stairs")
     first = page.names()
@@ -99,7 +99,7 @@ def main():
     expect(page.names() == first, "and leads back to the first")
     page.click("Back")
     expect(has("Slabs"), "Back leads to the groups")
-    page.click("All categories")
+    page.click("All Categories")
     expect(has("Create") and not has("Back"), "and the house to the categories")
     page.pick("Create")
     groups = page.every()
@@ -111,7 +111,7 @@ def main():
     expect(not has("Take"), "in survival nothing can be taken out")
     page.click("Stick")
     expect(opened("Stick"), f"a click on an ingredient shows how that is made ({page.body})")
-    page.click("Used in")
+    page.click("Uses")
     expect(has("Next recipe"), f"the other side shows what it is used for ({page.names()})")
     page.click("Back")
     expect(opened("Diamond Pickaxe"), f"Back leads to the item before ({page.names()})")
@@ -128,7 +128,7 @@ def main():
     search("create wheat flour")
     expect(has("Wheat Flour", "Millstone", "Wheat"), f"a plugin's machine recipe shows the machine ({page.names()})")
     search("qqzz")
-    expect(set(page.names()) <= {"Back", "qqzz", "All categories", "Close"}, f"a search can find nothing ({page.names()})")
+    expect(set(page.names()) <= {"Back", "qqzz", "All Categories", "Close"}, f"a search can find nothing ({page.names()})")
 
     # Creative players take things out.
     me.close()
