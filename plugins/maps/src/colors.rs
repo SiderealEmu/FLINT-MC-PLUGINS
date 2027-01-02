@@ -1,5 +1,6 @@
 //! What colour blocks are: tables of numbers made by `tools/block_colors.py`.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -46,18 +47,28 @@ pub fn base_name(state: &str) -> &str {
     name.strip_prefix("minecraft:").unwrap_or(name)
 }
 
-pub fn look(name: &str) -> Option<&'static Look> {
-    static T: OnceLock<HashMap<&'static str, Look>> = OnceLock::new();
-    let table = T.get_or_init(|| {
-        let line = |l: &'static str| {
-            let mut w = l.split(' ');
-            let name = w.next()?;
-            let (top, side, tint, cover) = (hex(w.next()?)?, hex(w.next()?)?, w.next()?.as_bytes(), w.next()?.parse().ok()?);
-            Some((name, Look { top, side, tint: [*tint.first()?, *tint.get(1)?], cover }))
-        };
-        BLOCKS.lines().filter_map(line).collect()
-    });
-    table.get(name)
+/// The line of a block. They are in order, so none has to be read but those on the way: a job starts
+/// with nothing, and would have to read all of them for the few blocks it meets.
+fn line(name: &str) -> Option<&'static str> {
+    let (mut from, mut to) = (0, BLOCKS.len());
+    while from < to {
+        let middle = (from + to) / 2;
+        let start = BLOCKS.as_bytes()[from..middle].iter().rposition(|b| *b == b'\n').map_or(from, |n| from + n + 1);
+        let end = BLOCKS.as_bytes()[middle..to].iter().position(|b| *b == b'\n').map_or(to, |n| middle + n);
+        let (found, rest) = BLOCKS[start..end].split_once(' ')?;
+        match name.cmp(found) {
+            Ordering::Equal => return Some(rest),
+            Ordering::Less => to = start,
+            Ordering::Greater => from = end + 1,
+        }
+    }
+    None
+}
+
+pub fn look(name: &str) -> Option<Look> {
+    let mut w = line(name)?.split(' ');
+    let (top, side, tint, cover) = (hex(w.next()?)?, hex(w.next()?)?, w.next()?.as_bytes(), w.next()?.parse().ok()?);
+    Some(Look { top, side, tint: [*tint.first()?, *tint.get(1)?], cover })
 }
 
 pub fn biome(name: &str) -> &'static Biome {
@@ -106,6 +117,10 @@ mod tests {
     #[test]
     fn the_tables_read() {
         assert_eq!(BLOCKS.lines().count(), BLOCKS.lines().filter(|l| look(l.split(' ').next().unwrap()).is_some()).count());
+        assert!(BLOCKS.lines().is_sorted());
+        for none in ["", "a", "stonf", "zzz", "grass_bloc", "grass_block ", "acacia_button\n"] {
+            assert!(look(none).is_none(), "{none:?}");
+        }
         assert_eq!(look("grass_block").unwrap().tint, [b'g', b'-']);
         assert_eq!(biome("minecraft:swamp").grass, [0x6a, 0x70, 0x39]);
         assert_eq!(biome("nope:nope").water, biome("plains").water);

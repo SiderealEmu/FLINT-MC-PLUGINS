@@ -15,13 +15,11 @@
 use crate::colors::{self, Biome, Rgb};
 use crate::scan::{Chunk, Kind};
 use crate::tile::join;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 pub const SIDE: usize = 32;
 /// The tile with one more block around it.
 const WIDE: usize = SIDE + 2;
-const LAYER: usize = WIDE * WIDE;
 
 #[derive(serde::Serialize)]
 struct Header<'a> {
@@ -32,14 +30,24 @@ struct Header<'a> {
 /// one chunk north west of the tile.
 pub type Around = [Option<Rc<Chunk>>; 16];
 
-const OPAQUE: u8 = 1;
-/// Air or something to see through that the sky or the open above reaches.
-const OPEN: u8 = 2;
-const WATER: u8 = 4;
-/// Part of the roof that is cut off: not shown.
-const CUT: u8 = 8;
-/// Nothing there to draw.
-const AIR: u8 = 16;
+/// A row of cells from west to east, the tile's own and one more on each side: a bit for each, so that
+/// what shows is found for all of them at once.
+#[derive(Clone, Copy, Default)]
+struct Row {
+    opaque: u64,
+    /// Air or something to see through that the sky or the open above reaches.
+    open: u64,
+    water: u64,
+    /// Something to draw if a side of it shows: no air, and not cut off with the roof.
+    seen: u64,
+}
+
+/// The tile's own cells in a row.
+const OWN: u64 = ((1 << SIDE) - 1) << 1;
+/// What a block state is, as a bit in each 16 of a number, so that a row's are gathered in one go.
+const OPAQUE: u64 = 1;
+const WATER: u64 = 1 << 16;
+const AIR: u64 = 1 << 32;
 
 /// The file of a 3D tile, not packed yet; None when there is nothing to show. `roof`: cut the bedrock roof
 /// off (the Nether).
@@ -52,110 +60,117 @@ pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
     }
     // One layer of open sky over the highest block and one of ground under the lowest.
     let layers = (top - bottom + 3) as usize;
-    let mut cells = vec![0u8; layers * LAYER];
-    // Layer by layer, as the chunks have them: `above` tells for each column how far down it is open.
-    let mut above: Vec<Option<i32>> = (0..LAYER)
-        .map(|i| {
-            let (wx, wz) = (i % WIDE + 15, i / WIDE + 15);
-            around[wz / 16 * 4 + wx / 16].as_ref().and_then(|c| start(c, wx % 16, wz % 16, roof))
-        })
-        .collect();
+    let mut rows = vec![Row::default(); layers * WIDE];
+    // The Nether: where in each column the roof ends that is cut off.
+    let ends: Vec<[i32; WIDE]> = (0..if roof { WIDE } else { 0 }).map(|z| std::array::from_fn(|x| end_of_roof(around, x + 15, z + 15))).collect();
     // What each block state is, once for a chunk.
-    let marks: Vec<Vec<u8>> = around
+    let marks: Vec<Vec<u64>> = around
         .iter()
         .map(|c| {
             let c = c.iter().flat_map(|c| c.kinds.iter().zip(&c.opaque));
             c.map(|(kind, solid)| if *solid { OPAQUE } else { 0 } | if *kind == Kind::Water { WATER } else { 0 } | if *kind == Kind::Air { AIR } else { 0 }).collect()
         })
         .collect();
+    // Downwards, layer by layer as the chunks have them: the columns still open to the sky, or to the view
+    // from above.
+    let mut above = [u64::MAX; WIDE];
     for l in (0..layers).rev() {
         let y = bottom + l as i32 - 1;
-        for z in 0..WIDE {
+        for (z, above) in above.iter_mut().enumerate() {
+            let (mut row, mut lit, mut air) = (Row::default(), 0, 0);
             // The row's pieces: the last column of one chunk, all of two, the first of the next.
-            for (cx, from, to) in [(0, 0, 1), (1, 1, 17), (2, 17, 33), (3, 33, 34)] {
+            for (cx, from, n) in [(0, 0, 1), (1, 1, 16), (2, 17, 16), (3, 33, 1)] {
                 let which = (z + 15) / 16 * 4 + cx;
-                let row = l * LAYER + z * WIDE;
-                let cells = &mut cells[row + from..row + to];
+                let bits = ((1 << n) - 1) << from;
                 let Some(chunk) = around[which].as_ref().filter(|c| y >= c.data.min_y) else {
                     // Not made yet: shut, so the edge of the world has no walls.
-                    cells.fill(OPAQUE);
+                    row.opaque |= bits;
                     continue;
                 };
                 let at = (y - chunk.data.min_y) as usize * 256 + (z + 15) % 16 * 16 + (from + 15) % 16;
-                let n = to - from;
                 let Some(states) = chunk.data.blocks.get(at..at + n) else {
-                    cells.fill(OPEN | AIR);
+                    air |= bits;
+                    lit |= bits;
                     continue;
                 };
-                let light = &chunk.data.light[at..at + n];
-                let above = &mut above[z * WIDE + from..z * WIDE + to];
-                for (((cell, s), light), above) in cells.iter_mut().zip(states).zip(light).zip(above) {
-                    let mark = marks[which][*s as usize];
-                    *cell = if above.is_some_and(|a| y > a) {
-                        // The roof: gone, but nothing behind it opens either.
-                        mark & OPAQUE | CUT
-                    } else if mark & OPAQUE != 0 {
-                        // Under the first solid block only the light of the sky tells.
-                        *above = None;
-                        OPAQUE
-                    } else if above.is_some() || !roof && light >> 4 > 0 {
-                        mark | OPEN
-                    } else {
-                        mark
-                    };
+                let marks = marks[which].as_slice();
+                // (With a number known beforehand there is no loop left, which costs more than what is done in it.)
+                let m = match states.first_chunk::<16>() {
+                    Some(states) => (0..16).fold(0, |m, i| m | marks[states[i] as usize] << i),
+                    None => marks[states[0] as usize],
+                };
+                row.opaque |= (m & 0xffff) << from;
+                row.water |= (m >> 16 & 0xffff) << from;
+                air |= (m >> 32) << from;
+                // Under the first solid block only the light of the sky tells.
+                if !roof && bits & *above & !row.opaque != bits & !row.opaque {
+                    lit |= in_light(&chunk.data.light[at..at + n]) << from;
                 }
             }
+            // The roof: gone, but nothing behind it opens either. (`lit` is over the highest block here.)
+            let cut = ends.get(z).map_or(0, |e| e.iter().enumerate().fold(0, |m, (x, end)| m | ((y > *end) as u64) << x)) & !lit;
+            row.water &= !cut;
+            *above &= !row.opaque | cut;
+            row.open = !row.opaque & !cut & (*above | lit);
+            row.seen = !cut & (row.opaque | row.open & !air);
+            rows[l * WIDE + z] = row;
         }
     }
 
     let mut looks: Vec<String> = Vec::new();
-    let mut numbers: HashMap<(usize, u16, u8), u16> = HashMap::new();
+    // The place in `looks` of each block state in each biome of a chunk, or `NEW`.
+    const NEW: u16 = u16::MAX;
+    let mut numbers = own.map(|c| c.map_or(Vec::new(), |c| vec![NEW; c.data.palette.len() * c.data.biomes.len()]));
     let mut out: Vec<(u32, u16, u8)> = Vec::new();
-    // Down, up, north, south, west, east.
-    let steps = [-(LAYER as isize), LAYER as isize, -(WIDE as isize), WIDE as isize, -1, 1];
     for l in 1..layers - 1 {
+        let y = bottom + l as i32 - 1;
         for z in 0..SIDE {
-            // Most rows are deep in the ground or up in the air: nothing open in or around them, or
-            // nothing in them.
-            let row = l * LAYER + (z + 1) * WIDE + 1;
-            let any = |from: usize| cells[from..from + SIDE].iter().fold(0, |m, c| m | c);
-            let own_row = &cells[row..row + SIDE];
-            if own_row.iter().all(|c| c & AIR != 0) || [row - 1, row + 1, row - WIDE, row + WIDE, row - LAYER, row + LAYER].into_iter().fold(any(row), |m, r| m | any(r)) & OPEN == 0 {
+            let r = l * WIDE + z + 1;
+            let me = rows[r];
+            let mut left = me.seen & OWN;
+            if left == 0 {
                 continue;
             }
-            for x in 0..SIDE {
+            let (west, east) = (|b: u64| b << 1, |b: u64| b >> 1);
+            let side = |n: Row| me.opaque & n.open | me.water & !(n.opaque | n.water) | !(me.opaque | me.water) & !n.opaque;
+            let moved = |by: fn(u64) -> u64| Row { opaque: by(me.opaque), open: by(me.open), water: by(me.water), seen: by(me.seen) };
+            // Down, up, north, south, west, east.
+            let sides = [rows[r - WIDE], rows[r + WIDE], rows[r - 1], rows[r + 1], moved(west), moved(east)].map(side);
+            left &= sides.iter().fold(0, |m, s| m | s);
+            while left != 0 {
+                let bit = left.trailing_zeros();
+                left &= left - 1;
+                let x = bit as usize - 1;
                 let which = z / 16 * 2 + x / 16;
                 let Some(chunk) = own[which] else { continue };
-                let (bx, bz, y) = (x % 16, z % 16, bottom + l as i32 - 1);
-                let at = row + x;
-                if cells[at] & AIR != 0 {
-                    continue;
-                }
+                let (bx, bz) = (x % 16, z % 16);
+                let solid = me.opaque >> bit & 1 == 1;
+                let sides = sides.iter().enumerate().fold(0u32, |m, (i, s)| m | ((s >> bit & 1) as u32) << i);
                 let Some(s) = chunk.state(bx, y, bz) else { continue };
-                let near = steps.map(|d| cells[(at as isize + d) as usize]);
-                let me = cells[at];
-                let shows = |n: u8| if me & OPAQUE != 0 { n & OPEN != 0 } else if me & WATER != 0 { n & (OPAQUE | WATER) == 0 } else { n & OPAQUE == 0 };
-                let sides = near.iter().enumerate().filter(|(_, n)| shows(**n)).fold(0u32, |m, (i, _)| m | 1 << i);
-                if sides == 0 || me & CUT != 0 || me & (OPAQUE | OPEN) == 0 {
-                    continue;
-                }
                 let biome = chunk.data.surface_biomes[bz * 16 + bx];
-                let look = match numbers.get(&(which, s, biome)) {
-                    Some(n) => *n,
-                    None => {
+                let number = &mut numbers[which][s as usize * chunk.data.biomes.len() + biome as usize];
+                let look = match *number {
+                    NEW => {
                         let state = &chunk.data.palette[s as usize];
                         let text = look(state, chunk.data.map_colors[s as usize], colors::biome(&chunk.data.biomes[biome as usize]));
                         let n = looks.iter().position(|l| *l == text).unwrap_or_else(|| {
                             looks.push(text);
                             looks.len() - 1
                         }) as u16;
-                        numbers.insert((which, s, biome), n);
+                        *number = n;
                         n
                     }
+                    n => n,
                 };
                 // The light on it is the light of the brightest place it borders on.
                 let mut light = chunk.light_at(bx, y, bz);
-                if me & OPAQUE != 0 {
+                let i = (y - chunk.data.min_y) as usize * 256 + bz * 16 + bx;
+                if solid && (1..15).contains(&bx) && (1..15).contains(&bz) && i >= 256 && i + 256 < chunk.data.light.len() {
+                    // All of them in the same chunk, as most are.
+                    for n in [i - 256, i + 256, i - 16, i + 16, i - 1, i + 1].map(|i| chunk.data.light[i]) {
+                        light = (light.0.max(n >> 4), light.1.max(n & 15));
+                    }
+                } else if solid {
                     for (dx, dy, dz) in [(0, -1, 0), (0, 1, 0), (0, 0, -1i32), (0, 0, 1), (-1i32, 0, 0), (1, 0, 0)] {
                         let (wx, wz) = ((x as i32 + dx + 16) as usize, (z as i32 + dz + 16) as usize);
                         if let Some(c) = &around[wz / 16 * 4 + wx / 16] {
@@ -184,16 +199,25 @@ pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
     Some(join(b"FMV1", &Header { p: &looks }, &body))
 }
 
-/// The y from which down a column is open to the view from above, until something solid.
-fn start(chunk: &Chunk, x: usize, z: usize, roof: bool) -> Option<i32> {
-    if !roof {
-        return Some(i32::MAX);
+/// Which cells of a row the light of the sky reaches, a bit each.
+fn in_light(light: &[u8]) -> u64 {
+    let some = |l: u8| (l >> 4 != 0) as u64;
+    match light.first_chunk::<16>() {
+        Some(light) => (0..16).fold(0, |m, i| m | some(light[i]) << i),
+        None => some(light[0]),
     }
+}
+
+/// The y from which down a column under the roof of the Nether is open to the view from above, until
+/// something solid. `x` and `z` count from the corner of `around`.
+fn end_of_roof(around: &Around, x: usize, z: usize) -> i32 {
+    let Some(chunk) = &around[z / 16 * 4 + x / 16] else { return i32::MAX };
+    let (x, z) = (x % 16, z % 16);
     let mut y = chunk.data.surface[z * 16 + x].min(127);
     while y >= chunk.data.min_y && chunk.kind_at(x, y, z) != Kind::Air {
         y -= 1;
     }
-    Some(y)
+    y
 }
 
 /// Names of blocks that fill their place but let the view through.

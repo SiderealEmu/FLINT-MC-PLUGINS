@@ -2,7 +2,7 @@
 //! out tiles and the 3D ones. It takes longer than all else, and nobody in the game waits for it.
 
 use crate::config::DIMENSIONS;
-use crate::files::write_new;
+use crate::files::{write_changed, write_new};
 use crate::mesh;
 use crate::render::{Layer, NETHER, Place, TILES_AT, TileKey, ZOOMS, div, mesh_file, tile_file};
 use crate::scan::Chunk;
@@ -10,6 +10,9 @@ use crate::tile::Tile;
 use flint_plugin::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+
+/// Flat and zoomed out tiles a job has just written, so that it need not read them again.
+pub type Made = HashMap<TileKey, Tile>;
 
 /// What one job makes.
 #[derive(Clone, Default, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
@@ -33,8 +36,8 @@ impl Far {
     }
 
     /// Make the files; the paths of those that changed.
-    pub fn make(self) -> Vec<String> {
-        let mut new = put_together(TILES_AT, self.zooms);
+    pub fn make(self, made: Made) -> Vec<String> {
+        let mut new = put_together(TILES_AT, self.zooms, made);
         let mut todo: BTreeMap<Place, u16> = self.meshes.into_iter().collect();
         for (at, mask) in self.beside {
             *todo.entry(at).or_default() |= those_there(TILES_AT, at, mask);
@@ -47,7 +50,7 @@ impl Far {
 }
 
 /// Zoomed out tiles from the files of the closer ones, up to the farthest.
-fn put_together(root: &str, zooms: Vec<(TileKey, u8)>) -> Vec<String> {
+fn put_together(root: &str, zooms: Vec<(TileKey, u8)>, mut made: Made) -> Vec<String> {
     let path = |k| format!("{root}{}", tile_file(k));
     let read = |k| Tile::decode(&std::fs::read(path(k)).ok()?);
     // Closer levels first, so each is put together once.
@@ -56,15 +59,23 @@ fn put_together(root: &str, zooms: Vec<(TileKey, u8)>) -> Vec<String> {
     let mut new = Vec::new();
     while let Some(((zoom, dim, layer, x, z), quarters)) = todo.pop_first() {
         let k = (dim, layer, zoom, x, z);
+        // Nobody asks for those still closer again.
+        made.retain(|k, _| k.2 + 1 >= zoom);
         let old = read(k);
-        let mut tile = old.clone().unwrap_or_default();
+        let mut changed = old.is_none();
+        let mut tile = old.unwrap_or_default();
         for (qx, qz) in (0..4).filter(|q| quarters >> q & 1 == 1).map(|q| (q & 1, q >> 1)) {
-            if let Some(t) = read((dim, layer, zoom - 1, x * 2 + qx, z * 2 + qz)) {
-                tile.put_quarter(qx as usize, qz as usize, &t);
+            let closer = (dim, layer, zoom - 1, x * 2 + qx, z * 2 + qz);
+            let on_disk = if made.contains_key(&closer) { None } else { read(closer) };
+            if let Some(t) = made.get(&closer).or(on_disk.as_ref()) {
+                changed |= tile.put_quarter(qx as usize, qz as usize, t);
             }
         }
-        if old.is_none_or(|o| o != tile) {
-            new.extend(write_new(&path(k), &tile.encode()));
+        if changed {
+            if let Some(path) = write_changed(&path(k), &tile) {
+                new.push(path);
+                made.insert(k, tile);
+            }
             if let Some((k, quarter)) = parent(k) {
                 *todo.entry(order(k)).or_default() |= quarter;
             }
@@ -133,12 +144,19 @@ mod tests {
         write_new(&format!("{root}{}", tile_file(k)), &t.encode()).unwrap();
         let up = parent(k).unwrap();
         assert_eq!(up, ((0, Layer::Surface, 1, -1, 1), 2));
-        let new = put_together(&root, vec![up]);
+        let new = put_together(&root, vec![up], Made::new());
         assert_eq!(new.len(), ZOOMS as usize - 1);
         assert!(new[4].ends_with("/surface/5/-1_0.fmt"), "{}", new[4]);
         let far = Tile::decode(&std::fs::read(&new[0]).unwrap()).unwrap();
         assert_eq!((far.cells[64].block, far.cells[63].block, far.blocks.as_slice()), (1, 0, &[String::new(), "stone".into()][..]));
-        assert!(put_together(&root, vec![up]).is_empty(), "nothing is new");
+        assert!(put_together(&root, vec![up], Made::new()).is_empty(), "nothing is new");
+        // From memory the same comes of it as from the files.
+        let files = || new.iter().map(|f| std::fs::read(f).unwrap()).collect::<Vec<_>>();
+        let before = files();
+        new.iter().for_each(|f| std::fs::remove_file(f).unwrap());
+        std::fs::remove_file(format!("{root}{}", tile_file(k))).unwrap();
+        assert_eq!(put_together(&root, vec![up], [(k, t)].into()), new);
+        assert!(before == files());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

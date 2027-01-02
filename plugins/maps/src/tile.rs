@@ -146,8 +146,10 @@ impl Tile {
     }
 
     /// Put a tile of the next closer zoom in, at half its size; `qx` and `qz` (0 or 1) are the
-    /// quarter it covers. Each cell shows the most common block of the four it stands for.
-    pub fn put_quarter(&mut self, qx: usize, qz: usize, from: &Tile) {
+    /// quarter it covers. Each cell shows the most common block of the four it stands for. False when
+    /// nothing changed.
+    pub fn put_quarter(&mut self, qx: usize, qz: usize, from: &Tile) -> bool {
+        let mut changed = false;
         let blocks: Vec<u16> = from.blocks.iter().map(|b| place(&mut self.blocks, b) as u16).collect();
         let biomes: Vec<u8> = from.biomes.iter().map(|b| place(&mut self.biomes, b).min(255) as u8).collect();
         for z in 0..SIDE / 2 {
@@ -165,9 +167,12 @@ impl Tile {
                     best.block = blocks[best.block as usize];
                     best.biome = biomes[best.biome as usize];
                 }
-                self.cells[(qz * SIDE / 2 + z) * SIDE + qx * SIDE / 2 + x] = best;
+                let cell = &mut self.cells[(qz * SIDE / 2 + z) * SIDE + qx * SIDE / 2 + x];
+                changed |= *cell != best;
+                *cell = best;
             }
         }
+        changed
     }
 
     /// Whether a chunk of it was ever drawn; its place as for `put`.
