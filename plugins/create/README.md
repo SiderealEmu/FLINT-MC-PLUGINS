@@ -202,6 +202,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   facing the cabin, are its floors. A redstone signal on a floor's contact, or using it
   with an empty hand, calls the cabin there; it speeds up and slows down as Create's does,
   and the floor's contact pulses when it arrives.
+- **Restarts:** pistons, pulleys, elevators and gantries that are on their way when the server stops
+  go on from there when it is back, with all they carry. That holds for a killed server too, where
+  the world is a few minutes older than what Create has noted. (Until 0.1.26 the end of a piston's
+  arm took the place of a block it pushed, a pulley's rope came down short or long, an elevator's
+  cabin was put down between floors, and a gantry stood still.)
 - **Minecart contraptions:** Flint has no rails of a plugin's own, so the cart assembler
   goes *under* a vanilla rail. What stands on the rail (and what is joined to it) rides a
   minecart that rolls over the assembler, turning as the cart turns, its drills and
@@ -370,12 +375,6 @@ start 12 80 3
 
 Send it after the last block is set. A message with a line that makes no sense is left alone
 as a whole.
-
-Pistons, pulleys, elevators and gantries that are on their way when the server stops go on from
-there when it is back, with all they carry. That holds for a killed server too, where the world is
-a few minutes older than what Create has noted. (Until 0.1.26 the end of a piston's arm took the
-place of a block it pushed, a pulley's rope came down short or long, an elevator's cabin was put
-down between floors, and a gantry stood still.)
 
 Until 0.1.25 a server's restart lost the glue of whatever was turning or moving. Where the glue
 of a built-in machine was, only its builder knows. So Create asks about each bearing from that
