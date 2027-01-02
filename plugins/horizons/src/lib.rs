@@ -20,6 +20,7 @@ use flint_plugin::storage;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use wire::{No, Said, Section};
@@ -368,12 +369,38 @@ impl Horizons {
     }
 }
 
+/// There as long as Daybreak is, whose shaders let the land melt into the sky where it ends. (`content` runs
+/// before a plugin can ask who else is there, so it goes by the last start.)
+fn shaders() -> PathBuf {
+    flint_plugin::data_dir().join("with-daybreak")
+}
+
+fn note_shaders() {
+    let there = server::plugins().iter().any(|p| p.id == "daybreak");
+    if there != shaders().exists() {
+        let done = if there { std::fs::write(shaders(), "") } else { std::fs::remove_file(shaders()) };
+        if let Err(e) = done {
+            flint_plugin::warn!("cannot note who brings the shaders: {e}");
+        }
+    }
+}
+
 impl Plugin for Horizons {
+    fn content() -> Content {
+        // (Any setting of the look turns the shaders on, so without Daybreak there must be none.)
+        if !shaders().exists() {
+            return Content::new();
+        }
+        let config = Config::read(&flint_plugin::config_text(config::DEFAULT)).unwrap_or_default();
+        Content::new().look("far.reach", config.distance * 16)
+    }
+
     fn enable() -> Result<Self, String> {
         let config = Config::read(&flint_plugin::config_text(config::DEFAULT)).unwrap_or_else(|e| {
             flint_plugin::warn!("config.toml is not right, so the usual settings count: {e}");
             Config::default()
         });
+        note_shaders();
         server::open_mod_channel(wire::CHANNEL)?;
         Command::new("horizons").description("Show Distant Horizons LOD streaming stats").usage("/horizons").op_level(2).register()?;
         server::schedule(PERIOD, PERIOD);
