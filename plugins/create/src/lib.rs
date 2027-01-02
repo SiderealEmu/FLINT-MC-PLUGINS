@@ -19,6 +19,7 @@ pub mod blueprint;
 pub mod blocks;
 pub mod cardboard;
 pub mod carried;
+pub mod lost;
 pub mod creative;
 pub mod worldgen;
 pub mod crafter;

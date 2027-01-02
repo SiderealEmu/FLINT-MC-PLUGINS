@@ -855,6 +855,34 @@ pub fn come(id: i32, from: &Location, d: Dir) -> Option<f32> {
     Some(((at.x - from.x) * f64::from(x) + (at.y - from.y) * f64::from(y) + (at.z - from.z) * f64::from(z)) as f32)
 }
 
+/// How far from its machine at `k` to put down what it had on its way at `n` along `d`: on the
+/// nearest block between `least` and `most` where the machine's own end and its load (which begins
+/// one block further) have room, and if there is none, on the nearest.
+pub fn nearest_room(k: &Key, d: Dir, load: Option<i32>, n: f32, least: f32, most: f32) -> f32 {
+    let cells: Vec<Pos> = load.map(server::structure_blocks).unwrap_or_default().iter().map(|b| Pos::new(b.x, b.y, b.z)).collect();
+    let free = |p: Pos| {
+        let s = block(k.0, p);
+        !needs_moving(&s) || matches!(world::id(&s), crate::piston::HEAD | crate::piston::POLE | crate::pulley::ROPE | crate::pulley::MAGNET)
+    };
+    let nearest = n.round().clamp(least, most);
+    let (least, most) = (least as i32, most as i32);
+    let fits = |m: i32| {
+        let first = k.1.offset_by(d, m + 1);
+        (least..=most).contains(&m) && (m == 0 || free(k.1.offset_by(d, m))) && cells.iter().all(|q| free(first.add(q.x, q.y, q.z)))
+    };
+    let from = nearest as i32;
+    (0..=(most - least).min(64)).flat_map(|i| [from - i, from + i]).find(|m| fits(*m)).map_or(nearest, |m| m as f32)
+}
+
+/// Puts a structure down on the nearest block.
+pub fn put_down_near(c: &mut Create, id: i32) -> bool {
+    let _ = server::drive_structure(id, StructureMotion::STILL);
+    if let Some(at) = server::get_structure(id).map(|s| s.at) {
+        let _ = server::move_structure(id, Vec3::new(at.x.floor() + 0.5, at.y.floor() + 0.5, at.z.floor() + 0.5), Turn::NONE, 0);
+    }
+    land(c, id)
+}
+
 /// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
 /// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
 /// crops and plant them again, ploughs break plants and turn dirt to farmland.

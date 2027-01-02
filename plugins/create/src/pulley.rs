@@ -9,6 +9,7 @@
 
 use crate::contraption;
 use crate::kinetics::{Dir, Kind, Pos};
+use crate::lost::Stray;
 use crate::plugin::Create;
 use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
@@ -31,7 +32,6 @@ pub struct Run {
     /// Blocks a tick (down when positive), and the length it stops at.
     pub v: f32,
     pub limit: f32,
-    pub moving: Vec<Pos>,
 }
 
 #[derive(Clone, Debug)]
@@ -54,9 +54,20 @@ fn below(k: &Key, n: i32) -> Pos {
 fn save(c: &Create, k: &Key) {
     if let Some(p) = c.pulleys.get(k) {
         let offset = p.run.as_ref().map(|r| r.limit).unwrap_or(p.offset);
-        let run = p.run.as_ref().map(|r| format!("{}|{}", contraption::uuid(r.magnet), r.load.map(contraption::uuid).unwrap_or_default())).unwrap_or_default();
+        let run = p.run.as_ref().map(|r| format!("{}|{}|{}", contraption::uuid(r.magnet), r.load.map(contraption::uuid).unwrap_or_default(), r.from)).unwrap_or_default();
         save_thing(k, "pulley", format!("{offset}|{run}"));
     }
+}
+
+/// A move that was under way when the server stopped: the uuids of its structures, and the rope's
+/// length it started from and was going to.
+#[derive(Clone, Debug)]
+pub struct Orphan {
+    pub k: Key,
+    pub magnet: String,
+    pub load: String,
+    pub from: f32,
+    pub limit: f32,
 }
 
 pub fn load(c: &mut Create, k: Key, data: &str) {
@@ -65,31 +76,91 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
     c.pulleys.insert(k, Pulley { offset, run: None, tried: 0.0, problem: None });
     let (magnet, load) = (p.get(1).copied().unwrap_or(""), p.get(2).copied().unwrap_or(""));
     if !magnet.is_empty() {
-        c.pulley_orphans.push((k, magnet.to_string(), load.to_string()));
+        // (Until 0.1.26 it was not saved where it came from.)
+        let from = p.get(3).and_then(|s| s.parse().ok()).unwrap_or(if offset > 0.0 { 0.0 } else { MAX_ROPE as f32 });
+        c.pulley_orphans.push(Orphan { k, magnet: magnet.to_string(), load: load.to_string(), from, limit: offset });
     }
 }
 
-/// After a restart, a load left moving is put down on the nearest block and the rope
-/// hung down to where the pulley was taking it.
+/// After a restart: the load is put down on the nearest block with the rope above it, and goes
+/// on from there with its shaft.
 fn restore(c: &mut Create) {
-    for (k, magnet, load) in std::mem::take(&mut c.pulley_orphans) {
-        let Some(p) = c.pulleys.get(&k).cloned() else { continue };
-        if contraption::find(&magnet).is_none() && crate::away::wait_for(&k, &magnet) {
-            c.pulley_orphans.push((k, magnet, load));
+    for o in std::mem::take(&mut c.pulley_orphans) {
+        if !c.pulleys.contains_key(&o.k) {
             continue;
         }
-        if let Some(id) = contraption::find(&load) {
-            let _ = server::drive_structure(id, StructureMotion::STILL);
-            if let Some(st) = server::get_structure(id) {
-                let at = st.at;
-                let _ = server::move_structure(id, Vec3::new(at.x.floor() + 0.5, at.y.floor() + 0.5, at.z.floor() + 0.5), Turn::NONE, 0);
+        let (magnet, load) = (contraption::find(&o.magnet), contraption::find(&o.load));
+        // (One wait for both: two would take turns for ever.)
+        let missing = if magnet.is_none() { Some(&o.magnet) } else { Some(&o.load).filter(|u| load.is_none() && !u.is_empty()) };
+        if missing.is_some_and(|u| crate::away::wait_for(&o.k, u)) {
+            for id in magnet.into_iter().chain(load) {
+                let _ = server::drive_structure(id, StructureMotion::STILL);
             }
-            contraption::land(c, id);
+            c.pulley_orphans.push(o);
+            continue;
         }
-        if let Some(id) = contraption::find(&magnet) {
-            server::remove_entity(id);
+        if let Some(magnet) = magnet {
+            resume(c, o.k, magnet, load, (o.from.min(o.limit), o.from.max(o.limit)));
+            continue;
         }
-        hang(&k, 0, p.offset as i32);
+        // The world is from before a crash: as much rope is out as hangs there.
+        if let Some(id) = load {
+            contraption::put_down_near(c, id);
+        }
+        let n = hanging(&o.k);
+        if n > 0 {
+            hang(&o.k, n, n);
+        }
+        if let Some(p) = c.pulleys.get_mut(&o.k) {
+            p.offset = n as f32;
+        }
+        save(c, &o.k);
+    }
+}
+
+/// How much rope hangs from it, the magnet with it.
+fn hanging(k: &Key) -> i32 {
+    (1..=MAX_ROPE).take_while(|i| matches!(world::id(&contraption::block(k.0, below(k, *i))), ROPE | MAGNET)).count() as i32
+}
+
+/// Takes a magnet and its load that are somewhere on their way: both are put down on the nearest
+/// block between `least` and `most` (`tick` does that, as often as it takes).
+fn resume(c: &mut Create, k: Key, magnet: i32, load: Option<i32>, (least, most): (f32, f32)) {
+    let magnet_at = state::block_pos(&k).center();
+    let Some(n) = contraption::come(magnet, &magnet_at, Dir::Down) else { return };
+    let limit = contraption::nearest_room(&k, Dir::Down, load, n, least, most);
+    // (The load begins right below the magnet.)
+    let load_at = load.map(|_| state::block_pos(&(k.0, below(&k, 1))).center());
+    for id in load.into_iter().chain([magnet]) {
+        let _ = server::drive_structure(id, StructureMotion::STILL);
+    }
+    if let Some(p) = c.pulleys.get_mut(&k) {
+        // (So that all rope below it goes.)
+        p.offset = n.max(hanging(&k) as f32);
+        p.run = Some(Run { magnet, load, magnet_at, load_at, from: 0.0, v: 0.0, limit });
+    }
+    save(c, &k);
+}
+
+/// A magnet nobody knows of goes back to its pulley, if that has none (lost.rs).
+pub fn take_back(c: &mut Create, s: &Stray, strays: &[Stray]) -> bool {
+    let here = crate::lost::block_of(&s.at);
+    let Some(k) = (0..=MAX_ROPE).map(|i| (here.0, here.1.add(0, i, 0))).find(|k| c.pulleys.contains_key(k)) else { return false };
+    let middle = state::block_pos(&k).center();
+    if c.pulleys[&k].run.is_some() || (middle.x - s.at.x).abs() > 0.01 || (middle.z - s.at.z).abs() > 0.01 || world::id(&contraption::block(k.0, below(&k, hanging(&k)))) == MAGNET {
+        return false;
+    }
+    c.pulley_orphans.retain(|o| o.k != k);
+    resume(c, k, s.id, crate::lost::beside(strays, &s.at, Dir::Down), (0.0, MAX_ROPE as f32));
+    true
+}
+
+/// Holds what moves: the plugin stops, and nobody would stop it at its end.
+pub fn hold_all(c: &Create) {
+    for r in c.pulleys.values().filter_map(|p| p.run.as_ref()) {
+        for id in r.load.into_iter().chain([r.magnet]) {
+            let _ = server::drive_structure(id, StructureMotion::STILL);
+        }
     }
 }
 
@@ -191,7 +262,7 @@ fn assemble(c: &mut Create, k: Key, v: f32) -> Result<(), String> {
     }
     let p = c.pulleys.get_mut(&k).ok_or("gone")?;
     p.offset = n as f32;
-    p.run = Some(Run { magnet, load: load_id, magnet_at, load_at, from: n as f32, v, limit, moving: moving.into_iter().collect() });
+    p.run = Some(Run { magnet, load: load_id, magnet_at, load_at, from: n as f32, v, limit });
     p.problem = None;
     save(c, &k);
     Ok(())
@@ -250,7 +321,7 @@ pub fn tick(c: &mut Create) {
         let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::RopePulley) { c.speed_at(&k) } else { 0.0 };
         let v = (speed / 512.0).clamp(-0.49, 0.49);
         let Some(mut p) = c.pulleys.get(&k).cloned() else { continue };
-        if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.magnet).chain(r.load))) || c.pulley_orphans.iter().any(|o| o.0 == k) {
+        if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.magnet).chain(r.load))) || c.pulley_orphans.iter().any(|o| o.k == k) {
             continue;
         }
         let Some(r) = p.run.clone() else {

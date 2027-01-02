@@ -45,16 +45,21 @@ async function player(name) {
     if (n === 'remove_entity') { me.things.delete(String(p.entity_id_self)); me.others.delete(String(p.entity_id_self)) }
     if (n === 'update_block' && p.layer === 0) me.blocks.set(cell(p.position), p.block_runtime_id)
     if (n === 'update_subchunk_blocks') for (const b of p.blocks) me.blocks.set(cell(b.position), b.runtime_id)
-    if (n === 'change_dimension') me.dimensions++
+    // (As an Xbox does it: once the loading screen is over the player looks straight ahead.)
+    if (n === 'change_dimension') {
+      me.dimensions++
+      setTimeout(() => { me.pitch = 0; c.queue('serverbound_loading_screen', { type: 2, loading_screen_id: p.loading_screen_id }) }, 200)
+    }
   })
   // (The library does not know the newest layout of every packet.)
   c.on('error', e => { if (!/Read error/.test(e && e.message)) { bad++; console.log('ERR', e && e.message) } })
   c.once('start_game', p => { me.start = p; me.at = { ...p.player_position } })
-  c.on('move_player', p => { if (me.start && String(p.runtime_id) === String(me.start.runtime_entity_id)) { me.at = { ...p.position }; me.yaw = p.yaw; me.moves.push(p) } })
+  c.on('move_player', p => { if (me.start && String(p.runtime_id) === String(me.start.runtime_entity_id)) { if (p.mode !== 'rotation') me.at = { ...p.position }; me.yaw = p.yaw; me.pitch = p.pitch; me.moves.push(p) } })
   await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 20 s')), 20000) })
   c.queue('set_local_player_as_initialized', { runtime_entity_id: me.start.runtime_entity_id })
   let tick = 1000n
   me.yaw = 0
+  me.pitch = 0
   me.step = { x: 0, z: 0 }
   const still = { x: 0, z: 0 }
   me.timer = setInterval(() => {
@@ -62,7 +67,7 @@ async function player(name) {
     me.at.x += me.step.x
     me.at.z += me.step.z
     c.queue('player_auth_input', {
-      pitch: 0, yaw: me.yaw, position: me.at, move_vector: still, head_yaw: me.yaw, input_data: ['vertical_collision'], input_mode: 'game_pad', play_mode: 'normal',
+      pitch: me.pitch, yaw: me.yaw, position: me.at, move_vector: still, head_yaw: me.yaw, input_data: ['vertical_collision'], input_mode: 'game_pad', play_mode: 'normal',
       interaction_model: 'crosshair', interact_rotation: still, tick: tick++, delta: { x: me.at.x - before.x, y: 0, z: me.at.z - before.z }, transaction: undefined, item_stack_request: undefined,
       block_action: undefined, vehicle_rotation: undefined, predicted_vehicle: undefined, analogue_move_vector: still, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: still,
     })
@@ -132,12 +137,14 @@ async function main() {
   check('there is one of everything but for its likeness', !await ok('if entity @a[nbt={Inventory:[{id:"minecraft:diamond_helmet"}]}]'))
   // Through it.
   me.moves = []
+  me.pitch = 40
   me.step = { x: 0, z: -0.2 }
   for (let i = 0; i < 60 && !me.moves.length; i++) await sleep(50)
   me.step = { x: 0, z: 0 }
   await sleep(600)
   check('walking on leads to the other side', me.at.x > 40 && me.at.x < 43 && Math.abs(me.at.z - 2.5) < 0.6, me.at)
   check('looking on in the same way, turned with the doorway', Math.abs(((me.moves[0]?.yaw ?? 0) + 90 + 540) % 360 - 180) < 2, me.moves)
+  check('and as far down as before', me.moves[0]?.pitch === 40 && me.moves[0].mode === 'teleport' && await ok('if entity @a[name=BedLooker,x_rotation=39..41]'), me.moves)
   check('without a change of dimension', me.dimensions === 0)
   check('without being put back again and again', me.moves.length <= 2, me.moves.length)
   await sleep(1500)
@@ -158,11 +165,13 @@ async function main() {
   check('a portal nobody has been through shows the Nether', me.blocks.size >= 200, me.blocks.size)
   await all([`fill -40 ${y} 41 -37 ${y} 46 stone`, `tp BedLooker -38 ${y + 1} 42.5 180 0`])
   await sleep(1000)
+  me.pitch = 55
   me.step = { x: 0, z: -0.2 }
   for (let i = 0; i < 60 && !me.dimensions; i++) await sleep(50)
   me.step = { x: 0, z: 0 }
-  await sleep(500)
+  await sleep(1000)
   check('and leads there', await ok('in the_nether if entity @a[name=BedLooker,distance=0..]'), me.at)
+  check('looking as far down as before, though the game forgot that on the way', me.pitch === 55 && await ok('if entity @a[name=BedLooker,x_rotation=54..56]'), me.moves.slice(-4))
   for (const p of [me, other]) { clearInterval(p.timer); p.c.close() }
   r.end()
   console.log(bad ? `FAILED: ${bad}` : 'PASS: all of it')
