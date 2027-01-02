@@ -29,6 +29,8 @@ pub struct Carried {
     /// Places are counted from the block the structure turns round.
     pub chassis: Vec<(Pos, Chassis)>,
     pub glue: Vec<(Pos, Pos)>,
+    /// Create's own blocks among them, which it knows by where they stand.
+    pub own: Vec<(Pos, String)>,
     /// Where that block was picked up, and some of the blocks.
     pub home: Option<Key>,
     pub telling: Vec<(Pos, String)>,
@@ -52,12 +54,13 @@ fn add(a: Pos, b: Pos) -> Pos {
 
 impl Carried {
     pub fn is_empty(&self) -> bool {
-        self.chassis.is_empty() && self.glue.is_empty()
+        self.chassis.is_empty() && self.glue.is_empty() && self.own.is_empty()
     }
 
     /// Notes where it was picked up.
     pub fn from(&mut self, home: Key, blocks: &[(Pos, String)]) {
         self.home = Some(home);
+        self.own = blocks.iter().filter(|(_, s)| s.starts_with("create:")).map(|(p, s)| (*p, world::id(s).to_string())).collect();
         let step = blocks.len().div_ceil(TELLING).max(1);
         self.telling = blocks.iter().step_by(step).map(|(p, s)| (*p, world::id(s).to_string())).collect();
     }
@@ -70,6 +73,7 @@ fn encode(c: &Carried, landed: Option<&Landed>) -> String {
         out.push(format!("home {} {}", h.0, at(&h.1)));
     }
     out.extend(c.telling.iter().map(|(p, id)| format!("block {} {id}", at(p))));
+    out.extend(c.own.iter().map(|(p, id)| format!("own {} {id}", at(p))));
     out.extend(c.chassis.iter().map(|(p, ch)| format!("chassis {} {} {}", at(p), ch.sticky, ch.range)));
     out.extend(c.glue.iter().map(|(a, b)| format!("glue {} {}", at(a), at(b))));
     if let Some(l) = landed {
@@ -94,6 +98,7 @@ fn decode(uuid: &str, text: &str) -> (Carried, Option<Landed>) {
         match (what, &n[..]) {
             ("home", &[d, x, y, z]) => c.home = Some((d as u8, Pos::new(x, y, z))),
             ("block", &[x, y, z]) => c.telling.push((Pos::new(x, y, z), words.get(3).unwrap_or(&"").to_string())),
+            ("own", &[x, y, z]) => c.own.push((Pos::new(x, y, z), words.get(3).unwrap_or(&"").to_string())),
             ("chassis", &[x, y, z, sticky, range]) => c.chassis.push((Pos::new(x, y, z), Chassis { sticky: sticky as u8, range: range as u8 })),
             ("glue", &[x, y, z, a, b, d]) => c.glue.push((Pos::new(x, y, z), Pos::new(a, b, d))),
             ("put", &[dim, x, y, z, a, b, d]) => landed.iter_mut().for_each(|l| l.glue.push(Glue { dim: dim as u8, min: Pos::new(x, y, z), max: Pos::new(a, b, d) })),
@@ -133,6 +138,8 @@ pub fn load(c: &mut Create) -> Result<(), String> {
         }
     }
     delete(CLEAN);
+    c.killed = !clean;
+    c.look_until = 100;
     if clean {
         // The world is as it was left.
         std::mem::take(&mut c.landed).iter().for_each(|l| delete(&l.uuid));
@@ -198,9 +205,15 @@ pub fn rename(c: &mut Create, old: &str, new: &str) {
     if let Some(mut was) = c.carried.remove(old) {
         was.home = None;
         was.telling.clear();
+        was.own.clear();
         lifted(c, new.to_string(), was);
         delete(old);
     }
+}
+
+/// Whether something is noted for the block at `k`.
+fn known(c: &Create, k: &Key) -> bool {
+    c.parts.contains_key(k) || c.vault_of.contains_key(k) || c.tank_of.contains_key(k) || crate::processing::saved(k).is_some()
 }
 
 /// Before the machines move: after a crash, blocks that stand where they were picked up get
@@ -224,6 +237,14 @@ pub fn tick(c: &mut Create) {
         if !w.telling.iter().all(|(p, id)| world::id(&contraption::block(dim, add(home, *p))) == id) {
             continue;
         }
+        // Its machines stand there again too, and were forgotten when they were picked up.
+        for (p, id) in &w.own {
+            let k = (dim, add(home, *p));
+            let s = contraption::block(dim, k.1);
+            if world::id(&s) == id && !known(c, &k) {
+                c.changed(crate::state::block_pos(&k), "minecraft:air", &s);
+            }
+        }
         for (a, b) in &w.glue {
             contraption::add_glue(c, dim, add(home, *a), add(home, *b));
         }
@@ -241,8 +262,9 @@ mod tests {
     fn rows_are_read_as_they_are_written() {
         let p = Pos::new;
         let mut was = Carried { chassis: vec![(p(0, 1, 0), Chassis { sticky: 5, range: 3 })], glue: vec![(p(-1, -2, 0), p(1, 5, 0))], ..Carried::default() };
-        was.from((1, p(7, -3, 9)), &(0..20).map(|i| (p(0, i, 0), "minecraft:oak_log[axis=y]".to_string())).collect::<Vec<_>>());
+        was.from((1, p(7, -3, 9)), &(0..20).map(|i| (p(0, i, 0), if i == 7 { "create:mechanical_drill[facing=up]" } else { "minecraft:oak_log[axis=y]" }.to_string())).collect::<Vec<_>>());
         assert!(was.telling.len() <= TELLING && was.telling[0] == (p(0, 0, 0), "minecraft:oak_log".into()));
+        assert_eq!(was.own, [(p(0, 7, 0), "create:mechanical_drill".to_string())]);
         assert_eq!(decode("a", &encode(&was, None)), (was.clone(), None));
         let l = Landed { uuid: "a".into(), was: was.clone(), when: 77, glue: vec![Glue { dim: 1, min: p(6, 0, 9), max: p(8, 7, 9) }], chassis: vec![(1, p(2, 2, 2))] };
         assert_eq!(decode("a", &encode(&was, Some(&l))), (was, Some(l)));

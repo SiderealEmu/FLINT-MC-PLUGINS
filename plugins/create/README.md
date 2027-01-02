@@ -371,6 +371,12 @@ start 12 80 3
 Send it after the last block is set. A message with a line that makes no sense is left alone
 as a whole.
 
+Pistons, pulleys, elevators and gantries that are on their way when the server stops go on from
+there when it is back, with all they carry. That holds for a killed server too, where the world is
+a few minutes older than what Create has noted. (Until 0.1.26 the end of a piston's arm took the
+place of a block it pushed, a pulley's rope came down short or long, an elevator's cabin was put
+down between floors, and a gantry stood still.)
+
 Until 0.1.25 a server's restart lost the glue of whatever was turning or moving. Where the glue
 of a built-in machine was, only its builder knows. So Create asks about each bearing from that
 time with `create:glue_lost`, once a player is near, and the builder answers with `create:mend`:

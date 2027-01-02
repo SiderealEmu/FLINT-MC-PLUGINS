@@ -150,7 +150,8 @@ pub struct Create {
     pub nixies: KeyMap<crate::nixie::Tube>,
     pub seats: KeyMap<crate::seat::Seat>,
     pub elevators: KeyMap<crate::elevator::Elevator>,
-    pub elevator_orphans: Vec<(Key, String)>,
+    /// (And the floor it was called to.)
+    pub elevator_orphans: Vec<(Key, String, Option<i32>)>,
     pub columns: HashMap<crate::elevator::Column, Key>,
     pub contacts: std::collections::HashSet<Key>,
     pub contacts_dirty: std::collections::HashSet<Key>,
@@ -174,7 +175,7 @@ pub struct Create {
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: KeyMap<crate::piston::Piston>,
-    pub piston_orphans: Vec<(Key, i32, String, String)>,
+    pub piston_orphans: Vec<crate::piston::Orphan>,
     pub glue: Vec<crate::contraption::Glue>,
     pub glue_first: HashMap<i32, Key>,
     /// The block each player last used glue on, and when: Bedrock sends a click again
@@ -192,12 +193,17 @@ pub struct Create {
     /// The same of structures put down a short while ago, and what to look at after a crash.
     pub landed: Vec<crate::carried::Landed>,
     pub unsure: Vec<crate::carried::Carried>,
+    /// The server was killed last time; until when to look for structures nobody knows of.
+    pub killed: bool,
+    pub look_until: u64,
+    /// Structures nobody knows of, and since when they are here.
+    pub strays: HashMap<i32, u64>,
     pub bearings: KeyMap<crate::bearing::Bearing>,
     /// The wind of the plugin Tempest, if it is there.
     pub winds: winds::Winds,
     pub bearing_orphans: Vec<(Key, String, u32)>,
     pub pulleys: KeyMap<crate::pulley::Pulley>,
-    pub pulley_orphans: Vec<(Key, String, String)>,
+    pub pulley_orphans: Vec<crate::pulley::Orphan>,
     pub carriages: KeyMap<crate::gantry::Carriage>,
     pub gantry_runs: Vec<crate::gantry::Run>,
     switch_forms: HashMap<u32, Key>,
@@ -566,6 +572,7 @@ impl Create {
         crate::seat::tick(self);
         crate::away::tick(self);
         crate::carried::tick(self);
+        crate::lost::tick(self);
         crate::elevator::tick(self);
         crate::cart::tick(self);
         crate::display::tick(self);
@@ -1142,12 +1149,17 @@ impl Plugin for Create {
     fn disable(&mut self) {
         crate::visuals::hide_all();
         crate::limbs::hide_all();
-        crate::gantry::land_all(self);
+        let all = crate::gantry::land_all(self);
+        crate::piston::hold_all(self);
+        crate::pulley::hold_all(self);
         crate::cart::land_all(self);
         crate::train::land_all(self);
         crate::extendo::clear(self);
         crate::store::flush();
-        crate::carried::stop();
+        // (Otherwise they are looked for next time.)
+        if all {
+            crate::carried::stop();
+        }
     }
 
     fn enable() -> Result<Self, String> {
@@ -1163,6 +1175,9 @@ impl Plugin for Create {
         crate::carried::load(&mut me)?;
         crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
+            if part.kind == Kind::GantryCarriage {
+                me.carriages.insert(k, Default::default());
+            }
             me.parts.insert(k, Entry { part, st });
             me.dirty.insert(k);
         }
@@ -2708,6 +2723,7 @@ impl Plugin for Create {
             crate::deployer::clear_stale_shown(&chunk);
         }
         crate::visuals::clear_stale(self, &chunk);
+        crate::lost::land_loaded(self);
         Outcome::Allow
     }
 
