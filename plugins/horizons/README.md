@@ -39,16 +39,17 @@ few chunks away from it. The times are saved, so who was away gets it on coming 
 (`src/changes.rs`). A square that looks as before is not sent.
 
 `src/wire.rs` has the messages, `src/lod.rs` how a square is packed. Both are written from what the mod's
-protocol 17 looks like (Distant Horizons 3.4); nothing of the mod is in here. A version of the mod
+protocol 17 looks like (Distant Horizons 3.4 and 3.5); nothing of the mod is in here. A version of the mod
 that speaks another protocol gets no land, and the server's log says so.
 
 ## What is not there yet
 
 - Dimensions of data packs and worlds that plugins made are not shown from afar, nor are flat worlds.
 - Blocks of other plugins look like a plain block of about their colour from afar.
-- Daybreak's shaders on Java show the far land only with a companion mod from 0.11.0 on. With 0.11.1 far
-  glass has the right brightness too.
+- Daybreak's shaders on Java need a companion mod from 0.24.0 on to show the far land (those from 0.22.0 to 0.23.1
+  turn all shaders off as soon as Distant Horizons is there). Far land has shadows with it, and melts into the sky where the
+  server's land ends, from the second start with both plugins on.
 - A slow computer takes a while to unpack much land at once, so what somebody builds can show late there.
-- The mod's own list says Minecraft 26.4 only (3.4.1): on 26.4.1 it needs a changed jar or a newer release.
+- On Minecraft 26.4.1 the mod has to be 3.5.0 or newer (and it needs Fabric API on Fabric).
 
 Tests: `cargo test` in this folder, and `tools/horizons_bot.py` on a server.

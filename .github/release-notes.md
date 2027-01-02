@@ -56,7 +56,7 @@ Some go together: `emotes` needs `guide`. `tidewright`'s engines, and the places
 
 `flint-companion-@COMPANION@.jar` is an optional mod for 26.4.1, for [Fabric](https://fabricmc.net/use/) and [NeoForge](https://neoforged.net/) alike. Plugin blocks then dig and sound like real ones, and fighting moves have their animations. You also see your own body when you look down (`embody`). With [Iris](https://modrinth.com/mod/iris) and [Sodium](https://modrinth.com/mod/sodium) it also shows `daybreak`'s light, shadows, water and lava. Bedrock needs no mod; `daybreak` works there with Vibrant Visuals.
 
-`horizons` shows land far beyond the view distance to Java players who have [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.4. That mod had no official file for 26.4.1 when this was written.
+`horizons` shows land far beyond the view distance to Java players who have [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.5.0 or newer and Fabric API. With the shaders of `daybreak` it needs the companion mod 0.24.0 or newer: with 0.22.0 to 0.23.1 the far water switches all shaders off.
 
 ## How it was tested, and what is not known yet
 
