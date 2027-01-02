@@ -57,12 +57,12 @@ pub struct Depot {
 
 const SEP: char = '\u{1f}';
 
-fn encode_stack(s: &ItemStack) -> String {
+pub fn encode_stack(s: &ItemStack) -> String {
     let ench: Vec<String> = s.enchantments.iter().map(|e| format!("{}={}", e.id, e.level)).collect();
     [s.id.clone(), s.count.to_string(), s.damage.to_string(), ench.join(";"), s.components.clone().unwrap_or_default()].join(&SEP.to_string())
 }
 
-fn decode_stack(s: &str) -> Option<ItemStack> {
+pub fn decode_stack(s: &str) -> Option<ItemStack> {
     let p: Vec<&str> = s.split(SEP).collect();
     if p.len() < 3 || p[0].is_empty() {
         return None;

@@ -192,7 +192,14 @@ pub struct Create {
     pub carried: HashMap<String, crate::carried::Carried>,
     /// The same of structures put down a short while ago, and what to look at after a crash.
     pub landed: Vec<crate::carried::Landed>,
-    pub unsure: Vec<crate::carried::Carried>,
+    pub unsure: Vec<(String, crate::carried::Carried)>,
+    /// After a crash: where machines were put down that the world may not have there.
+    pub ghosts: Vec<Vec<(Key, String)>>,
+    /// The rows of carts, trains and couplings as they are saved, those that wait for their entities, and until
+    /// when to look for these (rides.rs).
+    pub rolling: HashMap<String, String>,
+    pub ride_orphans: Vec<crate::rides::Waiting>,
+    pub ride_until: u64,
     /// The server was killed last time; until when to look for structures nobody knows of.
     pub killed: bool,
     pub look_until: u64,
@@ -573,6 +580,8 @@ impl Create {
         crate::away::tick(self);
         crate::carried::tick(self);
         crate::lost::tick(self);
+        crate::rides::tick(self);
+        crate::kept::tick(self.tick);
         crate::elevator::tick(self);
         crate::cart::tick(self);
         crate::display::tick(self);
@@ -1152,10 +1161,11 @@ impl Plugin for Create {
         let all = crate::gantry::land_all(self);
         crate::piston::hold_all(self);
         crate::pulley::hold_all(self);
-        crate::cart::land_all(self);
-        crate::train::land_all(self);
+        crate::cart::let_go();
+        crate::rides::sync(self, true);
         crate::extendo::clear(self);
         crate::store::flush();
+        crate::kept::flush();
         // (Otherwise they are looked for next time.)
         if all {
             crate::carried::stop();
@@ -1166,13 +1176,16 @@ impl Plugin for Create {
         let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
         // Schematics stay: they are what players drew, not what stands somewhere.
         worlds::storage(&["cargo/", "cargofluid/", "cargobelt/", "guest/"]);
-        worlds::tables(&["parts", "things", "packages", "fragments", "carried"])?;
+        worlds::tables(&["parts", "things", "packages", "fragments", "carried", "rides", "kept"])?;
         state::init()?;
         crate::processing::init()?;
         crate::schematic::init()?;
         crate::packages::init()?;
         crate::processing::load(&mut me)?;
+        crate::kept::load()?;
         crate::carried::load(&mut me)?;
+        crate::contraption::load_hands();
+        crate::rides::load(&mut me)?;
         crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
             if part.kind == Kind::GantryCarriage {
@@ -2724,6 +2737,7 @@ impl Plugin for Create {
         }
         crate::visuals::clear_stale(self, &chunk);
         crate::lost::land_loaded(self);
+        crate::rides::land_loaded(self);
         Outcome::Allow
     }
 

@@ -53,7 +53,7 @@ STORAGE = {
 }
 # The same in the databases: a table, and the values of a row.
 TABLES = {
-    "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("carried", ("test", "")), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
+    "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("carried", ("test", "")), ("rides", ("test", "", 0)), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
     "essentials": ([("homes", (WHO, "home", LOC)), ("places", ("warp", "test", LOC, "x", 1))], [("mail", (1, WHO, "x", 1, 0, 0, "hello")), ("worth", ("minecraft:dirt", 5))]),
     "gravestones": ([("graves", (900, WHO, "Test", "minecraft:overworld", 9000, 70, 9000, "north", "stone", "", 1, 7, "fell", "[]", 0))], []),
     "homegrown": ([("soil", ("minecraft:overworld", 9000, 70, 9000, 1, 2, 0, 0))], []),
@@ -112,9 +112,14 @@ class Server:
 
     def storage(self, plugin):
         try:
-            return json.load(open(f"{self.dir}/plugins/{plugin}/storage.json"))
+            kept = json.load(open(f"{self.dir}/plugins/{plugin}/storage.json"))
         except FileNotFoundError:
-            return {}
+            kept = {}
+        if plugin == "create":  # (Since 0.1.28 what moving structures hold is in the database.)
+            with self.db(plugin) as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'kept'").fetchone():
+                    kept |= dict(db.execute("SELECT name, data FROM kept"))
+        return kept
 
     @contextlib.contextmanager
     def db(self, plugin):

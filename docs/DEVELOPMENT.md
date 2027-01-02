@@ -103,7 +103,7 @@ Some look at one thing only:
 |---|---|
 | `advancements_bot.py` | The advancements of all plugins |
 | `create_away_bot.py`, `create_chassis_bedrock.js`, `create_glue_bedrock.js`, `create_looks_bot.py` | Create: machines left and come back to, chassis, super glue, the machines of Create's look tests |
-| `create_restart_bot.py` | Create: whether what moves keeps its glue when the server is restarted or killed, the mending of Landmarks' clock towers, and whether pistons, pulleys, elevators and gantries go on with every block |
+| `create_restart_bot.py` | Create: whether what moves keeps its glue when the server is restarted or killed, the mending of Landmarks' clock towers, and whether pistons, pulleys, elevators, gantries, loaded carts and trains go on with every block, all they hold and their couplings |
 | `homestead_others_bot.py` | Whether the other plugins leave claimed land alone |
 | `helmet_view_bedrock.js` | The view through diving helmets |
 | `leaves_bedrock.js` | Daybreak's leaves, calm and in a storm |

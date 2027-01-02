@@ -20,6 +20,8 @@ pub mod blocks;
 pub mod cardboard;
 pub mod carried;
 pub mod lost;
+pub mod rides;
+pub mod kept;
 pub mod creative;
 pub mod worldgen;
 pub mod crafter;

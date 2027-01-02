@@ -549,6 +549,7 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             MOVING_FILTERS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), f));
         }
     }
+    save_hands(&key);
     // Vaults go along with their items (`MountedStorageManager`), so taking their blocks
     // away does not spill them.
     let mut vaults: Vec<Key> = Vec::new();
@@ -699,51 +700,57 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         set_chassis(c, k, Chassis { sticky, range: ch.range });
         set.push(k);
     }
-    let moved: Vec<((String, Pos), String)> = MOVING_FILTERS.with(|m| {
-        let mut m = m.borrow_mut();
-        let mine: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == key).cloned().collect();
-        mine.into_iter().filter_map(|k| m.remove(&k).map(|f| (k, f))).collect()
-    });
-    for ((_, r), f) in moved {
-        set_controls_filter((dim, place(r)), Some(&f));
-    }
-    let hands: Vec<((String, Pos), (ItemStack, bool))> = MOVING_HANDS.with(|m| {
-        let mut m = m.borrow_mut();
-        let mine: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == key).cloned().collect();
-        mine.into_iter().filter_map(|k| m.remove(&k).map(|f| (k, f))).collect()
-    });
     for (a, b) in carried.glue {
         let (a, b) = (place(a), place(b));
         let g = Glue { dim, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
         add_glue(c, dim, g.min, g.max);
         put.push(g);
     }
-    crate::carried::landed(c, &key, put, set);
+    let laid = carried.own.iter().map(|(r, id)| ((dim, place(*r)), id.clone())).collect();
+    crate::carried::landed(c, &key, put, set, laid);
     for b in at {
         let s = server::get_block(b);
         if s.starts_with("create:") {
             c.changed(b, "minecraft:air", &s);
         }
-        if world::id(&s) == crate::deployer::DEPLOYER {
-            let r = state::key(&b);
-            if let Some((_, (h, punch))) = hands.iter().find(|((_, rp), _)| place(*rp) == r.1) {
-                let d = c.deployers.entry(r).or_default();
-                d.held = Some(h.clone());
-                d.punch = *punch;
-                let dd = d.clone();
-                crate::deployer::save_deployer(&r, &dd);
-            }
+    }
+    unpack(c, &key, dim, &place, &|_| true);
+    true
+}
+
+/// What the machines of a structure held is theirs again where its blocks are now; only of those
+/// that `mine` picks by their place in it.
+pub fn unpack(c: &mut Create, key: &str, dim: u8, place: &dyn Fn(Pos) -> Pos, mine: &dyn Fn(Pos) -> bool) {
+    for (r, f) in taken(&MOVING_FILTERS, key) {
+        if mine(r) {
+            set_controls_filter((dim, place(r)), Some(&f));
         }
     }
-    crate::belt::land(c, dim, &key, &place);
+    for (r, (h, punch)) in taken(&MOVING_HANDS, key) {
+        let k = (dim, place(r));
+        if mine(r) && world::id(&block(dim, k.1)) == crate::deployer::DEPLOYER {
+            let d = c.deployers.entry(k).or_default();
+            d.held = Some(h);
+            d.punch = punch;
+            let dd = d.clone();
+            crate::deployer::save_deployer(&k, &dd);
+        }
+    }
+    crate::belt::land(c, dim, key, place);
     // The tanks it carried have their fluid again.
-    for (r, _, fluid) in crate::cargo::take_tanks(&key) {
+    for (r, _, fluid) in crate::cargo::take_tanks(key) {
+        if !mine(r) {
+            continue;
+        }
         if let Some((f, n)) = fluid {
             crate::fluids::fill(c, &(dim, place(r)), &f, n, false);
         }
     }
     // The vaults it carried have their items again; what no longer fits drops.
-    for (r, v) in crate::cargo::take_all(&key) {
+    for (r, v) in crate::cargo::take_all(key) {
+        if !mine(r) {
+            continue;
+        }
         let k = (dim, place(r));
         for st in v.stacks {
             let mut left = crate::inv::insert(c, &k, &st.id, st.count, false);
@@ -754,7 +761,91 @@ pub fn land(c: &mut Create, id: i32) -> bool {
             }
         }
     }
-    true
+}
+
+type Held<T> = std::thread::LocalKey<std::cell::RefCell<HashMap<(String, Pos), T>>>;
+
+/// Takes out what belongs to one structure.
+fn taken<T>(from: &'static Held<T>, key: &str) -> Vec<(Pos, T)> {
+    from.with(|m| {
+        let mut m = m.borrow_mut();
+        let mine: Vec<(String, Pos)> = m.keys().filter(|(u, _)| u == key).cloned().collect();
+        mine.into_iter().filter_map(|k| m.remove(&k).map(|v| (k.1, v))).collect()
+    })
+}
+
+/// Between the saved things of a structure's machines, and within one.
+const THINGS: char = '\u{1e}';
+const PARTS: char = '\u{1d}';
+
+fn hands_key(uuid: &str) -> String {
+    format!("cargohand/{uuid}")
+}
+
+/// Saves what a structure's deployers hold and how its controls and rollers are set.
+fn save_hands(uuid: &str) {
+    let mut out: Vec<String> = Vec::new();
+    let mut line = |what: &str, p: Pos, v: String| out.push([what.to_string(), format!("{},{},{}", p.x, p.y, p.z), v].join(&PARTS.to_string()));
+    MOVING_HANDS.with(|m| m.borrow().iter().filter(|(k, _)| k.0 == uuid).for_each(|(k, (h, punch))| line(if *punch { "punch" } else { "use" }, k.1, crate::deployer::encode_stack(h))));
+    MOVING_FILTERS.with(|m| m.borrow().iter().filter(|(k, _)| k.0 == uuid).for_each(|(k, f)| line("filter", k.1, f.clone())));
+    if out.is_empty() {
+        crate::kept::delete(&hands_key(uuid));
+    } else {
+        crate::kept::set(&hands_key(uuid), out.join(&THINGS.to_string()));
+    }
+}
+
+/// Reads that again when the server starts.
+pub fn load_hands() {
+    for name in crate::kept::names("cargohand/") {
+        let Some(uuid) = name.strip_prefix("cargohand/") else { continue };
+        for line in crate::kept::get(&name).unwrap_or_default().split(THINGS) {
+            let p: Vec<&str> = line.splitn(3, PARTS).collect();
+            let [what, at, v] = p[..] else { continue };
+            let n: Vec<i32> = at.split(',').filter_map(|x| x.parse().ok()).collect();
+            let [x, y, z] = n[..] else { continue };
+            let k = (uuid.to_string(), Pos::new(x, y, z));
+            if what == "filter" {
+                MOVING_FILTERS.with(|m| m.borrow_mut().insert(k, v.to_string()));
+            } else if let Some(h) = crate::deployer::decode_stack(v) {
+                MOVING_HANDS.with(|m| m.borrow_mut().insert(k, (h, what == "punch")));
+            }
+        }
+    }
+}
+
+/// The saved copies of all that a structure's machines held go.
+pub fn forget_cargo(uuid: &str) {
+    crate::cargo::forget(uuid);
+    crate::belt::forget_riding(uuid);
+    crate::kept::delete(&hands_key(uuid));
+    let _ = taken(&MOVING_HANDS, uuid);
+    let _ = taken(&MOVING_FILTERS, uuid);
+}
+
+/// After a crash: machines that are noted where the world has none (they were put down there after the world
+/// was last saved) are forgotten, with what they hold: that is where the world has them.
+pub fn forget_ghosts(c: &mut Create, ghosts: &[(Key, String)]) {
+    let all: HashSet<Key> = ghosts.iter().map(|g| g.0).collect();
+    for (k, _) in ghosts {
+        if let Some(ck) = c.vault_of.get(k).copied() {
+            if c.vaults.get(&ck).is_some_and(|v| v.blocks(ck.1).iter().all(|p| all.contains(&(k.0, *p)))) {
+                c.vaults.get_mut(&ck).into_iter().for_each(|v| v.stacks.clear());
+            }
+        }
+        if let Some(d) = c.deployers.get_mut(k) {
+            d.held = None;
+        }
+    }
+    let dims: HashSet<u8> = ghosts.iter().map(|g| g.0.0).collect();
+    for dim in dims {
+        let set: HashSet<Pos> = all.iter().filter(|k| k.0 == dim).map(|k| k.1).collect();
+        crate::belt::stash(c, dim, &set, Pos::new(0, 0, 0), "ghosts");
+        crate::belt::forget_riding("ghosts");
+    }
+    for (k, id) in ghosts {
+        c.changed(state::block_pos(k), id, "minecraft:air");
+    }
 }
 
 /// Crops a harvester takes when ripe (`HarvesterMovementBehaviour`), with the age they
@@ -926,6 +1017,7 @@ fn deploy(me: &str, rel_at: Pos, here: BlockPos, front: Dir, ahead: BlockPos, ba
             e.0.count -= 1;
         }
     });
+    save_hands(me);
     if id.ends_with("rail") && ON_CART.with(|c| c.get()) {
         crate::advancements::note_at(ahead.center(), "self_deploying");
     }
@@ -945,6 +1037,7 @@ pub fn run_moving_uses(c: &mut Create) {
                 e.0 = left.unwrap_or(ItemStack { count: 0, ..h });
             }
         });
+        save_hands(&key.0);
     }
 }
 
@@ -1373,6 +1466,7 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
             }
         }
     });
+    save_hands(&kn);
     for (r, v) in crate::cargo::take_all(&ko) {
         crate::cargo::stash(&kn, r, v);
     }
@@ -1381,6 +1475,13 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
     }
     lock(new, moving(old));
     lock(old, false);
+    wake(new);
+}
+
+/// What a structure that came up as a new entity needs to be told again: that it is solid, and that its controls and
+/// doors can be clicked.
+pub fn wake(new: i32) {
+    let _ = server::set_structure_solid(new, true);
     let clicks: Vec<StructurePos> = server::structure_blocks(new)
         .into_iter()
         .filter(|b| matches!(world::id(&b.block), CONTROLS | CONTROLS_OFF) || is_door(&b.block))
