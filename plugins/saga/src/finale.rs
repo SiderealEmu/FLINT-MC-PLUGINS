@@ -59,6 +59,8 @@ pub struct Finale {
     lit: HashSet<usize>,
     since: u64,
     bars: HashSet<i32>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     sight: Sight,
     /// Who waits for the land there to be ready, and whether they have settled it with Corvin.
     waiting: Vec<(i32, bool)>,
@@ -69,7 +71,7 @@ pub struct Finale {
 
 impl Finale {
     pub fn new() -> Finale {
-        Finale { world: Dimension::named("saga:unwritten"), stage: Stage::Empty, lit: HashSet::new(), since: 0, bars: HashSet::new(), sight: Sight::new(200), waiting: Vec::new(), held: Vec::new(), child: None }
+        Finale { world: Dimension::named("saga:unwritten"), stage: Stage::Empty, lit: HashSet::new(), since: 0, bars: HashSet::new(), told: bars::Told::new("finale"), sight: Sight::new(200), waiting: Vec::new(), held: Vec::new(), child: None }
     }
 
     fn built(d: Dimension) -> Built {
@@ -368,6 +370,9 @@ impl Finale {
             server::remove_boss_bar(*p, "finale");
         }
         self.bars = shown;
+        if let Some(said) = self.told.news(now, self.bars.iter().map(|p| (*p, Some(mob)))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     /// Nobody is there any more: what is left of the fight goes.
@@ -379,6 +384,9 @@ impl Finale {
         self.lit.clear();
         for p in self.bars.drain() {
             server::remove_boss_bar(p, "finale");
+        }
+        if let Some(said) = self.told.news(server::current_tick(), []) {
+            server::publish(bars::TOPIC, &said);
         }
         if let Some(d) = self.world {
             for e in server::entities(d) {

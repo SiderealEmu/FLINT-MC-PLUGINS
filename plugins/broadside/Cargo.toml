@@ -1,6 +1,6 @@
 [package]
 name = "broadside"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Ships with crews of their own out at sea: the navy and traders, and the Pale Fleet's skeletons, who fight each other and players with flintlocks and cannons"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+bars = { workspace = true }
 feats = { package = "feats-now", path = "../../shared/now/feats" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 impact = { path = "../../shared/impact" }

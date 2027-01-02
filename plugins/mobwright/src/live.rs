@@ -91,6 +91,8 @@ pub struct Herd {
     /// All there are, by UUID, those in land that is not loaded too.
     pub known: HashMap<String, Known>,
     bars: HashMap<(i32, i32), (f32, usize)>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     searched: u64,
     pub fights: Fights,
 }
@@ -496,6 +498,14 @@ impl Herd {
             server::remove_boss_bar(*player, &format!("mob{id}"));
         }
         self.bars = shown;
+        self.tell_bars(now);
+    }
+
+    /// Who sees a bar, for plugins that want the same place.
+    fn tell_bars(&mut self, now: u64) {
+        if let Some(said) = self.told.news(now, self.bars.keys().map(|b| (b.0, Some(b.1)))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     fn hide(&mut self, mob: i32) {
@@ -505,6 +515,7 @@ impl Herd {
             }
             *id != mob
         });
+        self.tell_bars(server::current_tick());
     }
 
     pub fn hide_all(&mut self) {

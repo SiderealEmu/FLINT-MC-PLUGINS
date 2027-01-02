@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+bars = { workspace = true }
 claims = { path = "../../shared/claims" }
 impact = { workspace = true }
 worlds = { package = "worlds-now", path = "../../shared/now/worlds" }

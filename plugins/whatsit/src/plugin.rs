@@ -13,8 +13,13 @@ const BAR: &str = "look";
 const LINGER: u8 = 2;
 /// Text above the hotbar fades after about two seconds, so it is said again.
 const SAY_AGAIN: u64 = 20;
-/// How near a boss is when a Bedrock player's bar is left to it.
-const BOSS_RANGE: f64 = 64.0;
+/// Whoever is so near to a wither is shown it, and its bar; the dragon's reaches further.
+const WITHER: &str = "@e[type=minecraft:wither,distance=..160]";
+const DRAGON: &str = "@e[type=minecraft:ender_dragon,distance=..320]";
+/// How near the middle of a raid its bar is seen.
+const RAID_RANGE: f64 = 96.0;
+/// How often to ask where the raids are, while there are any. (It needs the whole world.)
+const RAIDS: u64 = 100;
 /// For how many ticks an answer about a kind of block or tool holds. Those change only when
 /// data packs are loaded again.
 const KNOWN: u64 = 20;
@@ -36,7 +41,7 @@ struct Viewer {
     missed: u8,
     /// The tick the text above the hotbar was last sent at.
     said: u64,
-    /// A boss is near, and its bar needs the place.
+    /// A wither, the dragon or a raid is near, and its bar needs the place.
     boss: bool,
     /// A fish is on their line, and its bars have the top of the screen.
     fishing: bool,
@@ -52,6 +57,11 @@ pub struct Whatsit {
     /// Whether anything moves in one piece anywhere, as of this turn.
     ships: bool,
     known: Known,
+    /// The bars of other plugins' bosses.
+    bars: bars::Up,
+    /// Where raids go on. Asked for at the first turn, then only while there are any.
+    raids: Vec<Location>,
+    raids_due: Option<u64>,
 }
 
 /// What the server said in the last second about blocks and tools: many players look at the
@@ -100,14 +110,9 @@ fn key(uuid: &str) -> String {
     format!("player/{uuid}")
 }
 
-/// Mobs with a bar of their own at the top of the screen, or in a raid that has one.
+/// The game's own mobs with a bar at the top of the screen.
 fn is_boss(e: &Entity) -> bool {
-    match e.kind.as_str() {
-        "minecraft:ender_dragon" | "minecraft:wither" | "minecraft:ravager" | "minecraft:pillager" | "minecraft:vindicator" | "minecraft:evoker" => true,
-        "minecraft:player" | "minecraft:iron_golem" | "minecraft:warden" => false,
-        // Other plugins' bosses: named and hard to kill.
-        _ => e.name.is_some() && e.max_health >= 40.0,
-    }
+    matches!(e.kind.as_str(), "minecraft:ender_dragon" | "minecraft:wither")
 }
 
 /// Entities worth a name: mobs and what one rides. Players, and
@@ -260,7 +265,7 @@ impl Whatsit {
         };
         if let Some(RayTarget::Entity(e)) = hit.as_ref().map(|h| &h.target) {
             // (Who hides from players must not be given away here.)
-            if worth_naming(e) && !is_boss(e) && !server::effects(e.id).iter().any(|f| f.id == "minecraft:invisibility") {
+            if worth_naming(e) && !is_boss(e) && !self.bars.of_mob(p.id, e.id) && !server::effects(e.id).iter().any(|f| f.id == "minecraft:invisibility") {
                 return Some(self.mob_line(c, e));
             }
             hit = ray(RayStops::BLOCKS);
@@ -280,21 +285,45 @@ impl Whatsit {
         self.block_line(p, c, b.block, Some(b.pos))
     }
 
+    /// Whether one of the game's own bars has the top of a player's screen.
+    fn game_bar(&self, at: Location) -> bool {
+        let any = |who| server::select(who, at, None).is_ok_and(|found| !found.is_empty());
+        self.raids.iter().any(|r| r.dimension == at.dimension && r.distance(&at) < RAID_RANGE) || any(WITHER) || at.dimension == Dimension::TheEnd && any(DRAGON)
+    }
+
+    fn look_for_raids(&mut self, now: u64, players: &[Player]) {
+        if self.raids_due.is_none_or(|due| now < due) {
+            return;
+        }
+        let mut worlds = vec![Dimension::Overworld];
+        for p in players {
+            if !worlds.contains(&p.location.dimension) {
+                worlds.push(p.location.dimension);
+            }
+        }
+        self.raids = worlds.into_iter().flat_map(server::raids).map(|r| r.center.center()).collect();
+        self.raids_due = (!self.raids.is_empty() || players.is_empty()).then_some(now + RAIDS);
+    }
+
     fn turn(&mut self) {
         self.turns += 1;
         let now = server::current_tick();
         self.known.forget_old(now);
         let players = server::online_players();
+        self.bars.forget_old(now);
+        self.look_for_raids(now, &players);
         self.ships = !players.is_empty() && !server::structures().is_empty();
         for p in players {
             let first = self.cfg.at_first;
             let v = self.viewers.entry(p.id).or_insert_with(|| Viewer::load(&p, first));
-            let c = v.choice;
+            let (c, mut boss) = (v.choice, v.boss);
             // Bedrock's screen has room for one bar.
             if p.edition == Edition::Bedrock && c.on && c.place == Place::Top && (self.turns + p.id as u64).is_multiple_of(5) {
-                v.boss = server::entities_near(p.location, BOSS_RANGE).iter().any(is_boss);
+                boss = self.game_bar(p.location);
             }
-            let boss = (v.boss || v.fishing) && c.place == Place::Top;
+            let Some(v) = self.viewers.get_mut(&p.id) else { continue };
+            v.boss = boss;
+            let boss = (boss || v.fishing || p.edition == Edition::Bedrock && self.bars.any(p.id)) && c.place == Place::Top;
             let line = if c.on && p.health > 0.0 && !boss { self.look(&p, &c) } else { None };
             let Some(v) = self.viewers.get_mut(&p.id) else { continue };
             match line {
@@ -355,7 +384,7 @@ impl Plugin for Whatsit {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("whatsit").description("Configure the block and mob info HUD").usage("/whatsit [on | off | top | hotbar]").register()?;
         server::schedule(cfg.every_ticks, cfg.every_ticks);
-        Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0, ships: false, known: Known::default() })
+        Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0, ships: false, known: Known::default(), bars: bars::Up::default(), raids: Vec::new(), raids_due: Some(0) })
     }
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
@@ -363,8 +392,26 @@ impl Plugin for Whatsit {
         Outcome::Allow
     }
 
-    /// `creel:fight` (`<player's entity id> on|off`): somebody fights a fish.
-    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+    /// A raid begins, or comes to an end: where it is, is asked at the next turn.
+    fn on_raid(&mut self, _raid: Raid, _step: RaidStep, _player: Option<Player>) -> Outcome {
+        self.raids_due = Some(0);
+        Outcome::Allow
+    }
+
+    fn on_plugin_stop(&mut self, id: String, _why: PluginEnd) -> Outcome {
+        self.bars.stopped(&id);
+        if id == "creel" {
+            self.viewers.values_mut().for_each(|v| v.fishing = false);
+        }
+        Outcome::Allow
+    }
+
+    /// `bars:up`: whose screens have a boss's bar of another plugin. `creel:fight`
+    /// (`<player's entity id> on|off`): somebody fights a fish.
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        if topic == bars::TOPIC {
+            self.bars.hear(server::current_tick(), &from, &payload);
+        }
         if topic == "creel:fight" {
             let mut words = payload.split(' ');
             let id: Option<i32> = words.next().and_then(|w| w.parse().ok());

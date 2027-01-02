@@ -92,6 +92,8 @@ pub struct Fights {
     bursts: Vec<Burst>,
     powers: Vec<Power>,
     bars: HashSet<(i32, String)>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     sight: Sight,
 }
 
@@ -119,7 +121,7 @@ pub fn wave(line: &str) -> Option<Vec<Comes>> {
 
 impl Fights {
     pub fn new(rules: Rules, rng: Rng) -> Fights {
-        Fights { rules, rng, live: HashMap::new(), bursts: Vec::new(), powers: Vec::new(), bars: HashSet::new(), sight: Sight::new(200) }
+        Fights { rules, rng, live: HashMap::new(), bursts: Vec::new(), powers: Vec::new(), bars: HashSet::new(), told: bars::Told::new("stand"), sight: Sight::new(200) }
     }
 
     /// Whether nothing goes on: then a beat between two seconds does nothing.
@@ -335,6 +337,9 @@ impl Fights {
             server::remove_boss_bar(*p, id);
         }
         self.bars = shown;
+        if let Some(said) = self.told.news(now, self.bars.iter().map(|b| (b.0, None))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     fn end(&mut self, id: &str, clear: bool) {

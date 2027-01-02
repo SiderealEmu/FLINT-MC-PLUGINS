@@ -8,6 +8,7 @@ They are in `shared/`. They are no plugins, and a plugin builds them in.
 
 | Library | What it does |
 |---|---|
+| `bars` | Who has a boss's bar on the screen. Every plugin that shows one for a boss has to say so, or `whatsit` puts its line over it on Bedrock |
 | `claims` | Says whether a plugin may change blocks somewhere, by the claims of `homestead`. Every plugin that changes blocks itself, for a player or a machine, has to ask it, since Flint tells no plugin of another one's changes |
 | `corner` | Where the minimap is on a player's screen, for plugins that draw beside it |
 | `crowd` | Groups players who stand together, so that a plugin looks around them once |
