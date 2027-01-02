@@ -91,6 +91,8 @@ async function main() {
   check('a short title stands beside the map, which goes on', words >= 0 && over > words && new Set(beside.map(t => t[2])).size >= 4 && !titles.some(t => t[2] === 'Plains'), [words, over, beside.length])
   check('its words go when their time is over', over >= 0 && Math.abs(titles[over][0] - titles[words][0] - 2500) < 400, over >= 0 && titles[over][0] - titles[words][0])
 
+  if (titles.some(t => t[2] === 'Plains')) console.log('NOTE the title went out alone: right for a Flint older than its PR 316 (the first public one with it is 630b2593), a fault in a newer one')
+
   // A long one has the screen to itself: the map waits, and goes on after it.
   await run('/title BedMap times 5 40 5')
   titles.length = 0
