@@ -171,7 +171,7 @@ impl Twister {
             // It comes down from the clouds.
             let there = height > high * (1.0 - f.grown);
             match self.rings[n] {
-                Some(r) if there => server::teleport(r, place(height).offset(0.0, LIFT, 0.0)),
+                Some(r) if there => _ = server::teleport(r, place(height).offset(0.0, LIFT, 0.0)),
                 Some(r) => {
                     server::remove_entity(r);
                     self.rings[n] = None;
@@ -188,7 +188,7 @@ impl Twister {
             }
         }
         match self.lid {
-            Some(l) => server::teleport(l, at_lid.offset(0.0, LIFT, 0.0)),
+            Some(l) => _ = server::teleport(l, at_lid.offset(0.0, LIFT, 0.0)),
             None if f.grown > 0.0 => match put("tempest:lid", at_lid, widest * 2.4 / 3.0, 1.6) {
                 Ok(l) => self.lid = Some(l),
                 Err(e) => trouble = Some(e),
@@ -260,7 +260,7 @@ impl Twister {
             // Out at the edge one can still get away.
             let hold = if player.as_ref().is_some_and(|p| p.sneaking) { 0.4 } else { 1.0 };
             let inward = if d < cfg.tornado.foot * 0.6 { -0.3 } else { 1.0 };
-            server::add_velocity(e.id, Vec3::new((ix * to_middle * inward - iz * round) * hold * 0.6, up, (iz * to_middle * inward + ix * round) * hold * 0.6));
+            let _ = server::add_velocity(e.id, Vec3::new((ix * to_middle * inward - iz * round) * hold * 0.6, up, (iz * to_middle * inward + ix * round) * hold * 0.6));
             if core && let Some(p) = &player && h > 3.0 {
                 feats::give(p, "tempest:tornado");
             }
@@ -277,7 +277,7 @@ impl Twister {
             }
             let Some(y) = server::highest_block(self.dimension, x as i32, z as i32) else { continue };
             let at = BlockPos::in_dimension(self.dimension, x as i32, y, z as i32);
-            let block = server::get_block(at);
+            let block = server::block(at);
             let id = id_of(&block);
             if matches!(id, "minecraft:water" | "minecraft:lava") {
                 if id.ends_with("water") {

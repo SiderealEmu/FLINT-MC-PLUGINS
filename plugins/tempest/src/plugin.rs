@@ -183,14 +183,14 @@ impl Tempest {
             self.told.2 = now;
         }
         if anyway || storms != self.told.0 {
-            server::publish("tempest:storms", &storms);
+            let _ = server::publish("tempest:storms", &storms);
             self.told.0 = storms;
         }
         if self.cfg.maps {
             self.chart.draw(&self.sky.storms, now);
         }
         if anyway || wind != self.told.1 {
-            server::publish("tempest:wind", &wind);
+            let _ = server::publish("tempest:wind", &wind);
             self.told.1 = wind;
         }
     }
@@ -225,7 +225,7 @@ impl Tempest {
             if feel.wind_pushes {
                 ground::carry(at, 24.0 + r, self.sky.wind_at(at.x, at.z));
             }
-            if self.devil.is_none() && land == Climate::Dry && a.rain == 0.0 && night(server::time_of_day()) == 0.0 && self.dice.part() < 0.02 {
+            if self.devil.is_none() && land == Climate::Dry && a.rain == 0.0 && night(server::time_of_day(None)) == 0.0 && self.dice.part() < 0.02 {
                 self.devil = ground::devil(at, &mut self.dice).map(|d| (d, now + 160));
             }
         }
@@ -238,7 +238,7 @@ impl Tempest {
             });
         }
         self.tools.beat(&self.sky, &self.season, now);
-        self.griefing = server::game_rule("mob_griefing").is_none_or(|v| v != "false");
+        self.griefing = server::game_rule("mob_griefing", None).is_none_or(|v| v != "false");
         self.ash.retain(|_, (since, _)| now < *since + ASH_LASTS);
         if now / 20 % 10 == 1 {
             // Saga's village says where it is when asked.
@@ -274,7 +274,7 @@ impl Tempest {
     fn feel(&mut self, now: u64, folk: &[Player]) {
         let feet: Vec<(Location, f64)> = self.twisters.values().map(|t| (t.at, t.grown)).collect();
         let ash: Vec<Ash> = self.ash.values().flat_map(|(_, a)| a.iter().cloned()).collect();
-        let air = Air { cfg: &self.cfg, sky: &self.sky, ash: &ash, season: &self.season, now, night: night(server::time_of_day()), feet: &feet };
+        let air = Air { cfg: &self.cfg, sky: &self.sky, ash: &ash, season: &self.season, now, night: night(server::time_of_day(None)), feet: &feet };
         for p in folk {
             let person = self.people.entry(p.id).or_insert_with(Person::new);
             if p.location.dimension == Dimension::Overworld {
@@ -418,12 +418,12 @@ impl Plugin for Tempest {
         };
         server::set_weather_areas(Dimension::Overworld, Some(&[]))?;
         t.rain();
-        server::publish("tempest:here", "");
+        let _ = server::publish("tempest:here", "");
         for ask in ["tempest:ask", "seasons:ask", "caldera:ask", "cumulus:ask", "caldera:spare?"] {
-            server::publish(ask, "");
+            let _ = server::publish(ask, "");
         }
         t.publish(0, true);
-        server::publish("testbench:test", include_str!("../data/test_weather.toml"));
+        let _ = server::publish("testbench:test", include_str!("../data/test_weather.toml"));
         Ok(t)
     }
 
@@ -436,12 +436,12 @@ impl Plugin for Tempest {
                 person.clear(&p);
             }
         }
-        server::publish("tempest:storms", "[]");
+        let _ = server::publish("tempest:storms", "[]");
         self.chart.clear();
-        server::publish("tempest:wind", "{\"gone\":true}");
+        let _ = server::publish("tempest:wind", "{\"gone\":true}");
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         self.steps += 1;
         let now = self.steps;
         let (second, feels) = (now % 20 == SECOND, now % feel::BEAT == 0);
@@ -450,7 +450,7 @@ impl Plugin for Tempest {
         if second || feels || spins {
             self.out = folk.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
             if folk.is_empty() {
-                return Outcome::Allow;
+                return;
             }
         }
         if second {
@@ -473,14 +473,13 @@ impl Plugin for Tempest {
         if self.cfg.leaves && now % trees::BEAT == trees::BEAT / 2 && !self.out.is_empty() {
             trees::beat(&crowd::groups(&self.out, 16.0), &self.season, &self.sky, &mut self.dice);
         }
-        Outcome::Allow
     }
 
-    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) {
         let now = self.steps;
         match topic.as_str() {
             "tempest:ask" if from != crate::ID => {
-                server::publish("tempest:here", "");
+                let _ = server::publish("tempest:here", "");
                 self.publish(now, true);
             }
             "homegrown:here" => self.crops = true,
@@ -507,13 +506,12 @@ impl Plugin for Tempest {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
                 self.base = v["storm"].as_f64().or(v["base"].as_f64()).unwrap_or(CLOUDS);
             }
-            "testbench:tests?" => server::publish("testbench:test", include_str!("../data/test_weather.toml")),
+            "testbench:tests?" => _ = server::publish("testbench:test", include_str!("../data/test_weather.toml")),
             _ => {}
         }
-        Outcome::Allow
     }
 
-    fn on_plugin_stop(&mut self, id: String, _why: PluginEnd) -> Outcome {
+    fn on_plugin_stop(&mut self, id: String, _why: PluginEnd) {
         match id.as_str() {
             "homegrown" => self.crops = false,
             "seasons" => self.season = Season::default(),
@@ -522,10 +520,9 @@ impl Plugin for Tempest {
                 self.spare.remove(&id);
             }
         }
-        Outcome::Allow
     }
 
-    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) {
         blocks.iter().for_each(|b| self.tools.news(b));
         // Clicks matter only while there is a vane or a barometer anywhere.
         let any = self.tools.any();
@@ -535,7 +532,6 @@ impl Plugin for Tempest {
                 Err(e) => warn!("vanes and barometers may not answer: {e}"),
             }
         }
-        Outcome::Allow
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, _item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
@@ -574,14 +570,12 @@ impl Plugin for Tempest {
         Outcome::Allow
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.people.remove(&player.id);
-        Outcome::Allow
     }
 
-    fn on_respawn(&mut self, player: Player) -> Outcome {
-        server::set_frozen_ticks(player.id, 0);
-        Outcome::Allow
+    fn on_respawn(&mut self, player: Player) {
+        let _ = server::set_frozen_ticks(player.id, 0);
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {

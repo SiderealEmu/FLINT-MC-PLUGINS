@@ -50,7 +50,7 @@ fn reach(s: &Storm) -> f64 {
 
 fn gone(id: u64) {
     // (That takes both its ring and its sign away.)
-    server::publish("maps:marker", &json!({ "id": format!("storm-{id}"), "remove": true }).to_string());
+    let _ = server::publish("maps:marker", &json!({ "id": format!("storm-{id}"), "remove": true }).to_string());
 }
 
 impl Chart {
@@ -79,8 +79,8 @@ impl Chart {
             let (_, x, z, radius) = here;
             let id = format!("storm-{}", s.id);
             // (The name is the sign's: twice in one place would be too much.)
-            server::publish("maps:area", &json!({ "id": id, "name": "", "world": "overworld", "color": color, "points": ring(x, z, radius) }).to_string());
-            server::publish("maps:marker", &json!({ "id": id, "name": name, "world": "overworld", "x": x, "y": 120, "z": z, "icon": "storm", "color": color }).to_string());
+            let _ = server::publish("maps:area", &json!({ "id": id, "name": "", "world": "overworld", "color": color, "points": ring(x, z, radius) }).to_string());
+            let _ = server::publish("maps:marker", &json!({ "id": id, "name": name, "world": "overworld", "x": x, "y": 120, "z": z, "icon": "storm", "color": color }).to_string());
         }
     }
 

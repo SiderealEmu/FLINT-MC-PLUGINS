@@ -1,6 +1,6 @@
 // What a Bedrock player's game is told of a storm: rain only where it is, the fog, the sounds, the
 // tornado's rings and leaves that fly, on a running Flint server with tempest.wasm (offline mode, a flat
-// world, reading console commands from a file). It takes about two minutes.
+// world, reading console commands from a file). It takes about three minutes.
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/tempest_bedrock.js <port> <console file>
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
@@ -32,7 +32,8 @@ async function main() {
   await say(['gamerule spawn_mobs false', 'tempest end', 'tempest wind 0', 'gamemode creative BedStorm', `execute in overworld run tp BedStorm ${X}.5 -60 ${X}.5`], 5000)
   await say(`execute positioned ${X + 300} -60 ${X} run tempest make rain 3 60`, 14000)
   check('no rain beside a storm', !events.some(e => /rain/.test(e)), events)
-  await say('execute at BedStorm run tempest make rain 3 60', 16000)
+  // (It falls 20 to 50 seconds after a storm forms, once its clouds are there.)
+  await say('execute at BedStorm run tempest make rain 3 60', 58000)
   check('rain below one', events.some(e => /start_rain|rain_start/.test(e)), events)
   await say(`tp BedStorm ${X}.5 -60 ${X + 250}.5`, 9000)
   check('and none once one has left', events.some(e => /stop_rain|rain_stop/.test(e)), events)

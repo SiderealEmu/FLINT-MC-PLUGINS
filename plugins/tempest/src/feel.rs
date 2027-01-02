@@ -7,6 +7,7 @@ use crate::looks::{self, FULL, STEPS};
 use crate::storms::{Climate, Dice, Felt, Haze, Kind, Sky, Wind, climate, smooth};
 use flint_plugin::prelude::*;
 use flint_plugin::{PlayerTime, warn};
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 /// Every so many ticks a player is seen to.
@@ -103,8 +104,12 @@ impl Person {
 
     fn look(&mut self, p: &Player, air: &Air) {
         let at = p.location.block();
-        self.biome = server::biome(at);
-        self.land = climate(&self.biome);
+        let biome = server::biome(at);
+        // (Most look again at the one they stood in before, and telling its climate takes many searches in its name.)
+        if biome != self.biome {
+            self.land = climate(&biome);
+            self.biome = biome;
+        }
         self.winter = air.season.of(&self.biome) == Some("winter");
         let top = server::highest_block(p.location.dimension, at.x, at.z).unwrap_or(at.y);
         self.roof = top > at.y + 1;
@@ -260,7 +265,7 @@ impl Person {
     fn listen(&mut self, p: &Player, air: &Air) {
         let ear = p.location.offset(0.0, 1.6, 0.0);
         let inside = if self.roof { 0.35 } else { 1.0 };
-        let play = |name: &str, volume: f64, pitch: f32| server::play_sound(name, ear, volume as f32, pitch, Some(p.id));
+        let play = |name: &str, volume: f64, pitch: f32| _ = server::play_sound(name, ear, volume as f32, pitch, Some(&[p.id]));
         let strong = self.felt.wind.strength();
         if air.now >= self.heard && strong > 0.3 {
             self.heard = air.now + LOOP;
@@ -295,7 +300,7 @@ impl Person {
             let first = self.gust == 0;
             self.gust = air.now + dice.between((70.0, 220.0)) as u64;
             if !first && out && feel.wind_pushes {
-                server::play_sound("tempest:gust", p.location, 0.5 + 0.4 * strong as f32, dice.between((0.85, 1.15)) as f32, Some(p.id));
+                let _ = server::play_sound("tempest:gust", p.location, 0.5 + 0.4 * strong as f32, dice.between((0.85, 1.15)) as f32, Some(&[p.id]));
                 let way = wind.way();
                 for n in 0..5 {
                     let side = (n as f64 - 2.0) * 1.3;
@@ -305,7 +310,7 @@ impl Person {
                 // Who ducks, or sits in something, stays where they are.
                 if !p.sneaking && server::vehicle(p.id).is_none() && !server::get_flight(p.id).is_some_and(|f| f.flying) {
                     let by = (strong - 0.45) * 0.8;
-                    server::add_velocity(p.id, Vec3::new(way.0 * by, 0.02, way.1 * by));
+                    let _ = server::add_velocity(p.id, Vec3::new(way.0 * by, 0.02, way.1 * by));
                 }
             }
         }
@@ -317,7 +322,7 @@ impl Person {
                 feats::give(p, "tempest:blizzard");
             }
             self.chill = if biting && !warm { (self.chill + (BEAT as f64 * strength * 0.8) as u32).min(170) } else { self.chill.saturating_sub(BEAT as u32 * 3) };
-            server::set_frozen_ticks(p.id, self.chill);
+            let _ = server::set_frozen_ticks(p.id, self.chill);
         }
         if !out || air.now < self.asked + 20 {
             return;
@@ -327,14 +332,14 @@ impl Person {
             Some(Kind::Hail) if feel.hail_hurts && strength > 0.3 && dice.part() < 0.35 * strength => {
                 let helmet = server::inventory(p.id).get(39).cloned().flatten();
                 if helmet.is_some() {
-                    server::play_sound("minecraft:item.shield.block", p.location, 0.25, 1.9, None);
+                    let _ = server::play_sound("minecraft:item.shield.block", p.location, 0.25, 1.9, None);
                     feats::give(p, "tempest:hail");
                 } else {
-                    server::damage(p.id, 1.0, None);
+                    let _ = server::damage(p.id, 1.0, None, None);
                 }
             }
             Some(Kind::Sandstorm) if strength > 0.5 => feats::give(p, "tempest:sandstorm"),
-            Some(Kind::Heat) if feel.heat_tires && strength > 0.4 && air.night < 0.2 && !in_water(p) => server::add_exhaustion(p.id, 0.12 * strength as f32),
+            Some(Kind::Heat) if feel.heat_tires && strength > 0.4 && air.night < 0.2 && !in_water(p) => _ = server::add_exhaustion(p.id, 0.12 * strength as f32),
             _ => {}
         }
     }
@@ -362,20 +367,24 @@ impl Person {
 }
 
 /// Hundreds are made each second, and `{:.2}` took a quarter of the whole plugin's time.
-fn particle_id(name: &str, colour: u32, scale: f64) -> String {
-    let mut id = String::with_capacity(72);
+fn particle_id(id: &mut String, name: &str, colour: u32, scale: f64) {
+    id.clear();
     id.extend(["tempest:", name, "{color:["]);
     for (n, shift) in [16, 8, 0].into_iter().enumerate() {
         if n > 0 {
             id.push(',');
         }
         // A part of 255, in hundredths.
-        hundredths(&mut id, (((colour >> shift) & 255) * 200 + 255) / 510);
+        hundredths(id, (((colour >> shift) & 255) * 200 + 255) / 510);
     }
     id.push_str("],scale:");
-    hundredths(&mut id, (scale * 100.0).round() as u32);
+    hundredths(id, (scale * 100.0).round() as u32);
     id.push('}');
-    id
+}
+
+thread_local! {
+    /// Where the name of each particle is written, one after the other.
+    static NAME: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 fn hundredths(to: &mut String, n: u32) {
@@ -388,10 +397,12 @@ fn hundredths(to: &mut String, n: u32) {
 
 /// One of ours that flies a way.
 pub fn particle(name: &str, colour: u32, scale: f64, at: Location, to: Vec3, speed: f32, only: Option<i32>) {
-    let id = particle_id(name, colour, scale);
-    if let Err(e) = server::spawn_particle(&id, at, 0, to, speed, only) {
-        warn!("no {name}: {e}");
-    }
+    NAME.with_borrow_mut(|id| {
+        particle_id(id, name, colour, scale);
+        if let Err(e) = server::spawn_particle(id, at, 0, to, speed, only.as_ref().map(std::slice::from_ref)) {
+            warn!("no {name}: {e}");
+        }
+    });
 }
 
 /// Whether they wear a piece of leather, which keeps the cold out as it does in powder snow, or Emberdeep's whole Rime
@@ -402,7 +413,7 @@ fn dressed(id: i32) -> bool {
 }
 
 fn in_water(p: &Player) -> bool {
-    server::get_block(p.location.block()).starts_with("minecraft:water")
+    server::block(p.location.block()).starts_with("minecraft:water")
 }
 
 fn fire_near(at: BlockPos) -> bool {
@@ -424,10 +435,13 @@ mod tests {
 
     #[test]
     fn particles_are_named_as_format_would() {
+        // (One after the other in the same place, as in the game.)
+        let mut id = String::new();
         for c in 0..256 {
             for scale in [0.05, 0.734, 1.0, 2.599, 12.346] {
                 let part = c as f32 / 255.0;
-                assert_eq!(particle_id("leaf", c << 16 | c, scale), format!("tempest:leaf{{color:[{part:.2},0.00,{part:.2}],scale:{scale:.2}}}"));
+                particle_id(&mut id, "leaf", c << 16 | c, scale);
+                assert_eq!(id, format!("tempest:leaf{{color:[{part:.2},0.00,{part:.2}],scale:{scale:.2}}}"));
             }
         }
     }
