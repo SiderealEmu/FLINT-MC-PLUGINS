@@ -1,6 +1,6 @@
 [package]
 name = "whatsit"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 description = "Shows the name of the block or mob a player looks at, with the tool for it and what it is doing"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+bars = { workspace = true }
 impact = { workspace = true }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 panels = { path = "../../shared/panels" }

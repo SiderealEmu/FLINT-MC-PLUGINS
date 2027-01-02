@@ -67,6 +67,8 @@ pub struct Fleet {
     walked: HashMap<i32, (Flat, Flat)>,
     sight: Sight,
     bars: HashSet<i32>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     /// Loot that will float up: when, and where.
     floats: Vec<(u64, Location, ItemStack)>,
 }
@@ -116,6 +118,7 @@ impl Fleet {
             walked: HashMap::new(),
             sight: Sight::new(80),
             bars: HashSet::new(),
+            told: bars::Told::default(),
             floats: Vec::new(),
         }
     }
@@ -317,7 +320,7 @@ impl Fleet {
         self.now += STEP;
         let now = self.now;
         // Rarely, while there is nothing at sea.
-        if self.ships.is_empty() && self.floats.is_empty() && now % 100 != 0 {
+        if self.ships.is_empty() && self.floats.is_empty() && self.bars.is_empty() && now % 100 != 0 {
             return;
         }
         let players = server::online_players();
@@ -329,6 +332,10 @@ impl Fleet {
         }
         self.float_up();
         if self.ships.is_empty() {
+            // His ship is gone, and his bar with it.
+            if !self.bars.is_empty() {
+                self.admirals(&players);
+            }
             return;
         }
         for p in &players {
@@ -702,7 +709,7 @@ impl Fleet {
     /// The admiral's bar, and what he does when it is half empty.
     fn admirals(&mut self, players: &[Player]) {
         let now = self.now;
-        let mut shown = HashSet::new();
+        let (mut shown, mut up) = (HashSet::new(), Vec::new());
         for i in 0..self.ships.len() {
             let Some(e) = self.ships[i].crew.iter().find(|s| s.kind.id == "admiral").and_then(|s| server::get_entity(s.id)) else { continue };
             let full = (e.health / e.max_health.max(1.0)).clamp(0.0, 1.0);
@@ -710,6 +717,7 @@ impl Fleet {
                 if self.sight.sees(p, e.id, &e.location, now) {
                     p.set_boss_bar(BAR, &BossBar::new("The Pale Admiral", full).color(BarColor::White));
                     shown.insert(p.id);
+                    up.push((p.id, Some(e.id)));
                 }
             }
             if full < 0.5 && !self.ships[i].rallied {
@@ -721,6 +729,9 @@ impl Fleet {
             server::remove_boss_bar(*p, BAR);
         }
         self.bars = shown;
+        if let Some(said) = self.told.news(now, up) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     /// The dead get up again.

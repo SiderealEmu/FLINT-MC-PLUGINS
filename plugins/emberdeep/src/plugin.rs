@@ -91,6 +91,8 @@ pub struct Emberdeep {
     waking: Vec<Waking>,
     bursts: Vec<Burst>,
     bars: HashSet<(i32, i32)>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     sight: Sight,
     /// Which set each player wears whole.
     sets: HashMap<i32, &'static str>,
@@ -238,6 +240,7 @@ impl Plugin for Emberdeep {
             waking: Vec::new(),
             bursts: Vec::new(),
             bars: HashSet::new(),
+            told: bars::Told::default(),
             sight: Sight::new(200),
             sets: HashMap::new(),
             looked: HashSet::new(),
@@ -1369,6 +1372,14 @@ impl Emberdeep {
             server::remove_boss_bar(*player, &format!("ember{id}"));
         }
         self.bars = shown;
+        self.tell_bars(now);
+    }
+
+    /// Who sees a bar, for plugins that want the same place.
+    fn tell_bars(&mut self, now: u64) {
+        if let Some(said) = self.told.news(now, self.bars.iter().map(|b| (b.0, Some(b.1)))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     fn hide_bars(&mut self, boss: i32) {
@@ -1378,6 +1389,7 @@ impl Emberdeep {
             }
             *id != boss
         });
+        self.tell_bars(server::current_tick());
     }
 }
 

@@ -111,6 +111,8 @@ pub struct Fight {
     waking: Vec<Waking>,
     pub bursts: Vec<Burst>,
     bars: HashSet<(i32, i32)>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     sight: Sight,
 }
 
@@ -235,7 +237,7 @@ pub fn is_in(at: &Location, place: &str) -> bool {
 
 impl Fight {
     pub fn new(rules: Bosses, rng: Rng) -> Fight {
-        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new(), sight: Sight::new(200) }
+        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new(), told: bars::Told::default(), sight: Sight::new(200) }
     }
 
     pub fn is_live(&self, id: i32) -> bool {
@@ -1019,6 +1021,14 @@ impl Fight {
             server::remove_boss_bar(*player, &format!("landmark{id}"));
         }
         self.bars = shown;
+        self.tell_bars(now);
+    }
+
+    /// Who sees a bar, for plugins that want the same place.
+    fn tell_bars(&mut self, now: u64) {
+        if let Some(said) = self.told.news(now, self.bars.iter().map(|b| (b.0, Some(b.1)))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     fn hide_bars(&mut self, foe: i32) {
@@ -1028,6 +1038,7 @@ impl Fight {
             }
             *id != foe
         });
+        self.tell_bars(server::current_tick());
     }
 }
 

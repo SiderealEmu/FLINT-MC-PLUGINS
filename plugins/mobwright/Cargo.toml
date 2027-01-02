@@ -1,6 +1,6 @@
 [package]
 name = "mobwright"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Mobs and bosses of a server's own: strengths, gear, looks, abilities, phases, drops and where they turn up, from small files or on a screen in the game"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+bars = { workspace = true }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 impact = { path = "../../shared/impact" }
 panels = { path = "../../shared/panels" }
