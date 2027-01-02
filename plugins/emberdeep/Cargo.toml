@@ -1,6 +1,6 @@
 [package]
 name = "emberdeep"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 description = "Emberdeep for Flint: a new Nether with eleven biomes, buildings, elite monsters, three bosses and gear"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+bars = { workspace = true }
 impact = { workspace = true }
 worlds = { package = "worlds-126", path = "../lastlight/newer/worlds" }
 dims = { package = "dims-126", path = "../lastlight/newer/dims" }

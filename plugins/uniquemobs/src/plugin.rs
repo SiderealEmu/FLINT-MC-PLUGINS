@@ -76,6 +76,8 @@ pub struct UniqueMobs {
     soon: Vec<(u64, Soon)>,
     /// Boss bars on screens: player and mini-boss, and how full the bar is.
     bars: HashMap<(i32, i32), f32>,
+    /// What the other plugins were told of them.
+    told: bars::Told,
     sight: Sight,
     searched: u64,
     /// Heads to fetch, and those on their way.
@@ -192,6 +194,7 @@ impl Plugin for UniqueMobs {
             known: HashMap::new(),
             soon: Vec::new(),
             bars: HashMap::new(),
+            told: bars::Told::default(),
             sight: Sight::new(100),
             searched: 0,
             to_fetch: Vec::new(),
@@ -1159,6 +1162,14 @@ impl UniqueMobs {
             server::remove_boss_bar(*player, &format!("boss{id}"));
         }
         self.bars = shown;
+        self.tell_bars(now);
+    }
+
+    /// Who sees a bar, for plugins that want the same place.
+    fn tell_bars(&mut self, now: u64) {
+        if let Some(said) = self.told.news(now, self.bars.keys().map(|b| (b.0, Some(b.1)))) {
+            server::publish(bars::TOPIC, &said);
+        }
     }
 
     fn hide_bars(&mut self, boss: i32) {
@@ -1168,6 +1179,7 @@ impl UniqueMobs {
             }
             *id != boss
         });
+        self.tell_bars(server::current_tick());
     }
 
     // ---------- commands ----------
